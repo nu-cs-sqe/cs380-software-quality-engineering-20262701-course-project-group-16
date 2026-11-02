@@ -131,6 +131,24 @@ class GamePanelTest {
     }
 
     @Test
+    void englishSelectionDoesNotFallBackToChineseSystemLocale() throws Exception {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.SIMPLIFIED_CHINESE);
+            onEdt(() -> {
+                GamePanel panel = panel(session(), Locale.SIMPLIFIED_CHINESE);
+                assertEquals("开始游戏", find(panel, "start", JButton.class).getText());
+                find(panel, "language", JComboBox.class).setSelectedIndex(0);
+                assertEquals("Start Game", find(panel, "start", JButton.class).getText());
+                start(panel, "0");
+                assertEquals("Enter a whole number from 1 to 6.", find(panel, "error", JLabel.class).getText());
+            });
+        } finally {
+            Locale.setDefault(original);
+        }
+    }
+
+    @Test
     void chineseLocaleIsAvailableAtStartup() throws Exception {
         onEdt(() -> {
             GamePanel panel = panel(session(), Locale.SIMPLIFIED_CHINESE);
