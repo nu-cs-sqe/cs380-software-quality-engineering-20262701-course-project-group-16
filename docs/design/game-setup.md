@@ -127,8 +127,11 @@ Language changes preserve the match and hide cards. Java sources compile as
 UTF-8; Swing component tests run on the event thread in headless mode.
 
 Session TDD: RED `bc5accd` (19 expected failures), GREEN `88a535b` (20 cases).
-Swing TDD: RED `36a2975` (12 expected failures), then a passing full build of
-602 tests, zero failures/errors/skips. Component tests cover input errors,
+Swing TDD: RED `36a2975` (12 expected failures), GREEN `58f968a`, then the
+system-locale regression
+RED `217434e`. Disabling default-locale fallback keeps explicit English selection
+in English even on a Chinese system; the final clean build passes 603 tests,
+zero failures/errors/skips. Component tests cover input errors,
 private reveals/handoffs, restart, language changes and the focus-loss hiding
 callback using real session/setup/deck/state classes with controlled randomness.
 Native window focus delivery still needs a teammate desktop check; offscreen

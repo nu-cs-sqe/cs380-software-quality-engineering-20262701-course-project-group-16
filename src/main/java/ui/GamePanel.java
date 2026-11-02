@@ -81,7 +81,8 @@ public final class GamePanel extends JPanel {
     }
 
     private void buildScreen() {
-        messages = ResourceBundle.getBundle("ui.messages", locale);
+        messages = ResourceBundle.getBundle("ui.messages", locale,
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
         removeAll();
         setLayout(new BorderLayout(18, 18));
         setBackground(INK);

@@ -68,7 +68,7 @@ runs locally with Gradle 9.7.1 on JDK 17 and the JDK 11 toolchain.
 Setup/dealing tests verify two cards per player, 40 remaining, correct positions,
 10/20 blinds, 6,000 conserved chips and private views. The initializer now does
 this in application code. The later November 2 Swing follow-up adds a launchable
-setup preview (602 tests total); betting actions remain absent. Finish the
+setup preview (603 tests total); betting actions remain absent. Finish the
 rules and verify board/review settings. Hand evaluation is still an
 interface; full betting, settlement, equity bots and complete translations are
 later milestones. Coverage and mutation scores have not been measured.
@@ -98,14 +98,14 @@ prepare to call it from the Swing interface.
 | Kevin | Verified the merged project and new coordinator on this computer using JDK 17 for Gradle 9.7.1 and JDK 11 for compilation/tests. Updated README build instructions. | Clean build: 570 tests, zero failures, errors or skips. |
 | Kevin | Moved all domain classes and matching tests into `domain.model`, retaining application/UI packages. | `d0109ec`; clean build: 570 tests. |
 | Kevin | Added a setup session and immutable public view with explicit human-card reveals and safe handoffs/restarts. | RED `bc5accd`; GREEN `88a535b`; [20 session BVA cases](bva/SetupSession.md), full suite 590 passing. |
-| Kevin | Built the Swing setup preview with seats/chips/blinds/actor, human selection, reveal/hide, English/Chinese resources and Gradle launch task. | RED `36a2975`; 12 GUI behavior cases; full clean build: 602 tests, zero failures/errors/skips; offscreen English/Chinese layout checks. |
+| Kevin | Built the Swing setup preview with seats/chips/blinds/actor, human selection, reveal/hide, English/Chinese resources and Gradle launch task. | RED `36a2975`; GREEN `58f968a`; 13 GUI behavior cases (including locale regression RED `217434e`); full clean build: 603 tests, zero failures/errors/skips; offscreen English/Chinese layout checks. |
 
 ### Integration checklist
 
 - [x] Connect GameSetup and Deck through GameInitializer to produce a dealt PREFLOP state.
 - [x] Preserve dealer, blinds, first actor, chip totals and private player views.
 - [x] Document BVA and complete the RED/GREEN cycle for 16 coordinator cases.
-- [x] Verify the full clean build: 602 tests pass after the session and interface additions.
+- [x] Verify the full clean build: 603 tests pass after the session and interface additions.
 - [ ] Push `feature/setup-dealing`, open a PR and complete teammate review before merging.
 - [x] Connect the Swing setup screen and private-card handoffs to the initializer.
 - [ ] Complete a native desktop walkthrough, including focus-loss hiding, with the teammate.
