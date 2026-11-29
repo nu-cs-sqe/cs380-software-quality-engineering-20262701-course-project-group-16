@@ -1,6 +1,5 @@
 package desktop;
 
-import application.AuthenticatedProfile;
 import application.BotComputer;
 import application.BotTurn;
 import application.ProfileService;
@@ -8,11 +7,9 @@ import application.ReviewedHand;
 import application.SetupSession;
 import application.SetupView;
 import application.TableAccountStore;
-import com.google.gson.JsonElement;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.Player;
-import domain.model.GameConfig;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
@@ -63,27 +60,17 @@ final class DesktopTable {
     }
 
     private void seatAccounts(DesktopRequest request) {
-        Map<Integer, AuthenticatedProfile> humans = new LinkedHashMap<>();
-        Map<String, Long> buyIns = new LinkedHashMap<>();
-        for (JsonElement value : request.array("seats")) {
-            DesktopRequest seat = new DesktopRequest(value);
-            String id = seat.text("id");
-            int index = availableSeat(seat, humans);
-            humans.put(index, accounts.require(id));
-            buyIns.put(id, seat.chips("buyIn"));
-        }
-        session.startSeatedTable(profiles, humans, store, buyIns);
-        shared = humans.size() > 1;
-        owner = shared ? Optional.empty() : buyIns.keySet().stream().findFirst();
+        DesktopLobby roster = DesktopLobby.read(request, accounts, false);
+        session.startSeatedTable(profiles, roster.humans(), store, roster.buyIns());
+        shared = roster.humans().size() > 1;
+        owner = shared ? Optional.empty() : roster.buyIns().keySet().stream().findFirst();
     }
 
-    private static int availableSeat(DesktopRequest seat,
-            Map<Integer, AuthenticatedProfile> seats) {
-        long index = seat.has("seat") ? seat.number("seat") : seats.size();
-        if (index < 0 || index >= GameConfig.SEAT_COUNT || seats.containsKey((int) index)) {
-            throw new IllegalArgumentException("Choose a different available seat.");
+    Map<String, Object> lobby(DesktopRequest request) throws IOException {
+        if (open) {
+            throw new IllegalStateException("End the current table first.");
         }
-        return (int) index;
+        return DesktopLobby.read(request, accounts, true).preview(store);
     }
 
     private void beginHand() {

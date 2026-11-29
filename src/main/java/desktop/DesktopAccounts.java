@@ -2,6 +2,7 @@ package desktop;
 
 import application.AuthenticatedProfile;
 import application.ChipHistoryEntry;
+import application.BuyInLimits;
 import application.ProfileOverview;
 import application.ProfileService;
 import application.StatisticsView;
@@ -84,10 +85,21 @@ final class DesktopAccounts {
         return identityFor(id);
     }
 
+    Map<String, String> quote(DesktopRequest request) throws IOException {
+        long balance = profiles.getChipBalance(require(request.text("id")));
+        long amount = request.text("buyIn").isEmpty()
+                ? BuyInLimits.defaultAmount(balance) : request.chips("buyIn");
+        BuyInLimits.requireAmount(amount, balance);
+        return Map.of("buyIn", Long.toString(amount));
+    }
+
     Map<String, Object> overview(AuthenticatedProfile account) throws IOException {
         ProfileOverview saved = profiles.getOverview(account);
         Map<String, Object> details = new LinkedHashMap<>(identity(account.getProfile()));
         details.put("balance", Long.toString(saved.getBalance()));
+        long balance = saved.getBalance();
+        details.put("openingBuyIn", balance < BuyInLimits.MINIMUM ? ""
+                : Long.toString(BuyInLimits.defaultAmount(balance)));
         details.put("history", saved.getHistory().stream().map(DesktopAccounts::entry)
                 .collect(Collectors.toList()));
         details.put("metrics", metrics(profiles.getLifetimeStatistics(account)));

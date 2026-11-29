@@ -86,6 +86,10 @@ final class DesktopBridge {
                 return recovery.begin(accounts.require(request.text("id")), request.text("locale"));
             case "claim":
                 return claim(request);
+            case "lobby":
+                return table.lobby(request);
+            case "buyInQuote":
+                return accounts.quote(request);
             case "start":
                 return table.start(request);
             case "state":

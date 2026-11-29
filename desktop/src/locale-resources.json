@@ -39,7 +39,7 @@
         "automatic": "Fills automatically",
         "seat": "Select",
         "start": "Start game",
-        "startHelp": "Confirm each local buy-in. Bots fill the remaining chairs.",
+        "startHelp": "Start when at least one player is ready. Bots take every other seat.",
         "readyCount": {
           "pluralArg": 1,
           "one": "{0} ready · {1} computer",
@@ -100,6 +100,7 @@
           "FUNDED": "Practice complete. Your balance already covers the minimum buy-in."
         },
         "errors": {
+          "lobby": "Couldn’t confirm the lineup. Check each ready seat and try again.",
           "profiles": "Couldn’t load the saved accounts. Try again.",
           "login": "Sign-in failed. Check your account and password.",
           "register": "Couldn’t create this account. Check the name and password and try again.",
@@ -373,7 +374,7 @@
         "automatic": "自动补位",
         "seat": "选择",
         "start": "开始游戏",
-        "startHelp": "请确认每位真人玩家的买入，其余座位由电脑补齐。",
+        "startHelp": "至少一人准备后即可开桌，其余座位由电脑补齐。",
         "readyCount": "{0} 人已准备 · {1} 位电脑玩家",
         "access": "玩家登录",
         "private": "账号",
@@ -430,6 +431,7 @@
           "FUNDED": "练习完成。您的余额已经达到最低买入额。"
         },
         "errors": {
+          "lobby": "无法确认入座名单，请检查已准备的座位后重试。",
           "profiles": "无法加载账号，请重试。",
           "login": "登录失败，请检查账号和密码。",
           "register": "注册失败，请核对名称和密码后重试。",

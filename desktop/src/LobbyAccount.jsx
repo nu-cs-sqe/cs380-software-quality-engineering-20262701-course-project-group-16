@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {formatChips, openingBuyIn, validBuyIn} from './lobby-model.mjs';
+import {formatChips} from './lobby-model.mjs';
 import { localeCatalog } from './locales.mjs';
 import Recovery from './Recovery.jsx';
 
@@ -87,25 +87,14 @@ function History({account, lang, t}) {
 }
 
 export function PrivateAccount({lang, account, seat, slot, request, onAccount, onReady,
-  onLock, onLeave, busy}) {
+  onLock, onLeave, busy, buyError, onEdit}) {
   const t = localeCatalog.get(lang).lobby;
   const [tab, setTab] = useState('dashboard');
-  const [amount, setAmount] = useState(seat.buyIn || openingBuyIn(account.balance));
-  const [error, setError] = useState(false);
+  const [amount, setAmount] = useState(seat.buyIn || account.openingBuyIn);
   const ready = Boolean(seat.buyIn);
   function confirm(event) {
     event.preventDefault();
-    if (ready) {
-      onReady('');
-      return;
-    }
-    const buyIn = amount || openingBuyIn(account.balance);
-    if (!validBuyIn(buyIn, account.balance)) {
-      setError(true);
-      return;
-    }
-    onReady(BigInt(buyIn).toString());
-    setError(false);
+    onReady(amount);
   }
 
   return <>
@@ -123,10 +112,10 @@ export function PrivateAccount({lang, account, seat, slot, request, onAccount, o
           <div className="rr-balance"><span className="rr-muted">{t.balance}</span>
             <strong>{formatChips(account.balance, lang)} <small>{t.chips}</small></strong></div>
           <form className="rr-auth" onSubmit={confirm}>
-            <label>{t.buyIn}<input type="text" inputMode="numeric" value={amount} disabled={ready}
-              onChange={event => { setAmount(event.target.value); setError(false); }}/></label>
+            <label>{t.buyIn}<input type="text" inputMode="numeric" value={amount} disabled={ready || busy}
+              onChange={event => { setAmount(event.target.value); onEdit(); }}/></label>
             <small>{ready ? t.confirmReady : t.buyHelp}</small>
-            {error && <p role="alert" className="rr-error">{t.errors.buyIn}</p>}
+            {buyError && <p role="alert" className="rr-error">{t.errors.buyIn}</p>}
             <button type="submit" className={ready ? 'rr-secondary' : 'rr-primary'} disabled={busy}>
               {ready ? t.unready : t.markReady}</button>
           </form>

@@ -1,5 +1,6 @@
 package application;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,6 +24,21 @@ class BuyInLimitsTest {
     void invalidInitialChoicesAreRejected(long amount, long balance) {
         assertThrows(IllegalArgumentException.class,
                 () -> BuyInLimits.requireAmount(amount, balance));
+    }
+
+    @Test
+    void openingCountsBotStacksAndLeavesRoomForWinningsAndReplacements() {
+        long botStacks = 5 * BuyInLimits.DEFAULT;
+        long lastSafe = Long.MAX_VALUE - botStacks - botStacks;
+        var choices = Map.of("A", 500L);
+        assertDoesNotThrow(() -> BuyInLimits.requireOpening(choices, Map.of("A", lastSafe)));
+        assertThrows(IllegalArgumentException.class,
+                () -> BuyInLimits.requireOpening(choices, Map.of("A", lastSafe + 1)));
+        var oversized = Map.of("A", Long.MAX_VALUE);
+        assertThrows(IllegalArgumentException.class,
+                () -> BuyInLimits.requireOpening(oversized, oversized));
+        assertThrows(IllegalArgumentException.class,
+                () -> BuyInLimits.requireOpening(choices, Map.of("B", 500L)));
     }
 
     @Test

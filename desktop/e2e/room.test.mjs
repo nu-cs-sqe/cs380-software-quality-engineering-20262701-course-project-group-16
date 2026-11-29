@@ -177,6 +177,9 @@ for (const language of ['en', 'zh']) {
       const {page} = room;
       const copy = lobbyLanguage[language];
       await selectLanguage(page, language);
+      await button(page, '2').click();
+      await register(page, 'Morgan', copy);
+      await page.getByRole('button', {name:new RegExp(copy.slot(2) + '.*' + copy.waiting)}).click();
       await page.locator('[data-position="4"]').click();
       await register(page, 'Casey', copy);
       assert.equal((await page.locator('.rr-balance strong').innerText()).trim(),
@@ -192,7 +195,7 @@ for (const language of ['en', 'zh']) {
       const expectedBuyIn = language === 'en' ? '1000' : '400';
       await amount.fill(language === 'en' ? '' : expectedBuyIn);
       await button(page, copy.markReady).click();
-      assert.equal(await button(page, copy.start).isEnabled(), true);
+      await page.locator('.rr-start button:enabled').waitFor({timeout:5000});
       await button(page, copy.start).click();
       await page.getByTestId('poker-table').waitFor();
       const game = await tableState(page);
@@ -200,6 +203,14 @@ for (const language of ['en', 'zh']) {
       assert.equal(player.name, 'Casey');
       assert.equal(game.funds[player.accountId].tableChips, expectedBuyIn);
       assert.equal(game.players.filter(player => player.type === 'BOT').length, 5);
+      const visitor = await page.evaluate(async () => {
+        const profiles = await window.poker.request('profiles');
+        const {id} = profiles.find(profile => profile.name === 'Morgan');
+        return window.poker.request('overview', {id});
+      });
+      assert.equal(visitor.balance, '2000');
+      assert.equal(visitor.history.length, 0);
+      assert.ok(game.players.every(seat => seat.accountId !== visitor.id));
       assert.deepEqual(room.errors, []);
     } finally {
       if (room) await room.app.close().catch(() => {});
