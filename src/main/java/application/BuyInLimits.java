@@ -1,5 +1,8 @@
 package application;
 
+import domain.model.GameConfig;
+import java.util.Map;
+
 /** Account-table funding policy; upper limits come only from available funds and safe totals. */
 public final class BuyInLimits {
     public static final long MINIMUM = 400;
@@ -14,7 +17,33 @@ public final class BuyInLimits {
         return amount;
     }
 
-    static void requireAmount(long amount, long balance) {
+    /** Checks the complete opening table, including bot stacks and room to pay winnings. */
+    public static void requireOpening(Map<String, Long> choices, Map<String, Long> balances) {
+        if (!choices.keySet().equals(balances.keySet())) {
+            throw new IllegalArgumentException("Choose a buy-in for each selected account only.");
+        }
+        choices.forEach((id, amount) -> requireAmount(amount, balances.get(id)));
+        long outside = choices.entrySet().stream()
+                .mapToLong(entry -> balances.get(entry.getKey()) - entry.getValue())
+                .max().orElse(0);
+        if (openingTotal(choices) > FundingCapacity.ceilingForOutsideChips(outside)) {
+            throw new IllegalArgumentException("Funding needs room for winnings and replacements.");
+        }
+    }
+
+    private static long openingTotal(Map<String, Long> choices) {
+        long total = DEFAULT * (GameConfig.SEAT_COUNT - choices.size());
+        for (long amount : choices.values()) {
+            if (amount > Long.MAX_VALUE - total) {
+                throw new IllegalArgumentException("Funded table total exceeds the chip range.");
+            }
+            total += amount;
+        }
+        return total;
+    }
+
+    /** Validates a chosen buy-in against the current account balance. */
+    public static void requireAmount(long amount, long balance) {
         if (amount < MINIMUM || amount > balance) {
             throw new IllegalArgumentException("Buy-in must be at least 400 and fit the balance.");
         }

@@ -40,6 +40,10 @@ final class FundingCapacity {
                 limit - total.orElseThrow());
     }
 
+    static long ceilingForOutsideChips(long outside) {
+        return Long.MAX_VALUE - outside - REPLACEMENT_ALLOWANCE;
+    }
+
     private static long ceiling(List<Player> roster, Map<String, String> accounts,
             Map<String, Long> balances, Optional<String> selected) {
         long limit = Long.MAX_VALUE - REPLACEMENT_ALLOWANCE;
@@ -47,7 +51,7 @@ final class FundingCapacity {
             if (player.getType() == PlayerType.HUMAN && player.getChipStack() > 0
                     && selected.filter(player.getId()::equals).isEmpty()) {
                 long outside = balances.get(accounts.get(player.getId())) - player.getChipStack();
-                limit = Math.min(limit, Long.MAX_VALUE - outside - REPLACEMENT_ALLOWANCE);
+                limit = Math.min(limit, ceilingForOutsideChips(outside));
             }
         }
         return limit;

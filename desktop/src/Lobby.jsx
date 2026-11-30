@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AccessForm, PrivateAccount} from './LobbyAccount.jsx';
-import {availableProfiles, choosePosition, emptySeats, minimumPlayerCount, nextUnreadySeat, occupy, readyPlayers, SEAT_COUNT} from './lobby-model.mjs';
+import {availableProfiles, choosePosition, emptySeats, minimumPlayerCount, nextUnreadySeat, occupy, lobbyEntries} from './lobby-model.mjs';
 import { DEFAULT_LOCALE, localeCatalog } from './locales.mjs';
 import { TableFrame } from './TableSurface.jsx';
 import './lobby.css';
@@ -45,7 +45,7 @@ function PlayerSlots({t, seats, count, slot, busy, onSelect}) {
 
 export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
   const t = localeCatalog.get(lang).lobby;
-  const [seats, setSeats] = useState(emptySeats);
+  const [seats, setSeats] = useState([]);
   const [immediateFold, setImmediateFold] = useState(false);
   const [positions, setPositions] = useState(() => seats.map((_, i) => i));
   const [manualShowdown, setManualShowdown] = useState(false);
@@ -64,7 +64,11 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
   const generation = useRef(0);
   const running = useRef(false);
   const mounted = useRef(false);
-  const ready = readyPlayers(seats, positions);
+  const [decision, setDecision] = useState();
+  const [attempt, setAttempt] = useState(0);
+  const rosterKey = JSON.stringify(lobbyEntries(seats, positions));
+  const currentPlan = decision?.key === rosterKey && decision.attempt === attempt ? decision : undefined;
+  const plan = currentPlan?.plan;
   const seat = seats[slot];
 
   const conceal = useCallback(() => {
@@ -97,6 +101,19 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
     }).catch(() => { if (current) setLoadState('failed'); });
     return () => { current = false; };
   }, [request, reload]);
+
+  useEffect(() => {
+    let current = true;
+    request('lobby', {seats:JSON.parse(rosterKey)}).then(plan => {
+      if (!current) return;
+      setSeats(old => old.length ? old : emptySeats(plan.capacity));
+      setPositions(old => old.length ? old : Array.from({length:plan.capacity}, (_, i) => i));
+      setDecision({key:rosterKey, attempt, plan});
+    }).catch(() => {
+      if (current) setDecision({key:rosterKey, attempt, failed:true});
+    });
+    return () => { current = false; };
+  }, [request, rosterKey, attempt]);
 
   function select(next) {
     if (next === slot) return;
@@ -134,11 +151,19 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
       replaceSeat(slot, occupant);
       setProfiles(old => old.some(profile => profile.id === occupant.id) ? old :
         [...old, {id:occupant.id, name:occupant.name}]);
+      setAttempt(value => value + 1);
       if (ticket === generation.current) setAccount(authenticated);
     });
   }
 
-  function confirmBuyIn(buyIn) {
+  function confirmBuyIn(amount) {
+    return perform('buyIn', async ticket => {
+      const buyIn = seat.buyIn ? '' : (await request('buyInQuote', {id:seat.id, buyIn:amount})).buyIn;
+      if (mounted.current && generation.current === ticket) markSeat(buyIn);
+    });
+  }
+
+  function markSeat(buyIn) {
     const updated = seats.map((entry, index) => index === slot ? {...entry, buyIn} : entry);
     setSeats(updated);
     if (!buyIn) return;
@@ -151,16 +176,21 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
   function signOut() {
     return perform('logout', async () => {
       await request('logout', {id:seat.id});
-      if (mounted.current) { replaceSeat(slot, emptySeats()[slot]); conceal(); }
+      if (mounted.current) { replaceSeat(slot, emptySeats(seats.length)[slot]); conceal(); }
     });
   }
 
   function start() {
     return perform('start', async () => {
-      const game = await request('start', {seats:ready, immediateFold, showBots, manualShowdown});
+      const game = await request('start', {seats:plan.seats, immediateFold, showBots, manualShowdown});
       if (mounted.current) onStart(game);
     });
   }
+
+  const retryPlan = <button type="button" className="rr-secondary"
+    onClick={() => setAttempt(value => value + 1)}>{t.retry}</button>;
+  if (!seat) return <main className="rr-lobby"><p role="status">
+    {currentPlan?.failed ? t.errors.lobby : t.loading}</p>{currentPlan?.failed && retryPlan}</main>;
 
   const available = availableProfiles(profiles, seats);
   return <main className="rr-lobby"><SeatSelection t={t} seats={seats} slot={slot}
@@ -190,11 +220,12 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
           <label><input type="checkbox" checked={showBots}
             onChange={e => setShowBots(e.target.checked)}/>{t.botCards}</label>
         </details>
-        <div className="rr-start"><div><strong>{t.readyCount(ready.length, SEAT_COUNT - ready.length)}</strong>
+        <div className="rr-start"><div><strong>{plan ? t.readyCount(plan.seats.length, plan.bots) : t.loading}</strong>
           <p>{t.startHelp}</p></div>
-          <button type="button" className="rr-primary" onClick={start} disabled={busy || ready.length !== count}>
+          <button type="button" className="rr-primary" onClick={start} disabled={busy || !plan?.canStart}>
             {t.start}<span aria-hidden="true"> →</span></button>
         </div>
+        {currentPlan?.failed && <div role="alert">{t.errors.lobby} {retryPlan}</div>}
         {error === 'start' && <p className="rr-error" role="alert">{t.errors.start}</p>}
       </section>
       <section className="rr-panel rr-account" aria-label={t.access}>
@@ -204,7 +235,8 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
           account ? <PrivateAccount key={account.id} lang={lang} account={account} seat={seat} slot={slot}
             request={request} onAccount={updated => {
               if (epoch === generation.current) setAccount(updated);
-            }} onReady={confirmBuyIn}
+              setAttempt(value => value + 1);
+            }} onReady={confirmBuyIn} buyError={error === 'buyIn'} onEdit={() => setError('')}
             onLock={conceal} onLeave={signOut} busy={busy}/> :
           seat.buyIn && !unlocking ? <div className="rr-ready-receipt" role="status">
             <span className="rr-ready-seal" aria-hidden="true">✓</span>
@@ -212,7 +244,7 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
             <button className="rr-secondary" type="button" onClick={() => setUnlocking(true)}>{t.manageSeat}</button>
           </div> : <AccessForm key={slot + '-' + epoch} t={t} slot={slot} seat={seat} profiles={available}
             busy={busy} onAuth={authenticate}/>}
-        {error && error !== 'start' && <p className="rr-error" role="alert">{t.errors[error]}</p>}
+        {error && error !== 'start' && error !== 'buyIn' && <p className="rr-error" role="alert">{t.errors[error]}</p>}
       </section>
     </div>
   </main>;

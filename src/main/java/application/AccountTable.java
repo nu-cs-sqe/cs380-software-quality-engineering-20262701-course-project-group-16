@@ -111,13 +111,8 @@ final class AccountTable {
     }
 
     List<Player> openingRoster(GameState initial, Map<String, Long> buyIns) {
-        if (!buyIns.keySet().equals(Set.copyOf(accounts.values()))) {
-            throw new IllegalArgumentException("Choose a buy-in for each selected account only.");
-        }
-        buyIns.forEach((id, chips) -> BuyInLimits.requireAmount(chips, balances.get(id)));
-        List<Player> roster = TableRoster.opening(initial, accounts, buyIns);
-        requireCapacity(roster);
-        return roster;
+        BuyInLimits.requireOpening(buyIns, balances);
+        return TableRoster.opening(initial, accounts, buyIns);
     }
 
     AccountTable begin(GameState hand) {
