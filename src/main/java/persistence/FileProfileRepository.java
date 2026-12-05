@@ -92,6 +92,17 @@ public final class FileProfileRepository implements ProfileRepository {
     }
 
     @Override
+    public void insert(StoredProfile profile) throws IOException {
+        List<StoredProfile> profiles = new ArrayList<>(load());
+        String id = profile.getProfile().getProfileId();
+        if (profiles.stream().anyMatch(saved -> saved.getProfile().getProfileId().equals(id))) {
+            throw new IllegalStateException("The generated profile ID already exists.");
+        }
+        profiles.add(profile);
+        save(profiles);
+    }
+
+    @Override
     public void save(List<StoredProfile> profiles) throws IOException {
         writeCatalog(writeProfiles(profiles));
     }

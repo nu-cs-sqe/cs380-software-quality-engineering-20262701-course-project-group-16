@@ -1,10 +1,9 @@
 package application;
 
-import bot.MonteCarloEquityEstimator;
-import bot.UniformDealSampler;
 import domain.model.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import static application.BotFixtures.chipTotal;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Real engine/evaluator/policy/model/statistics integration, with controlled randomness. */
@@ -12,26 +11,8 @@ class BotPlayedIntegrationTest {
     @Test
     void bp01AdaptiveActionsReachPaymentAndRetainLearningForTheNextHand() {
         SetupSession session = BotFixtures.started(1);
-        Random deals = new Random(380);
-        Random decisions = new Random(16);
-        MonteCarloEquityEstimator equity = new MonteCarloEquityEstimator(new PokerHandEvaluator(),
-                new UniformDealSampler(deals::nextInt));
-        BotComputer computer = new BotComputer(equity::estimate, decisions::nextDouble);
         String observer = session.getView().orElseThrow().getPlayers().get(5).getId();
-        int actions = 0;
-        while (session.getResult().isEmpty() && actions++ < 200) {
-            Optional<BotTurn> turn = session.getBotTurn(32);
-            if (turn.isPresent()) {
-                BotTurn captured = turn.orElseThrow();
-                assertTrue(session.applyBotDecision(captured,
-                        computer.decide(captured, () -> false)));
-            } else {
-                session.submitAction(BotFixtures.passive(session));
-            }
-            assertEquals(6000, chipTotal(session));
-        }
-        assertTrue(session.getResult().isPresent());
-        assertTrue(actions < 200);
+        BotFixtures.playAdaptiveHandToResult(session);
         long observed = session.getBotBeliefs(observer).values().stream()
                 .mapToLong(beliefs -> beliefs.getObservedDecisions()).sum();
         assertTrue(observed > 0);
@@ -82,13 +63,8 @@ class BotPlayedIntegrationTest {
         assertEquals(ResolvedActionType.CALL, session.getAcceptedActions().get(0).getType());
         assertTrue(session.getResult().isPresent());
         session.settleHand();
-        String refund = players.get(4).getPlayer().getId();
-        assertEquals(50, session.getSettlement().orElseThrow().getRefunds().get(refund));
+        String refundRecipientId = players.get(4).getPlayer().getId();
+        assertEquals(50, session.getSettlement().orElseThrow().getRefunds().get(refundRecipientId));
         assertEquals(6000, chipTotal(session));
-    }
-
-    private static long chipTotal(SetupSession session) {
-        SetupView view = session.getView().orElseThrow();
-        return view.getPot() + view.getPlayers().stream().mapToLong(Player::getChipStack).sum();
     }
 }

@@ -4,11 +4,21 @@ import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
+import java.util.OptionalDouble;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FullBettingIntegrationTest {
+    private static final String PREFLOP_RAISE_PERCENT = "pfr";
+    private static final String THREE_BET_PERCENT = "threeBet";
+    private static final String AGGRESSION_FACTOR = "af";
+    private static final String AGGRESSION_FREQUENCY_PERCENT = "afq";
+    private static final String FLOP_CONTINUATION_BET_PERCENT = "cBet";
+    private static final String FOLD_TO_FLOP_CONTINUATION_BET_PERCENT = "foldCBet";
+    private static final String WENT_TO_SHOWDOWN_PERCENT = "wtsd";
+    private static final String WON_AT_SHOWDOWN_PERCENT = "wsd";
+
     @Test
     void raisedPreflopAndBetsCallsRaisesOnLaterStreetsReachPaidStatistics() {
         SetupSession session = started();
@@ -34,15 +44,15 @@ class FullBettingIntegrationTest {
         session.settleHand();
         for (int seat : new int[]{0, 1, 3, 5}) {
             assertEquals(1090, view(session).getPlayers().get(seat).getChipStack());
-            assertEquals(100, stats(session, seat).getRates().get(9).orElseThrow());
+            assertEquals(100, rateAtSeat(session, seat, WON_AT_SHOWDOWN_PERCENT).orElseThrow());
         }
         assertEquals(820, view(session).getPlayers().get(2).getChipStack());
         assertEquals(820, view(session).getPlayers().get(4).getChipStack());
-        assertEquals(100, stats(session, 3).getRates().get(1).orElseThrow());
-        assertEquals(3, stats(session, 1).getRates().get(4).orElseThrow());
-        assertEquals(75, stats(session, 1).getRates().get(5).orElseThrow());
-        assertEquals(0, stats(session, 2).getRates().get(8).orElseThrow());
-        assertTrue(stats(session, 2).getRates().get(9).isEmpty());
+        assertEquals(100, rateAtSeat(session, 3, PREFLOP_RAISE_PERCENT).orElseThrow());
+        assertEquals(3, rateAtSeat(session, 1, AGGRESSION_FACTOR).orElseThrow());
+        assertEquals(75, rateAtSeat(session, 1, AGGRESSION_FREQUENCY_PERCENT).orElseThrow());
+        assertEquals(0, rateAtSeat(session, 2, WENT_TO_SHOWDOWN_PERCENT).orElseThrow());
+        assertTrue(rateAtSeat(session, 2, WON_AT_SHOWDOWN_PERCENT).isEmpty());
         assertEquals(1, stats(session, 0).getHandsPlayed());
         session.nextHand();
         assertEquals(1, stats(session, 0).getHandsPlayed());
@@ -64,10 +74,12 @@ class FullBettingIntegrationTest {
         while (session.getResult().isEmpty()) act(session, ActionType.CHECK, 0);
         assertEquals(680, view(session).getPot());
         session.settleHand();
-        assertEquals(100, stats(session, 4).getRates().get(3).orElseThrow());
-        assertEquals(100, stats(session, 4).getRates().get(6).orElseThrow());
-        assertEquals(100, stats(session, 5).getRates().get(7).orElseThrow());
-        assertEquals(0, stats(session, 0).getRates().get(7).orElseThrow());
+        assertEquals(100, rateAtSeat(session, 4, THREE_BET_PERCENT).orElseThrow());
+        assertEquals(100, rateAtSeat(session, 4, FLOP_CONTINUATION_BET_PERCENT).orElseThrow());
+        assertEquals(100,
+                rateAtSeat(session, 5, FOLD_TO_FLOP_CONTINUATION_BET_PERCENT).orElseThrow());
+        assertEquals(0,
+                rateAtSeat(session, 0, FOLD_TO_FLOP_CONTINUATION_BET_PERCENT).orElseThrow());
     }
 
     private static SetupSession started() {
@@ -86,6 +98,12 @@ class FullBettingIntegrationTest {
 
     private static StatisticsView stats(SetupSession session, int seat) {
         return session.getStatistics().get(view(session).getPlayers().get(seat).getId());
+    }
+
+    private static OptionalDouble rateAtSeat(SetupSession session, int seat, String metricKey) {
+        int column = StatisticsView.METRICS.indexOf(metricKey);
+        assertTrue(column >= 0, "Unknown statistics metric " + metricKey);
+        return stats(session, seat).getRates().get(column);
     }
 
     private static SetupView view(SetupSession session) { return session.getView().orElseThrow(); }

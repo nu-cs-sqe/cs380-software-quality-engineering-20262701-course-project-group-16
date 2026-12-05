@@ -1,11 +1,15 @@
 package ui;
 
 import static ui.UiComponents.find;
+import static ui.UiComponents.selectLanguage;
 
 import application.GameInitializer;
 import application.SetupSession;
+import domain.model.ActionRequest;
+import domain.model.ActionType;
 import domain.model.GameConfig;
 import java.lang.reflect.InvocationTargetException;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
 import javax.swing.JButton;
@@ -13,6 +17,7 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import localization.Localizations;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -47,6 +52,42 @@ class GamePanelTest {
             assertEquals(2, find(panel, "viewers", JComboBox.class).getItemCount());
             assertEquals("--", find(panel, "hole0", JLabel.class).getText());
         });
+    }
+
+    @Test
+    void headsUpDealerShowsBothRolesAndTheyMoveTogether()
+            throws InterruptedException, InvocationTargetException {
+        onEdt(() -> {
+            SetupSession session = new SetupSession(new GameInitializer(
+                    new GameConfig(20, 10, 20), new Random(0), new Random(20)));
+            session.start(6);
+            for (int caller = 0; caller < 5; caller++) {
+                act(session, ActionType.CALL);
+            }
+            session.settleHand();
+            session.nextHand();
+            assertSeatLabel(panel(session), 3, "Dealer / Small blind");
+            assertSeatLabel(panel(session), 4, "Big blind");
+
+            act(session, ActionType.FOLD);
+            session.settleHand();
+            session.nextHand();
+            assertSeatLabel(panel(session), 4, "Dealer / Small blind");
+            assertSeatLabel(panel(session), 3, "Big blind");
+        });
+    }
+
+    private static void act(SetupSession session, ActionType action) {
+        var view = session.getView().orElseThrow();
+        String playerId = view.getPlayers().get(view.getCurrentActorSeat()).getId();
+        session.submitAction(new ActionRequest(playerId, action));
+    }
+
+    private static void assertSeatLabel(GamePanel panel, int seat, String expected) {
+        var seatPanel = find(panel, "seatName" + seat, JLabel.class).getParent();
+        assertTrue(Arrays.stream(seatPanel.getComponents())
+                .filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                .anyMatch(label -> label.getText().equals(expected)), expected);
     }
 
     @Test
@@ -113,7 +154,8 @@ class GamePanelTest {
     }
 
     @Test
-    void defaultLanguageIsEnglishWithAnExplicitChoiceRegardlessOfSystemLocale() throws InterruptedException, InvocationTargetException {
+    void offersConfiguredLanguagesAndDefaultsToEnglishRegardlessOfSystemLocale()
+            throws InterruptedException, InvocationTargetException {
         Locale original = Locale.getDefault();
         try {
             Locale.setDefault(Locale.forLanguageTag("zh-CN"));
@@ -121,12 +163,16 @@ class GamePanelTest {
                 GamePanel panel = panel(session());
                 assertEquals("Start Game", find(panel, "start", JButton.class).getText());
                 JComboBox<?> language = find(panel, "language", JComboBox.class);
-                assertEquals(2, language.getItemCount());
-                assertEquals("English", language.getItemAt(0).toString());
-                assertEquals("简体中文", language.getItemAt(1).toString());
-                language.setSelectedIndex(1);
+                Localizations messages = Localizations.load();
+                assertEquals(messages.languages().size(), language.getItemCount());
+                for (int index = 0; index < language.getItemCount(); index++) {
+                    String tag = messages.languages().get(index);
+                    assertEquals(messages.languageName(tag), language.getItemAt(index));
+                }
+                assertEquals("English", language.getSelectedItem());
+                language.setSelectedItem("简体中文");
                 assertEquals("开始游戏", find(panel, "start", JButton.class).getText());
-                language.setSelectedIndex(0);
+                language.setSelectedItem("English");
                 assertEquals("Start Game", find(panel, "start", JButton.class).getText());
             });
         } finally {
@@ -140,7 +186,7 @@ class GamePanelTest {
         onEdt(() -> {
             SetupSession session = session();
             GamePanel panel = panel(session);
-            find(panel, "language", JComboBox.class).setSelectedIndex(language);
+            selectLanguage(panel, language == 0 ? "English" : "简体中文");
             assertEquals(language == 0 ? "Start Game" : "开始游戏", find(panel, "start", JButton.class).getText());
             assertEquals(language == 0 ? "Texas Hold’em · Group 16" : "德州扑克 · 第16组", panel.getClientProperty("windowTitle"));
             start(panel, "2");
@@ -169,7 +215,7 @@ class GamePanelTest {
         onEdt(() -> {
             SetupSession session = session();
             GamePanel panel = panel(session);
-            find(panel, "language", JComboBox.class).setSelectedIndex(language);
+            selectLanguage(panel, language == 0 ? "English" : "简体中文");
             start(panel, "2");
             String id = session.getView().orElseThrow().getPlayers().get(0).getId();
             for (String invalid : new String[] {"0", "7", "abc", "", "2147483648"}) {
@@ -194,17 +240,17 @@ class GamePanelTest {
         onEdt(() -> {
             SetupSession session = session();
             GamePanel panel = panel(session);
-            find(panel, "language", JComboBox.class).setSelectedIndex(initialLanguage);
+            selectLanguage(panel, initialLanguage == 0 ? "English" : "简体中文");
             start(panel, "2");
             find(panel, "viewers", JComboBox.class).setSelectedIndex(1);
             String id = session.getView().orElseThrow().getPlayers().get(0).getId();
             find(panel, "reveal", JButton.class).doClick();
-            find(panel, "language", JComboBox.class).setSelectedIndex(1 - initialLanguage);
+            selectLanguage(panel, initialLanguage == 0 ? "简体中文" : "English");
             assertEquals("--", find(panel, "hole0", JLabel.class).getText());
             assertEquals(id, session.getView().orElseThrow().getPlayers().get(0).getId());
             assertEquals(1, find(panel, "viewers", JComboBox.class).getSelectedIndex());
             start(panel, "0");
-            find(panel, "language", JComboBox.class).setSelectedIndex(initialLanguage);
+            selectLanguage(panel, initialLanguage == 0 ? "English" : "简体中文");
             assertEquals(initialLanguage == 0 ? "Enter a whole number from 1 to 6." : "请输入1到6之间的整数。", find(panel, "error", JLabel.class).getText());
         });
     }

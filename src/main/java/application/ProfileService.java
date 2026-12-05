@@ -7,7 +7,7 @@ import domain.model.PlayStats;
 import java.util.Map;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import security.Pbkdf2PasswordHasher;
 
-/** Creates and authenticates local accounts; the application serializes writer access. */
+/** Creates and authenticates local accounts and saves completed statistics. */
 public final class ProfileService {
     private final ProfileRepository repository;
     private final PasswordHasher hasher;
@@ -37,17 +37,8 @@ public final class ProfileService {
     public PlayerProfile create(String displayName, char[] password)
             throws IOException, GeneralSecurityException {
         PlayerProfile created = new PlayerProfile(ids.get(), displayName);
-        List<StoredProfile> profiles = new ArrayList<>(repository.load());
-        requireAvailableId(profiles, created.getProfileId());
-        profiles.add(new StoredProfile(created, hasher.hash(password)));
-        repository.save(List.copyOf(profiles));
+        repository.insert(new StoredProfile(created, hasher.hash(password)));
         return created;
-    }
-
-    private static void requireAvailableId(List<StoredProfile> profiles, String id) {
-        if (profiles.stream().anyMatch(profile -> profile.getProfile().getProfileId().equals(id))) {
-            throw new IllegalStateException("The generated profile ID already exists.");
-        }
     }
 
     /** Verifies the selected profile's password; failure returns no authenticated identity. */
@@ -99,45 +90,31 @@ public final class ProfileService {
     }
 
     // Only the application hand-completion boundary supplies these authoritative deltas.
-    void saveCompleted(Map<String, AuthenticatedProfile> accounts,
-            Map<String, CompletedStatistics> hand) throws IOException {
-        requireBoundHandDeltas(accounts, hand);
-        List<StoredProfile> records = new ArrayList<>(repository.load());
-        if (mergeBoundStatistics(records, accounts, hand)) {
-            repository.save(List.copyOf(records));
-        }
+    void saveCompleted(Map<String, AuthenticatedProfile> accountsByPlayerId,
+            Map<String, CompletedStatistics> handsByPlayerId) throws IOException {
+        requireBoundHandDeltas(accountsByPlayerId, handsByPlayerId);
+        repository.mergeCompletedHands(bindStatisticsToProfiles(accountsByPlayerId,
+                handsByPlayerId));
     }
 
-    private static void requireBoundHandDeltas(Map<String, AuthenticatedProfile> accounts,
-            Map<String, CompletedStatistics> hand) {
-        if (!hand.keySet().containsAll(accounts.keySet())) {
+    private static void requireBoundHandDeltas(
+            Map<String, AuthenticatedProfile> accountsByPlayerId,
+            Map<String, CompletedStatistics> handsByPlayerId) {
+        if (!handsByPlayerId.keySet().containsAll(accountsByPlayerId.keySet())) {
             throw new IllegalArgumentException("Every bound player requires a completed hand.");
         }
     }
 
-    private boolean mergeBoundStatistics(List<StoredProfile> records,
-            Map<String, AuthenticatedProfile> accounts, Map<String, CompletedStatistics> hand) {
-        boolean changed = false;
-        for (Map.Entry<String, AuthenticatedProfile> binding : accounts.entrySet()) {
-            AuthenticatedProfile account = binding.getValue();
+    private Map<String, CompletedStatistics> bindStatisticsToProfiles(
+            Map<String, AuthenticatedProfile> accountsByPlayerId,
+            Map<String, CompletedStatistics> handsByPlayerId) {
+        Map<String, CompletedStatistics> handsByProfileId = new LinkedHashMap<>();
+        accountsByPlayerId.forEach((playerId, account) -> {
             requireAccount(account);
-            int index = recordIndex(records, account.getProfile().getProfileId());
-            StoredProfile before = records.get(index);
-            CompletedStatistics next = before.getStatistics().addHand(hand.get(binding.getKey()));
-            changed |= next != before.getStatistics();
-            records.set(index, new StoredProfile(before.getProfile(),
-                    before.getPasswordHash(), next, before.getChipBalance()));
-        }
-        return changed;
-    }
-
-    private static int recordIndex(List<StoredProfile> records, String profileId) {
-        for (int index = 0; index < records.size(); index++) {
-            if (records.get(index).getProfile().getProfileId().equals(profileId)) {
-                return index;
-            }
-        }
-        throw new IllegalArgumentException("The authenticated account no longer exists.");
+            String profileId = account.getProfile().getProfileId();
+            handsByProfileId.put(profileId, handsByPlayerId.get(playerId));
+        });
+        return handsByProfileId;
     }
 
     /** Public identity lookup only; this method does not authenticate access. */

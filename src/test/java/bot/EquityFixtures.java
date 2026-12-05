@@ -7,8 +7,8 @@ final class EquityFixtures {
     static final List<Card> HOLE = List.of(new Card(Rank.TEN, Suit.SPADES), new Card(Rank.ACE, Suit.SPADES));
     static final List<Card> BOARD = List.of(new Card(Rank.TWO, Suit.CLUBS), new Card(Rank.THREE, Suit.CLUBS),
             new Card(Rank.FOUR, Suit.CLUBS), new Card(Rank.FIVE, Suit.CLUBS), new Card(Rank.SIX, Suit.CLUBS));
-    static EquityRequest request(int simulations, Rank... ranks) {
-        List<String> opponents = opponents(ranks.length);
+    static EquityRequest request(int simulations, int opponentCount) {
+        List<String> opponents = opponents(opponentCount);
         Set<String> all = new HashSet<>(opponents);
         all.add("hero");
         return new EquityRequest("hero", HOLE, BOARD, opponents,

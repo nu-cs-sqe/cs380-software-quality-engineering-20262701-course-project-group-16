@@ -21,7 +21,8 @@ export function handoffGate() {
 }
 
 export function publicSnapshot(snapshot) {
-  return { ...snapshot, hole: [] };
+  const { validForMillis, ...publicFields } = snapshot;
+  return { ...publicFields, hole: [] };
 }
 
 export function validTarget(value, min, max) {

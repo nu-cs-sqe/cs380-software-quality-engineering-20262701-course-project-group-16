@@ -152,6 +152,12 @@ class LifetimeStatisticsTest {
         private boolean fail;
         private int writes;
         @Override public List<StoredProfile> load() { return new ArrayList<>(data); }
+
+        @Override
+        public void insert(StoredProfile profile) {
+            data.add(profile);
+        }
+
         @Override public void save(List<StoredProfile> profiles) throws IOException {
             if (fail) { throw failure; }
             data.clear();

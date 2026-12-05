@@ -67,7 +67,6 @@ class SqliteProfileRepositoryTest {
         Path data = directory.resolve("profiles with space #?");
         SqliteProfileRepository repository = new SqliteProfileRepository(data);
         assertFalse(Files.exists(data));
-        assertTrue(repository.load().isEmpty());
         ProfileService service = new ProfileService(repository);
         PlayerProfile player = service.create("O'Brien", PASSWORD.toCharArray());
         assertTrue(Files.isRegularFile(data.resolve("profiles.db")));
@@ -80,6 +79,24 @@ class SqliteProfileRepositoryTest {
         assertEquals(1, reopened.list().size());
         assertFalse(Files.exists(data.resolve("profiles.properties")));
         assertThrows(UnsupportedOperationException.class, () -> repository.load().clear());
+    }
+
+    @Test
+    void rejectsRegistrationWithAnExistingIdAndKeepsTheSavedProfile() throws IOException {
+        SqliteProfileRepository first = new SqliteProfileRepository(directory);
+        StoredProfile existing = profile("existing", 2_150);
+        first.insert(existing);
+        SqliteProfileRepository second = new SqliteProfileRepository(directory);
+        StoredProfile replacement = new StoredProfile(new PlayerProfile("existing", "Replacement"),
+                existing.getPasswordHash());
+
+        assertThrows(IllegalStateException.class, () -> second.insert(replacement));
+
+        List<StoredProfile> profiles = first.load();
+        assertEquals(1, profiles.size());
+        assertEquals(existing.getProfile().getDisplayName(),
+                profiles.get(0).getProfile().getDisplayName());
+        assertEquals(2_150, profiles.get(0).getChipBalance());
     }
 
     @Test

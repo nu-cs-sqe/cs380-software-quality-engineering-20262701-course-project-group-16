@@ -19,6 +19,8 @@ the same directory, closes it, then requests atomic replacement. Unsupported ato
 replacement fails rather than falling back to an unprotected overwrite. Cleanup
 removes the temporary file on success or failure. Access is serialized by the
 application; multiple-process writers are outside this first adapter contract.
+insert(profile) reads the current catalog and rejects an existing ID before
+writing the replacement catalog.
 
 ## Cases
 
@@ -59,6 +61,7 @@ All filesystem cases use JUnit-owned temporary directories.
 | FP-C28 | load | Invalid Base64 salt | Same failure | Yes - locally passing |
 | FP-C29 | load | Hash decodes to 31 bytes | Same failure | Yes - locally passing |
 | FP-C30 | load | Old metadata-only version 1 | Unsupported version rejected; no silent migration | Yes - locally passing |
+| FP-C31 | insert | Existing catalog contains the new profile's ID | IllegalStateException; catalog bytes unchanged | Yes - locally passing |
 | PI-C04 | create via service | 5-character password | No account or catalog created | Yes - locally passing |
 
 ## Mapping and lifecycle

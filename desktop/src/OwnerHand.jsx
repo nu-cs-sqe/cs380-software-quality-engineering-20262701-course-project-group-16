@@ -48,7 +48,7 @@ export default function OwnerHand({game, player, copy, request, execute, busy, s
     }).catch(err => {
       if (ticket !== generation.current) return;
       setHolding(undefined);
-      if (err.message.includes('Sign in')) setNeedsLogin(true);
+      if (err.code === 'AUTH_REQUIRED') setNeedsLogin(true);
       else setError(copy.cardAccessError);
     });
     return () => { generation.current++; clearTimeout(timer); };

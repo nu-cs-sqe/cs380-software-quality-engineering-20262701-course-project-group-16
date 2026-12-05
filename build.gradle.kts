@@ -64,6 +64,7 @@ val measuredClasses = listOf(
     "domain.model.StoredProfile",
     "security.Pbkdf2PasswordHasher",
     "application.ProfileService",
+    "application.ProfileRepository",
     "persistence.FileProfileRepository",
     "persistence.SqliteProfileRepository",
     "persistence.SqliteChipLedger",

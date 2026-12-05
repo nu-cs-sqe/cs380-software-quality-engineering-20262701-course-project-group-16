@@ -1,11 +1,15 @@
 package ui;
 
+import static ui.UiComponents.find;
+import static ui.UiComponents.selectLanguage;
+
 import application.*;
 import domain.model.*;
 import persistence.FileProfileRepository;
 import persistence.SqliteProfileRepository;
 import java.awt.Component;
 import java.awt.Container;
+import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
@@ -54,7 +58,7 @@ class ProfileGamePanelTest {
                     .contains("every question"));
             List<Integer> answers = selectRecoveryAnswers(panel,
                     recoveryFixture(profiles, repository));
-            find(panel, "language", JComboBox.class).setSelectedIndex(1);
+            selectLanguage(panel, "简体中文");
             assertEquals("检查答案", find(panel, "submitRecovery", JButton.class).getText());
             for (int index = 0; index < answers.size(); index++) {
                 assertEquals(answers.get(index).intValue(),
@@ -232,7 +236,7 @@ class ProfileGamePanelTest {
         event(() -> find(panel, "joinedProfiles", JList.class).setSelectedIndex(1));
         idle(panel);
         event(() -> {
-            find(panel, "language", JComboBox.class).setSelectedIndex(language);
+            selectLanguage(panel, language == 0 ? "English" : "简体中文");
             JTextField amount = find(panel, "buyInAmount", JTextField.class);
             assertEquals("400", amount.getText());
             assertEquals(language == 0 ? "Buy-in" : "买入筹码",
@@ -327,7 +331,7 @@ class ProfileGamePanelTest {
         RecoveryService recovery = recoveryFixture(profiles, repository);
         GamePanel panel = edt(() -> UiBotFixtures.passive(session, profiles, store, recovery));
         idle(panel);
-        event(() -> find(panel, "language", JComboBox.class).setSelectedIndex(language));
+        event(() -> selectLanguage(panel, language == 0 ? "English" : "简体中文"));
         registerAndLogin(panel, "Player");
         event(() -> find(panel, "beginRecovery", JButton.class).doClick(0));
         event(() -> find(panel, "start", JButton.class).doClick(0));
@@ -357,7 +361,14 @@ class ProfileGamePanelTest {
             find(panel, "settle", JButton.class).doClick(0);
         });
         idle(panel);
-        assertFundedTablePaid(panel, session, repository, id);
+        long savedBalance = repository.getBalances(java.util.Set.of(id)).get(id);
+        assertEquals(1, repository.loadChipHistory(id).size());
+        event(() -> assertFundedPaymentPublished(panel, session, id, savedBalance));
+
+        topUpPaidTable(panel, session, id, savedBalance);
+        leaveAndEndPaidTable(panel, session, id, savedBalance);
+
+        assertEquals(savedBalance, repository.getBalances(java.util.Set.of(id)).get(id));
     }
 
     private static void assertFundedControlsLocked(GamePanel panel) {
@@ -373,31 +384,41 @@ class ProfileGamePanelTest {
 
     private static void assertChipSummary(GamePanel panel, long reserved, long available,
             String sessionNet) {
-        assertTextEndsWith(panel, "accountTableChips", reserved);
-        assertTextEndsWith(panel, "accountAvailableChips", available);
-        assertTrue(find(panel, "accountSessionNet", JLabel.class).getText().endsWith(sessionNet));
+        JComboBox<?> languages = find(panel, "language", JComboBox.class);
+        boolean chinese = "简体中文".equals(languages.getSelectedItem());
+        String reservedLabel = chinese ? "桌上筹码：" : "Table chips: ";
+        String availableLabel = chinese ? "可用筹码：" : "Available funds: ";
+        String sessionNetLabel = chinese ? "本桌盈亏：" : "Session gain/loss: ";
+        assertEquals(reservedLabel + String.format(java.util.Locale.US, "%,d", reserved),
+                find(panel, "accountTableChips", JLabel.class).getText());
+        assertEquals(availableLabel + String.format(java.util.Locale.US, "%,d", available),
+                find(panel, "accountAvailableChips", JLabel.class).getText());
+        assertEquals(sessionNetLabel + sessionNet,
+                find(panel, "accountSessionNet", JLabel.class).getText());
     }
 
-    private static void assertTextEndsWith(GamePanel panel, String label, long amount) {
-        String text = find(panel, label, JLabel.class).getText().replace(",", "");
-        assertTrue(text.endsWith(Long.toString(amount)), text);
+    private static void assertFundedPaymentPublished(GamePanel panel, SetupSession session,
+            String accountId, long savedBalance) {
+        assertTrue(session.getSettlement().isPresent());
+        assertEquals(1, find(panel, "chipHistory", JTable.class).getRowCount());
+        assertEquals(savedBalance, session.getTableFunds().get(accountId).getBalance());
     }
 
-    private static void assertFundedTablePaid(GamePanel panel, SetupSession session,
-            SqliteProfileRepository repository, String id)
-            throws IOException, InterruptedException, InvocationTargetException {
-        long savedBalance = repository.getBalances(java.util.Set.of(id)).get(id);
-        assertEquals(1, repository.loadChipHistory(id).size());
+    private static void topUpPaidTable(GamePanel panel, SetupSession session,
+            String accountId, long savedBalance)
+            throws InterruptedException, InvocationTargetException {
         event(() -> {
-            assertTrue(session.getSettlement().isPresent());
-            assertEquals(1, find(panel, "chipHistory", JTable.class).getRowCount());
-            assertEquals(savedBalance, session.getTableFunds().get(id).getBalance());
             find(panel, "topUpAmount", JTextField.class).setText("20");
             find(panel, "topUp", JButton.class).doClick(0);
-            assertEquals(1_020, session.getTableFunds().get(id).getTableChips());
+            assertEquals(1_020, session.getTableFunds().get(accountId).getTableChips());
             assertChipSummary(panel, 1_020, savedBalance - 1_020, "0");
         });
         idle(panel);
+    }
+
+    private static void leaveAndEndPaidTable(GamePanel panel, SetupSession session,
+            String accountId, long savedBalance)
+            throws InterruptedException, InvocationTargetException {
         event(() -> {
             assertTrue(find(panel, "nextHand", JButton.class).isEnabled());
             find(panel, "quit", JButton.class).doClick(0);
@@ -407,11 +428,10 @@ class ProfileGamePanelTest {
         event(() -> {
             find(panel, "endTable", JButton.class).doClick(0);
             assertFalse(find(panel, "nextHand", JButton.class).isEnabled());
-            assertEquals(0, session.getTableFunds().get(id).getTableChips());
+            assertEquals(0, session.getTableFunds().get(accountId).getTableChips());
             assertChipSummary(panel, 0, savedBalance, "0");
         });
         idle(panel);
-        assertEquals(savedBalance, repository.getBalances(java.util.Set.of(id)).get(id));
     }
 
     private static final class AmbiguousTableStore implements TableAccountStore {
@@ -659,7 +679,7 @@ class ProfileGamePanelTest {
         registerAndLogin(panel, "Player");
         event(() -> {
             find(panel, "createPassword", JPasswordField.class).setText(PASSWORD);
-            find(panel, "language", JComboBox.class).setSelectedIndex(1);
+            selectLanguage(panel, "简体中文");
             assertEquals(0, find(panel, "createPassword", JPasswordField.class).getPassword().length);
             find(panel, "loginPassword", JPasswordField.class).setText(PASSWORD);
             find(panel, "start", JButton.class).doClick();
@@ -820,7 +840,7 @@ class ProfileGamePanelTest {
             throws InterruptedException, InvocationTargetException {
         GamePanel panel = edt(() -> UiBotFixtures.passive(session, service));
         idle(panel);
-        event(() -> find(panel, "language", JComboBox.class).setSelectedIndex(language));
+        event(() -> selectLanguage(panel, language == 0 ? "English" : "简体中文"));
         return panel;
     }
 
@@ -844,21 +864,32 @@ class ProfileGamePanelTest {
         idle(panel);
     }
 
-    private static void idle(GamePanel panel) throws InterruptedException, InvocationTargetException {
-        CountDownLatch done = new CountDownLatch(1);
-        event(() -> {
-            Runnable signalIfIdle = () -> {
-                if (!Boolean.TRUE.equals(panel.getClientProperty("profileBusy"))
-                        && !Boolean.TRUE.equals(panel.getClientProperty("settlementBusy"))) {
-                    done.countDown();
-                }
-            };
-            panel.addPropertyChangeListener("profileBusy", change -> signalIfIdle.run());
-            panel.addPropertyChangeListener("settlementBusy", change -> signalIfIdle.run());
-            signalIfIdle.run();
-        });
-        assertTrue(done.await(15, TimeUnit.SECONDS), "Profile work must finish");
-        event(() -> { });
+    private static void idle(GamePanel panel)
+            throws InterruptedException, InvocationTargetException {
+        CountDownLatch workFinished = new CountDownLatch(1);
+        PropertyChangeListener signalIfIdle = change -> signalWhenIdle(panel, workFinished);
+        try {
+            event(() -> {
+                panel.addPropertyChangeListener("profileBusy", signalIfIdle);
+                panel.addPropertyChangeListener("settlementBusy", signalIfIdle);
+                signalWhenIdle(panel, workFinished);
+            });
+            assertTrue(workFinished.await(15, TimeUnit.SECONDS),
+                    "Profile and settlement work must finish");
+        } finally {
+            event(() -> {
+                panel.removePropertyChangeListener("profileBusy", signalIfIdle);
+                panel.removePropertyChangeListener("settlementBusy", signalIfIdle);
+            });
+        }
+    }
+
+    private static void signalWhenIdle(GamePanel panel, CountDownLatch workFinished) {
+        boolean profileBusy = Boolean.TRUE.equals(panel.getClientProperty("profileBusy"));
+        boolean settlementBusy = Boolean.TRUE.equals(panel.getClientProperty("settlementBusy"));
+        if (!profileBusy && !settlementBusy) {
+            workFinished.countDown();
+        }
     }
 
     private static <T> T edt(Supplier<T> action) throws InterruptedException, InvocationTargetException {
@@ -869,21 +900,6 @@ class ProfileGamePanelTest {
 
     private static void event(Runnable action) throws InterruptedException, InvocationTargetException {
         SwingUtilities.invokeAndWait(action);
-    }
-
-    private static <T extends Component> T find(Container parent, String name, Class<T> type) {
-        for (Component child : parent.getComponents()) {
-            if (name.equals(child.getName())) return type.cast(child);
-            if (child instanceof Container) {
-                T result = search((Container) child, name, type);
-                if (result != null) return result;
-            }
-        }
-        throw new AssertionError("Missing " + name);
-    }
-
-    private static <T extends Component> T search(Container parent, String name, Class<T> type) {
-        try { return find(parent, name, type); } catch (AssertionError missing) { return null; }
     }
 
     private static void layout(Container parent) {
@@ -930,6 +946,12 @@ class ProfileGamePanelTest {
         private volatile boolean fail;
         private FailingRepository(ProfileRepository delegate) { this.delegate = delegate; }
         @Override public List<StoredProfile> load() throws IOException { return delegate.load(); }
+
+        @Override
+        public void insert(StoredProfile profile) throws IOException {
+            delegate.insert(profile);
+        }
+
         @Override public void save(List<StoredProfile> profiles) throws IOException {
             if (fail) throw new IOException("Disk full");
             delegate.save(profiles);
@@ -949,6 +971,11 @@ class ProfileGamePanelTest {
 
         @Override public List<StoredProfile> load() throws IOException {
             return delegate.load();
+        }
+
+        @Override
+        public void insert(StoredProfile profile) throws IOException {
+            delegate.insert(profile);
         }
 
         @Override public void save(List<StoredProfile> profiles) throws IOException {

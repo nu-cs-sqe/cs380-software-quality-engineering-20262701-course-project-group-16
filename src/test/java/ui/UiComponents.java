@@ -3,6 +3,8 @@ package ui;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.Optional;
+import javax.swing.JComboBox;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Named Swing component lookup for presentation tests; missing controls fail explicitly. */
 final class UiComponents {
@@ -15,6 +17,12 @@ final class UiComponents {
             throw new AssertionError("Wrong component type for " + name);
         }
         return type.cast(component);
+    }
+
+    static void selectLanguage(Container panel, String displayName) {
+        JComboBox<?> languages = find(panel, "language", JComboBox.class);
+        languages.setSelectedItem(displayName);
+        assertEquals(displayName, languages.getSelectedItem());
     }
 
     private static Optional<Component> locate(Container root, String name) {

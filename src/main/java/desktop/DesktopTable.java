@@ -342,7 +342,9 @@ final class DesktopTable {
         session.revealCards();
         owner = Optional.of(request.text("id"));
         try {
-            return state();
+            Map<String, Object> privateView = state();
+            privateView.put("validForMillis", accounts.idleLimitMillis());
+            return privateView;
         } finally {
             session.hideCards();
         }

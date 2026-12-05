@@ -93,6 +93,19 @@ class FileProfileRepositoryTest {
         assertNoTemporaryFiles();
     }
 
+    @Test
+    @DisplayName("FP-C31: registration with an existing ID preserves the catalog")
+    void rejectsRegistrationWithAnExistingIdWithoutWriting() throws IOException {
+        FileProfileRepository repository = new FileProfileRepository(temporary);
+        repository.insert(stored("saved", "Original"));
+        byte[] before = Files.readAllBytes(catalog());
+
+        assertThrows(IllegalStateException.class,
+                () -> repository.insert(stored("saved", "Replacement")));
+
+        assertArrayEquals(before, Files.readAllBytes(catalog()));
+    }
+
     @ParameterizedTest(name = "{0}: rejects a corrupt catalog without changing it")
     @MethodSource("corruptCatalogs")
     void rejectsCorruptCatalogsWithoutResettingData(String caseId, String contents)

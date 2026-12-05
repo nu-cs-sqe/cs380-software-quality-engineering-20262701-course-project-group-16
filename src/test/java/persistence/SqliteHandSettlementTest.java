@@ -3,6 +3,7 @@ package persistence;
 import application.ChipHistoryEntry;
 import application.HandCompletion;
 import application.HandCompletionFixture;
+import application.PasswordHasher;
 import application.ProfileService;
 import application.RecoveryOutcome;
 import domain.model.CompletedStatistics;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import security.Pbkdf2PasswordHasher;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SqliteHandSettlementTest {
@@ -62,6 +64,65 @@ class SqliteHandSettlementTest {
         assertEquals(-10, reopened.loadChipHistory("loser").get(1).getSessionNet().orElseThrow());
         assertTrue(reopened.loadChipHistory("other").isEmpty());
         assertThrows(UnsupportedOperationException.class, history::clear);
+    }
+
+    @Test
+    void registeringWhileAnotherRepositorySettlesPreservesThePaidHand()
+            throws IOException, GeneralSecurityException {
+        SqliteProfileRepository registration = repository();
+        registration.save(List.of(profile("winner", 2_000), profile("loser", 2_000)));
+        HandCompletion paid = hand("registration-race", "session", 150, -150);
+        ProfileService profiles = new ProfileService(registration, settlingHasher(paid),
+                () -> "new");
+        char[] password = "PokerPlayer123".toCharArray();
+
+        profiles.create("New player", password);
+        repository().save(paid);
+
+        SqliteProfileRepository reopened = repository();
+        assertProfile(reopened, "winner", 2_150, 1);
+        assertProfile(reopened, "loser", 1_850, 1);
+        assertProfile(reopened, "new", 2_000, 0);
+        List<ChipHistoryEntry> history = reopened.loadChipHistory("winner");
+        assertEquals(1, history.size());
+        assertEquals(2_150, history.get(0).getBalance());
+        assertEquals("New player", new ProfileService(reopened)
+                .authenticate("new", password).orElseThrow().getDisplayName());
+    }
+
+    @Test
+    void legacyStatisticsUpdateOnlyCountersAndSkipAnAlreadyRecordedHand()
+            throws IOException, SQLException {
+        SqliteProfileRepository repository = repository();
+        repository.save(List.of(profile("winner", 2_150), profile("loser", 1_850)));
+        execute("CREATE TRIGGER protect_balance BEFORE UPDATE OF chip_balance ON profiles "
+                + "BEGIN SELECT RAISE(ABORT, 'statistics must not write balances'); END");
+        Map<String, CompletedStatistics> completedHands = Map.of(
+                "winner", completed("legacy-hand"), "loser", completed("legacy-hand"));
+        repository.mergeCompletedHands(completedHands);
+
+        execute("CREATE TRIGGER protect_retry BEFORE UPDATE ON profiles "
+                + "BEGIN SELECT RAISE(ABORT, 'a repeated hand must not write'); END");
+        repository.mergeCompletedHands(completedHands);
+        assertProfile(repository(), "winner", 2_150, 1);
+        assertProfile(repository(), "loser", 1_850, 1);
+    }
+
+    @Test
+    void legacyStatisticsRollBackWhenAnAccountUpdateIsIgnored() throws IOException, SQLException {
+        SqliteProfileRepository repository = repository();
+        repository.save(List.of(profile("first", 2_000), profile("second", 2_000)));
+        execute("CREATE TRIGGER ignore_second BEFORE UPDATE OF completed_statistics ON profiles "
+                + "WHEN OLD.id = 'second' BEGIN SELECT RAISE(IGNORE); END");
+        Map<String, CompletedStatistics> completedHands = new java.util.LinkedHashMap<>();
+        completedHands.put("first", completed("legacy-hand"));
+        completedHands.put("second", completed("legacy-hand"));
+
+        IOException failure = assertThrows(IOException.class,
+                () -> repository.mergeCompletedHands(completedHands));
+        assertEquals("Could not record completed statistics for: second", failure.getMessage());
+        assertProfile(repository(), "first", 2_000, 0);
+        assertProfile(repository(), "second", 2_000, 0);
     }
 
     @Test
@@ -240,6 +301,24 @@ class SqliteHandSettlementTest {
         assertEquals("Conflicting retry for completed hand: paid", failure.getMessage());
         assertProfile(repository, "winner", 2_000, 0);
         assertProfile(repository, "loser", 2_000, 0);
+    }
+
+    private PasswordHasher settlingHasher(HandCompletion paid) {
+        return new PasswordHasher() {
+            private final PasswordHasher delegate = new Pbkdf2PasswordHasher();
+
+            @Override
+            public PasswordHash hash(char[] password) throws GeneralSecurityException {
+                assertDoesNotThrow(() -> repository().save(paid));
+                return delegate.hash(password);
+            }
+
+            @Override
+            public boolean matches(char[] password, PasswordHash credential)
+                    throws GeneralSecurityException {
+                return delegate.matches(password, credential);
+            }
+        };
     }
 
     private SqliteProfileRepository repository() {

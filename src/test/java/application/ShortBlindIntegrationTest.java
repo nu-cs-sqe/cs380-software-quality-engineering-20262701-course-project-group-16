@@ -3,6 +3,7 @@ package application;
 import domain.model.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,12 @@ class ShortBlindIntegrationTest {
         GameState after = engine.apply(before, new ActionRequest("p1", ActionType.FOLD)).getState();
         assertTrue(after.getCurrentActorId().isEmpty());
         while (after.getPhase() != GamePhase.SHOWDOWN) after = engine.advanceStreet(after);
-        assertEquals(6000, new PotSettlement().settle(after).getState().getTotalChips());
+        Settlement paid = new PotSettlement().settle(after);
+        assertEquals(2, paid.getPots().size());
+        assertEquals(15L, paid.getPots().get(0).values().stream().mapToLong(Long::longValue).sum());
+        assertEquals(Map.of("p0", 30L), paid.getPots().get(1));
+        assertEquals(0L, paid.getPayouts().get("p1"));
+        assertEquals(6000, paid.getState().getTotalChips());
     }
 
     private static GameState completed(int dealer, long... stacks) {

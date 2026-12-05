@@ -1,6 +1,7 @@
 package ui;
 
 import static ui.UiComponents.find;
+import static ui.UiComponents.selectLanguage;
 
 import application.GameInitializer;
 import application.SetupSession;
@@ -11,7 +12,6 @@ import java.awt.Container;
 import java.util.Random;
 import java.lang.reflect.InvocationTargetException;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
@@ -30,7 +30,7 @@ class StatisticsGamePanelTest {
             SetupSession session = new SetupSession(new GameInitializer(new GameConfig(),
                     new FirstSeatRandom(), new Random(15)));
             GamePanel panel = UiBotFixtures.passive(session);
-            find(panel, "language", JComboBox.class).setSelectedIndex(language);
+            selectLanguage(panel, language == 0 ? "English" : "简体中文");
             assertFalse(find(panel, "settle", JButton.class).isEnabled());
             assertFalse(find(panel, "nextHand", JButton.class).isEnabled());
             assertEquals(0, find(panel, "statisticsTable", JTable.class).getRowCount());
@@ -64,7 +64,7 @@ class StatisticsGamePanelTest {
             for (int i = 0; i < 5; i++) find(panel, "fold", JButton.class).doClick();
             find(panel, "settle", JButton.class).doClick();
             assertEquals("2", table.getValueAt(0, 1));
-            find(panel, "language", JComboBox.class).setSelectedIndex(1 - language);
+            selectLanguage(panel, language == 0 ? "简体中文" : "English");
             table = find(panel, "statisticsTable", JTable.class);
             assertEquals("2", table.getValueAt(0, 1));
             find(panel, "start", JButton.class).doClick();
@@ -78,7 +78,7 @@ class StatisticsGamePanelTest {
             throws InterruptedException, InvocationTargetException {
         SwingUtilities.invokeAndWait(() -> {
             GamePanel panel = UiBotFixtures.passive(new SetupSession());
-            find(panel, "language", JComboBox.class).setSelectedIndex(language);
+            selectLanguage(panel, language == 0 ? "English" : "简体中文");
             find(panel, "sections", JTabbedPane.class).setSelectedIndex(1);
             panel.setSize(1100, 740);
             layout(panel);

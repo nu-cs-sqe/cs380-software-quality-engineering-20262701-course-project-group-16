@@ -1,11 +1,12 @@
 # SqliteProfileRepository BVA
 
-Tests use the real JDBC driver and isolated JUnit data directories. No live
-profiles are accessed. The application serializes the read/modify/write flow.
+Tests use the real JDBC driver and isolated JUnit data directories. Registration
+inserts one row within a transaction. SQLite rejects duplicate profile IDs
+without updating the existing row.
 
 | ID | Methods / boundary | Input or state | Expected outcome |
 | --- | --- | --- | --- |
-| SQL-C01 | Constructor, load, save | Fresh data directory with spaces and URI characters; new name with apostrophe | Constructor performs no I/O. Registration survives reopen; one account, empty completed history, 2,000 chips, immutable load result. |
+| SQL-C01 | Constructor, insert, load | Fresh data directory with spaces and URI characters; new name with apostrophe | Constructor performs no I/O. Registration survives reopen; one account, empty completed history, 2,000 chips, immutable load result. |
 | SQL-C02 | load, save; existing ProfileService.login | Version-3 catalog with existing password, Unicode name and one completed hand | Preserve ID, name, salt, hash, counters and hand IDs; original password authenticates and the wrong password does not. Original file stays byte-for-byte unchanged. |
 | SQL-C03 | load after reopen | Imported account has two completed hands and zero balance; legacy file still exists | Reopen returns one account with both completed hands and zero chips. No re-import or second grant. |
 | SQL-C04 | load; initial import transaction | Version-2 catalog missing required fields; correct the catalog and retry | IOException preserves source and leaves import retryable. Valid v2 account receives 2,000 chips with empty completed history. |
@@ -14,10 +15,27 @@ profiles are accessed. The application serializes the read/modify/write flow.
 | SQL-C07 | load | Invalid counter text or missing external statistics column value | IOException; no fallback or reset; original account remains readable after restoring valid data. |
 | SQL-C08 | load | Invalid SQLite file with a valid legacy catalog also present | IOException; both files retain their contents. |
 | SQL-C09 | load, save | Empty database marked with unsupported version 99 | Refuse to initialize on read or write. Once reset to the supported fresh state in the fixture, it still contains no accounts. |
+| SQL-C10 | insert | Second repository tries to register the same ID | Reject the duplicate; one profile retains its name and 2,150 chips. |
+| SQL-C11 | ProfileService.create; insert; TableAccountStore.save | Another repository saves a +150/−150 hand during registration, then retries that settlement | Keep balances of 2,150 and 1,850, one completed hand each and one matching ledger entry. The new account can sign in and starts with 2,000 chips. |
+| SQL-C12 | ProfileService.saveCompleted; mergeCompletedHands | A second repository pays a +150 hand before the legacy statistics write, then the legacy write is retried | Reopen with 2,150 chips, both completed hand IDs, and one matching ledger entry. |
+| SQL-C13 | mergeCompletedHands | Two profiles receive the same completed hand twice, with triggers protecting balances and detecting retry writes | Preserve both balances and add the hand once per profile. |
+| SQL-C14 | mergeCompletedHands | SQLite ignores the second of two account updates | Report the failed update and roll back the first update. |
 
 `ProfiledMatchIntegrationTest` verifies that completed settlement and restart
 preserve a zero balance while advancing lifetime statistics. UI-AC03 uses SQLite
 in both locales to verify registration, sign-in, settlement and reopen.
+
+`SqliteProfileRepositoryTest.rejectsRegistrationWithAnExistingIdAndKeepsTheSavedProfile`
+covers SQL-C10. For SQL-C11,
+`SqliteHandSettlementTest.registeringWhileAnotherRepositorySettlesPreservesThePaidHand`
+commits the hand during password hashing to reproduce the order deterministically.
+It failed on the old code with 2,000 chips instead of 2,150 before the insert change.
+It passed after the change. The full build passed 1,762 tests, and PIT killed
+all 13 mutants in registration and the shared SQL binding methods.
+
+`ProfiledMatchIntegrationTest.legacyStatisticsPreserveAHandPaidAfterTheInitialRead`
+covers SQL-C12. The original save reproduced the stale 2,000-chip balance.
+`SqliteHandSettlementTest` covers SQL-C13 and SQL-C14 with the real database.
 
 ## W8-E03 storage, handoff and profile history
 

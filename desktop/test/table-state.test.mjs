@@ -39,8 +39,8 @@ test('a response for another hand, revision or actor cannot reveal cards', () =>
   }
 });
 
-test('public snapshots discard the private hand', () => {
-  const state = { ...turn, hole, pot: '100' };
+test('public snapshots discard the private hand and its display lifetime', () => {
+  const state = { ...turn, hole, pot: '100', validForMillis: 1_800_000 };
   assert.deepEqual(publicSnapshot(state), { ...turn, hole: [], pot: '100' });
   assert.equal(state.hole.length, 2);
 });

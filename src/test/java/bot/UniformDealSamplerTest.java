@@ -39,14 +39,14 @@ class UniformDealSamplerTest {
     void usC02FreshIdenticalSeedsReproduceTrialsWithoutMutatingTheRequest() {
         UniformDealSampler first = new UniformDealSampler(new Random(45)::nextInt);
         UniformDealSampler second = new UniformDealSampler(new Random(45)::nextInt);
-        EquityRequest request = EquityFixtures.request(2, Rank.TEN, Rank.NINE);
+        EquityRequest request = EquityFixtures.request(2, 2);
         for (int i = 0; i < 20; i++) assertEquals(first.sample(request), second.sample(request));
         assertEquals(EquityFixtures.HOLE, request.getHoleCards());
         assertEquals(EquityFixtures.BOARD, request.getBoard());
     }
     @Test
     void usC03RejectsInvalidDependenciesRequestsAndRandomIndices() {
-        EquityRequest request = EquityFixtures.request(1, Rank.NINE);
+        EquityRequest request = EquityFixtures.request(1, 1);
         assertThrows(IllegalArgumentException.class, () -> new UniformDealSampler(b -> -1).sample(request));
         assertThrows(IllegalArgumentException.class, () -> new UniformDealSampler(b -> b).sample(request));
         assertEquals(2, new UniformDealSampler().sample(request).size());

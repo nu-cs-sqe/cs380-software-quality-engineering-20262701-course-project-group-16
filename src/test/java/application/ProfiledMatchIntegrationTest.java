@@ -1,8 +1,6 @@
 package application;
 
 import domain.model.*;
-import bot.MonteCarloEquityEstimator;
-import bot.UniformDealSampler;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -14,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -72,6 +71,42 @@ class ProfiledMatchIntegrationTest {
         for (int i = 0; i < 5; i++) act(nextMatch, ActionType.FOLD);
         nextMatch.settleHand();
         assertEquals(2, reopened.getLifetimeStatistics(login).getHandsPlayed());
+    }
+
+    @Test
+    void legacyStatisticsPreserveAHandPaidAfterTheInitialRead()
+            throws IOException, GeneralSecurityException {
+        SqliteProfileRepository statisticsStore = new SqliteProfileRepository(directory);
+        SqliteProfileRepository settlementStore = new SqliteProfileRepository(directory);
+        ProfileService registration = new ProfileService(statisticsStore);
+        PlayerProfile profile = registration.create("Player", PASSWORD);
+        String profileId = profile.getProfileId();
+        HandCompletion paid = HandCompletionFixture.hand("paid-hand", "paid-session", Map.of(
+                profileId, HandCompletionFixture.change(profileId, 2_000, 150,
+                        completedHand("paid-hand"))));
+        ProfileService profiles = new ProfileService(
+                new PaymentBeforeStatisticsWrite(statisticsStore, settlementStore, paid));
+        AuthenticatedProfile account = profiles.login(profileId, PASSWORD).orElseThrow();
+
+        Map<String, AuthenticatedProfile> bindings = Map.of("player", account);
+        Map<String, CompletedStatistics> hand = Map.of("player", completedHand("legacy-hand"));
+        profiles.saveCompleted(bindings, hand);
+        profiles.saveCompleted(bindings, hand);
+
+        StoredProfile reopened = settlementStore.load().get(0);
+        assertEquals(2_150, reopened.getChipBalance());
+        assertEquals(Set.of("paid-hand", "legacy-hand"),
+                reopened.getStatistics().getCompletedHandIds());
+        List<ChipHistoryEntry> history = settlementStore.loadChipHistory(profileId);
+        assertEquals(1, history.size());
+        assertEquals(2_150, history.get(0).getBalance());
+    }
+
+    private static CompletedStatistics completedHand(String handId) {
+        PlayStats statistics = new PlayStats();
+        statistics.beginHand(handId, true);
+        statistics.completeHand(handId, false, false, 0, 0);
+        return statistics.completedSnapshot();
     }
 
     @Test
@@ -235,7 +270,7 @@ class ProfiledMatchIntegrationTest {
         Map<String, String> bindings = session.getProfileIds();
         String player = bindings.keySet().iterator().next();
         String observer = session.getView().orElseThrow().getPlayers().get(5).getId();
-        playAdaptiveHand(session);
+        BotFixtures.playAdaptiveHandToResult(session);
         Map<String, bot.learning.OpponentBeliefs> beliefs = session.getBotBeliefs(observer);
         assertTrue(beliefs.values().stream().anyMatch(b -> b.getObservedDecisions() > 0));
         SetupView before = session.getView().orElseThrow();
@@ -403,25 +438,6 @@ class ProfiledMatchIntegrationTest {
         assertTrue(session.getSettlement().isPresent());
     }
 
-    private static void playAdaptiveHand(SetupSession session) {
-        Random deals = new Random(380);
-        Random decisions = new Random(16);
-        MonteCarloEquityEstimator equity = new MonteCarloEquityEstimator(new PokerHandEvaluator(),
-                new UniformDealSampler(deals::nextInt));
-        BotComputer computer = new BotComputer(equity::estimate, decisions::nextDouble);
-        int actions = 0;
-        while (session.getResult().isEmpty() && actions++ < 200) {
-            session.getBotTurn(32).ifPresentOrElse(turn -> assertTrue(
-                    session.applyBotDecision(turn, computer.decide(turn, () -> false))),
-                    () -> session.submitAction(BotFixtures.passive(session)));
-            SetupView view = session.getView().orElseThrow();
-            assertEquals(6000, view.getPot() + view.getPlayers().stream()
-                    .mapToLong(Player::getChipStack).sum());
-        }
-        assertTrue(session.getResult().isPresent());
-        assertTrue(actions < 200);
-    }
-
     private static void wager(SetupSession session, ActionType type, long target) {
         SetupView view = session.getView().orElseThrow();
         String actor = view.getPlayers().get(view.getCurrentActorSeat()).getId();
@@ -453,10 +469,48 @@ class ProfiledMatchIntegrationTest {
         private boolean failAfterSave;
         private FailingRepository(ProfileRepository delegate) { this.delegate = delegate; }
         @Override public List<StoredProfile> load() throws IOException { return delegate.load(); }
+
+        @Override
+        public void insert(StoredProfile profile) throws IOException {
+            delegate.insert(profile);
+        }
+
         @Override public void save(List<StoredProfile> profiles) throws IOException {
             if (fail) { throw failure; }
             delegate.save(profiles);
             if (failAfterSave) { throw failure; }
+        }
+    }
+
+    private static final class PaymentBeforeStatisticsWrite implements ProfileRepository {
+        private final ProfileRepository statistics;
+        private final TableAccountStore payments;
+        private final HandCompletion paidHand;
+
+        private PaymentBeforeStatisticsWrite(ProfileRepository statistics,
+                TableAccountStore payments, HandCompletion paidHand) {
+            this.statistics = statistics;
+            this.payments = payments;
+            this.paidHand = paidHand;
+        }
+
+        @Override public List<StoredProfile> load() throws IOException { return statistics.load(); }
+
+        @Override
+        public void insert(StoredProfile profile) throws IOException {
+            statistics.insert(profile);
+        }
+
+        @Override
+        public void mergeCompletedHands(Map<String, CompletedStatistics> handsByProfileId)
+                throws IOException {
+            payments.save(paidHand);
+            statistics.mergeCompletedHands(handsByProfileId);
+        }
+
+        @Override public void save(List<StoredProfile> profiles) throws IOException {
+            payments.save(paidHand);
+            statistics.save(profiles);
         }
     }
 }

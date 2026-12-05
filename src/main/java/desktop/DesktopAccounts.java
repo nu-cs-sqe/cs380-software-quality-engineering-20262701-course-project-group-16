@@ -73,15 +73,23 @@ final class DesktopAccounts {
 
     private AuthenticatedProfile identityFor(String id) {
         return Optional.ofNullable(signedIn.get(id)).orElseThrow(() ->
-                new IllegalArgumentException("Sign in to this account first."));
+                new AuthenticationRequired());
     }
 
     AuthenticatedProfile require(String id) {
         if (!active(id)) {
-            throw new IllegalArgumentException("Sign in to this account first.");
+            throw new AuthenticationRequired();
         }
         lastAccess.put(id, now.get());
         return identityFor(id);
+    }
+
+    static final class AuthenticationRequired extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+
+        private AuthenticationRequired() {
+            super("Sign in to this account first.");
+        }
     }
 
     Map<String, Object> overview(AuthenticatedProfile account) throws IOException {

@@ -339,14 +339,27 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
       await page.getByRole('heading', { name: lobbyLanguage.en.title }).waitFor();
       const names = ['Alice','Bryn','Chris','Dani','Emery','Finley'];
       await startTable(page,names);
+      await page.clock.install();
       const hole = page.getByTestId('private-hand');
       const reveal = page.getByRole('button',{name:/Reveal hand/, disabled:false});
       for (let turn=0; turn<5; turn++) {
         await reveal.waitFor();
         assert.equal(await hole.count(),0);
         await reveal.click();
-        await hole.waitFor();
+        try {
+          await hole.waitFor({timeout:5000});
+        } catch (cause) {
+          const focused = await page.evaluate(() => document.hasFocus());
+          const alerts = await page.getByRole('alert').allTextContents();
+          throw new Error(`Shared reveal failed on turn ${turn + 1}, focused=${focused}, alerts=${alerts}`,
+            {cause});
+        }
         if (turn === 0) {
+          await page.clock.fastForward(30 * 60 * 1_000);
+          await hole.waitFor({state:'detached', timeout:2000});
+          assert.equal(await page.evaluate(() => document.hasFocus()),true);
+          await reveal.click();
+          await hole.waitFor();
           await room.app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].blur());
           await hole.waitFor({state:'detached'});
           await room.app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].focus());
@@ -448,7 +461,111 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
     }
   });
 
-test('solo seat selection, private cards and continuation after the last human leaves',
+async function installSoloWagerFixture(app) {
+  const account = {
+    id: 'layout-account', name: 'Robin', balance: '2000', history: [],
+    metrics: { handsPlayed: 0, rates: {} },
+  };
+  const humanSeat = 3;
+  const roundContributions = [0, 10, 20, 0, 0, 0];
+  const roles = ['BTN', 'SB', 'BB', '', '', ''];
+  const players = roundContributions.map((round, seat) => ({
+    id: 'layout-player-' + seat, seat, status: 'ACTIVE', role: roles[seat],
+    round: String(round), stack: String((seat === humanSeat ? 400 : 1000) - round),
+    ...(seat === humanSeat
+      ? { type: 'HUMAN', name: account.name, accountId: account.id }
+      : { type: 'BOT', name: 'Bot ' + (seat + 1) }),
+  }));
+  const game = {
+    handId: 'layout-hand', handNumber: 1, revision: 1, phase: 'PREFLOP', actor: humanSeat,
+    paid: false, pot: '30', smallBlind: '10', bigBlind: '20', players,
+    legal: { actions: ['FOLD', 'CALL', 'RAISE'], call: '20', min: '40', max: '400' },
+    privateOwner: account.id, visibility: { [players[humanSeat].id]: 'HIDDEN' },
+    board: [], folded: [], shown: {},
+  };
+  const holding = {
+    cards: [{ rank: 'ACE', suit: 'HEARTS' }, { rank: 'KING', suit: 'SPADES' }],
+    validForMillis: 1_800_000,
+  };
+
+  // Supply one fixed turn through the renderer's usual IPC boundary.
+  await app.evaluate(({ ipcMain }, replies) => {
+    ipcMain.removeHandler('poker:command');
+    ipcMain.handle('poker:command', (_event, { op }) => {
+      if (!Object.hasOwn(replies, op)) throw new Error('Unexpected layout request: ' + op);
+      return { ok: true, data: replies[op] };
+    });
+  }, { profiles: [], register: account, start: game, inspect: holding, hide: game });
+}
+
+async function boundsInViewport(locator, label, viewport) {
+  assert.ok(await locator.isVisible(), label + ' is visible');
+  const box = await locator.boundingBox();
+  assert.ok(box && box.width > 0 && box.height > 0 && box.x >= 0 && box.y >= 0
+    && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height,
+    label + ' fits the viewport');
+  return box;
+}
+
+async function verifySoloWagerLayout(page) {
+  const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const bounds = (locator, label) => boundsInViewport(locator, label, viewport);
+  const hand = await bounds(page.locator('.rr-owner-hand'), 'Private hand');
+  const cards = page.getByTestId('private-hand').getByRole('img');
+  assert.equal(await cards.count(), 2);
+  for (const card of await cards.all()) await bounds(card, await card.getAttribute('aria-label'));
+  await bounds(page.getByRole('region', { name: 'Betting actions' }), 'Betting actions');
+  const panel = page.locator('.rr-bet-panel');
+  const controls = await bounds(panel, 'Wager panel');
+  const row = await bounds(panel.locator('.rr-action-buttons'), 'Action row');
+  assert.ok(controls.x >= hand.x + hand.width, 'The wager panel sits beside the cards');
+  assert.ok(Math.abs(row.width - controls.width) <= 1, 'The action row fills its panel');
+
+  const amount = panel.getByRole('textbox', { name: 'Raise to' });
+  const buttons = ['Fold', 'Call 20', 'Raise', 'Min', 'Max', '½ Pot', '¾ Pot', 'Pot', 'All-in'];
+  const inputs = [
+    ['Raise to', amount], ['Wager size', panel.getByRole('slider', { name: 'Wager size' })],
+    ['Fold disclosure', panel.getByRole('checkbox', { name: tableCopy.en.foldDefer })],
+  ];
+  for (const [name, control] of [...buttons.map(name => [name, button(panel, name)]), ...inputs]) {
+    await bounds(control, name);
+    assert.ok(await control.isEnabled(), name + ' is enabled');
+  }
+  assert.equal(await amount.inputValue(), '40');
+}
+
+test('solo cards and legal wager controls fit side by side at the minimum window size',
+  { timeout: 60000 }, async () => {
+    const data = await mkdtemp(path.join(os.tmpdir(), 'river-room-layout-'));
+    let room;
+    try {
+      room = await open(data);
+      const { app, page } = room;
+      await installSoloWagerFixture(app);
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 650));
+      await page.waitForFunction(() => innerWidth === 900 && innerHeight <= 650);
+      assert.deepEqual(await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].getSize()), [900, 650]);
+      await page.locator('[data-position="3"]').click();
+      await register(page, 'Robin', lobbyLanguage.en);
+      await ready(page, '400', lobbyLanguage.en);
+      await button(page, 'Start game').click();
+      await page.getByTestId('private-hand').waitFor();
+
+      await button(page, 'Raise').waitFor();
+      await verifySoloWagerLayout(page);
+      await assertHistoryUnavailable(page);
+      assert.deepEqual(room.errors, []);
+    } finally {
+      try {
+        await room?.app.close();
+      } finally {
+        await rm(data, { recursive: true, force: true });
+      }
+    }
+  });
+
+test('solo seat selection keeps cards private and blocks the next hand after departure',
   {timeout:150000}, async () => {
     const data = await mkdtemp(path.join(os.tmpdir(),'river-room-bots-'));
     let room;
@@ -476,12 +593,6 @@ test('solo seat selection, private cards and continuation after the last human l
       const fold = button(page,'Fold');
       await paid.or(fold).first().waitFor({timeout:60000});
       if (await fold.isVisible()) {
-        await assertHistoryUnavailable(page);
-        const handBox = await page.locator('.rr-owner-hand').boundingBox();
-        const controlBox = await page.locator('.rr-bet-panel').boundingBox();
-        const rowBox = await page.locator('.rr-action-buttons').boundingBox();
-        assert.ok(controlBox.x >= handBox.x + handBox.width);
-        assert.ok(Math.abs(rowBox.width - controlBox.width) < 1);
         await fold.click();
       }
       await button(page,'Deal next hand').waitFor();

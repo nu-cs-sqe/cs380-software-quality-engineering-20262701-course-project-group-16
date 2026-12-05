@@ -50,9 +50,13 @@ public final class SqliteProfileRepository
             + "id TEXT NOT NULL PRIMARY KEY, display_name TEXT NOT NULL, salt TEXT NOT NULL, "
             + "password_hash TEXT NOT NULL, completed_statistics TEXT NOT NULL, "
             + "chip_balance INTEGER NOT NULL CHECK (chip_balance >= 0)) STRICT";
-    private static final String STORE_PROFILE = "INSERT INTO profiles "
+    private static final String INSERT_PROFILE = "INSERT INTO profiles "
             + "(id, display_name, salt, password_hash, completed_statistics, chip_balance) "
-            + "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+            + "VALUES (?, ?, ?, ?, ?, ?)";
+    private static final String INSERT_NEW_PROFILE = INSERT_PROFILE + " ON CONFLICT(id) DO NOTHING";
+    private static final String UPDATE_STATISTICS =
+            "UPDATE profiles SET completed_statistics = ? WHERE id = ?";
+    private static final String STORE_PROFILE = INSERT_PROFILE + " ON CONFLICT(id) DO UPDATE SET "
             + "display_name=excluded.display_name, salt=excluded.salt, "
             + "password_hash=excluded.password_hash, "
             + "completed_statistics=excluded.completed_statistics, "
@@ -84,9 +88,39 @@ public final class SqliteProfileRepository
     }
 
     @Override
+    public void insert(StoredProfile profile) throws IOException {
+        transaction(connection -> insertProfile(connection, profile));
+    }
+
+    @Override
     public void save(List<StoredProfile> profiles) throws IOException {
         requireUniqueProfiles(profiles);
         transaction(connection -> writeProfiles(connection, profiles));
+    }
+
+    @Override
+    public void mergeCompletedHands(Map<String, CompletedStatistics> handsByProfileId)
+            throws IOException {
+        transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(UPDATE_STATISTICS)) {
+                for (Map.Entry<String, CompletedStatistics> hand : handsByProfileId.entrySet()) {
+                    mergeProfileHand(connection, update, hand.getKey(), hand.getValue());
+                }
+            }
+        });
+    }
+
+    private void mergeProfileHand(Connection connection, PreparedStatement update,
+            String profileId, CompletedStatistics hand) throws SQLException, IOException {
+        CompletedStatistics saved = findProfile(connection, profileId).getStatistics();
+        CompletedStatistics merged = saved.addHand(hand);
+        if (merged != saved) {
+            update.setString(1, encodeStatistics(merged));
+            update.setString(2, profileId);
+            if (update.executeUpdate() != 1) {
+                throw new IOException("Could not record completed statistics for: " + profileId);
+            }
+        }
     }
 
     @Override
@@ -318,16 +352,27 @@ public final class SqliteProfileRepository
                 new SQLException("Missing profile field: " + column));
     }
 
-    private void writeProfiles(Connection connection, List<StoredProfile> profiles)
+    private void insertProfile(Connection connection, StoredProfile profile)
             throws SQLException, IOException {
-        try (PreparedStatement store = connection.prepareStatement(STORE_PROFILE)) {
-            for (StoredProfile profile : profiles) {
-                writeProfile(store, profile);
+        try (PreparedStatement insert = connection.prepareStatement(INSERT_NEW_PROFILE)) {
+            bindProfile(insert, profile);
+            if (insert.executeUpdate() == 0) {
+                throw new IllegalStateException("The generated profile ID already exists.");
             }
         }
     }
 
-    private void writeProfile(PreparedStatement store, StoredProfile profile)
+    private void writeProfiles(Connection connection, List<StoredProfile> profiles)
+            throws SQLException, IOException {
+        try (PreparedStatement store = connection.prepareStatement(STORE_PROFILE)) {
+            for (StoredProfile profile : profiles) {
+                bindProfile(store, profile);
+                store.executeUpdate();
+            }
+        }
+    }
+
+    private void bindProfile(PreparedStatement store, StoredProfile profile)
             throws SQLException, IOException {
         store.setString(1, profile.getProfile().getProfileId());
         store.setString(2, profile.getProfile().getDisplayName());
@@ -335,7 +380,6 @@ public final class SqliteProfileRepository
         store.setString(4, profile.getPasswordHash().getHashBase64());
         store.setString(5, encodeStatistics(profile.getStatistics()));
         store.setLong(6, profile.getChipBalance());
-        store.executeUpdate();
     }
 
     private String encodeStatistics(CompletedStatistics completed) throws IOException {

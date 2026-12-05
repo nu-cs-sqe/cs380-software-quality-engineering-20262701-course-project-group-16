@@ -52,6 +52,9 @@ final class DesktopBridge {
             return error("Could not complete the local account operation.");
         } catch (ArithmeticException outsideRange) {
             return error("The amount is outside the supported range.");
+        } catch (DesktopAccounts.AuthenticationRequired required) {
+            return JSON.toJson(Map.of(
+                    "ok", false, "error", required.getMessage(), "code", "AUTH_REQUIRED"));
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             return error(Optional.ofNullable(invalid.getMessage()).orElse("Invalid request."));
         } catch (RuntimeException unexpected) {
