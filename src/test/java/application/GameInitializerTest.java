@@ -13,22 +13,26 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Isolates orchestration from setup, randomness and card dealing. */
 class GameInitializerTest {
     @ParameterizedTest
-    @ValueSource(ints = {1, 2, 5, 6})
-    void passesRequestedCountAndCreatedTableToDealer(int humans) {
+    @MethodSource("openingSeats")
+    void passesRequestedSeatsToSetupAndTheCreatedTableToDealing(
+            int humanCount, Set<Integer> expectedHumanSeats) {
         GameState table = table("table");
         GameState result = table("result");
         AtomicInteger setupCalls = new AtomicInteger();
         AtomicInteger dealCalls = new AtomicInteger();
-        GameInitializer initializer = new GameInitializer(count -> {
-            assertEquals(domain.model.GameSetup.firstSeats(humans), count);
+        GameInitializer initializer = new GameInitializer(requestedHumanSeats -> {
+            assertEquals(expectedHumanSeats, requestedHumanSeats);
             setupCalls.incrementAndGet();
             return table;
         }, created -> {
@@ -37,9 +41,15 @@ class GameInitializerTest {
             return result;
         });
 
-        assertSame(result, initializer.start(humans));
+        assertSame(result, initializer.start(humanCount));
         assertEquals(1, setupCalls.get());
         assertEquals(1, dealCalls.get());
+    }
+
+    private static Stream<Arguments> openingSeats() {
+        return Stream.of(Arguments.of(1, Set.of(0)), Arguments.of(2, Set.of(0, 1)),
+                Arguments.of(5, Set.of(0, 1, 2, 3, 4)),
+                Arguments.of(6, Set.of(0, 1, 2, 3, 4, 5)));
     }
 
     @ParameterizedTest
@@ -58,8 +68,8 @@ class GameInitializerTest {
         GameState second = table("second");
         List<GameState> tables = List.of(first, second);
         AtomicInteger calls = new AtomicInteger();
-        GameInitializer initializer = new GameInitializer(count -> tables.get(calls.getAndIncrement()),
-                created -> created);
+        GameInitializer initializer = new GameInitializer(
+                seats -> tables.get(calls.getAndIncrement()), created -> created);
 
         assertSame(first, initializer.start(1));
         assertSame(second, initializer.start(6));
@@ -70,12 +80,14 @@ class GameInitializerTest {
     void dealingFailureIsReportedToTheCaller() {
         GameState table = table("table");
         IllegalStateException failure = new IllegalStateException("Cannot deal");
-        GameInitializer initializer = new GameInitializer(count -> table, created -> { throw failure; });
+        GameInitializer initializer = new GameInitializer(seats -> table, created -> {
+            throw failure;
+        });
 
         assertSame(failure, assertThrows(IllegalStateException.class, () -> initializer.start(2)));
     }
 
-    // Immutable values only: no GameSetup, Deck or random source runs in these tests.
+    // Supplies immutable table states without running a real dealer or shuffling.
     private static GameState table(String id) {
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {

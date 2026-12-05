@@ -152,7 +152,7 @@ class ProfileServiceTest {
     }
 
     @ParameterizedTest(name = "PS-C21: propagates read failure from {0}")
-    @ValueSource(strings = {"create", "find", "list"})
+    @ValueSource(strings = {"find", "list"})
     void propagatesReadFailures(String operation) {
         MemoryRepository repository = new MemoryRepository();
         repository.failRead = true;
@@ -160,7 +160,6 @@ class ProfileServiceTest {
 
         IOException actual = assertThrows(IOException.class, () -> {
             switch (operation) {
-                case "create": service.create("Player", PASSWORD.clone()); break;
                 case "find": service.find("id"); break;
                 default: service.list();
             }
@@ -273,6 +272,18 @@ class ProfileServiceTest {
         @Override public List<StoredProfile> load() throws IOException {
             if (failRead) { throw failure; }
             return new ArrayList<>(data);
+        }
+
+        @Override
+        public void insert(StoredProfile profile) throws IOException {
+            if (failWrite) {
+                throw failure;
+            }
+            String id = profile.getProfile().getProfileId();
+            if (data.stream().anyMatch(saved -> saved.getProfile().getProfileId().equals(id))) {
+                throw new IllegalStateException("The generated profile ID already exists.");
+            }
+            data.add(profile);
         }
 
         @Override public void save(List<StoredProfile> profiles) throws IOException {

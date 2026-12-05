@@ -27,6 +27,16 @@
         <Field name="session"/>
         <Bug pattern="EI_EXPOSE_REP2"/>
     </Match>
+    <!-- ProfileService uses the caller's repository for account and settlement I/O.
+         It owns no repository state and never exposes the reference. A copy would
+         break the shared storage boundary and the injected repository tests. -->
+    <Match>
+        <Class name="application.ProfileService"/>
+        <Method name="&lt;init&gt;"
+                params="application.ProfileRepository,application.PasswordHasher,java.util.function.Supplier"/>
+        <Field name="repository"/>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
     <!-- These fields are defensively copied by helper methods. SpotBugs does not
          follow those helpers far enough; collection immutability has unit tests. -->
     <Match>

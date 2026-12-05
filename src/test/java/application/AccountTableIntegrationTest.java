@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -331,10 +332,13 @@ class AccountTableIntegrationTest {
             assertNotEquals(id, replacement.getId());
             assertEquals(PlayerType.BOT, replacement.getType());
             assertEquals(1000, replacement.getChipStack() + view.getHandContribution(seat));
+            Set<String> opponentIds = view.getPlayers().stream().map(Player::getId)
+                    .filter(playerId -> !playerId.equals(replacement.getId()))
+                    .collect(Collectors.toSet());
+            assertEquals(opponentIds, session.getBotBeliefs(replacement.getId()).keySet());
+            assertThrows(IllegalArgumentException.class, () -> session.getBotBeliefs(id));
         });
         assertEquals(1, session.getProfileIds().size());
-        session.getBotTurn(8).ifPresent(turn ->
-                assertEquals(5, turn.getBeliefs().size()));
     }
 
     @Test
@@ -858,6 +862,14 @@ class AccountTableIntegrationTest {
     private static final class MemoryProfiles implements ProfileRepository {
         private List<StoredProfile> records = List.of();
         public List<StoredProfile> load() { return records; }
+
+        @Override
+        public void insert(StoredProfile profile) {
+            List<StoredProfile> updated = new ArrayList<>(records);
+            updated.add(profile);
+            records = List.copyOf(updated);
+        }
+
         public void save(List<StoredProfile> profiles) { records = List.copyOf(profiles); }
     }
 

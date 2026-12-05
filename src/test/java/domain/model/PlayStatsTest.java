@@ -379,21 +379,6 @@ class PlayStatsTest {
         assertEquals(before, snapshot(stats));
     }
 
-    @Test
-    @DisplayName("PS-A06: invalid engine context does not contaminate a valid pending hand")
-    void rejectsInvalidContextWithoutChangingTheHand() {
-        PlayStats stats = new PlayStats();
-        stats.beginHand("1", true);
-        stats.recordAction(pre(ResolvedActionType.CALL, 20));
-        List<Object> before = snapshot(stats);
-        assertThrows(IllegalArgumentException.class,
-                () -> new StatsContext(PreflopRaiseType.THREE_BET, false, false, false));
-        assertEquals(before, snapshot(stats));
-        stats.completeHand("1", false, false, 0, 0);
-        assertAvailable(100.0, stats.getVpipPercent());
-        assertAvailable(0.0, stats.getPfrPercent());
-    }
-
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("aggressionCases")
     void distinguishesAggressionRatioAndFrequency(String id, String description,
@@ -974,17 +959,25 @@ class PlayStatsTest {
     }
 
     @Test
-    @DisplayName("PS-D07: rejected constructor input cannot corrupt populated statistics")
-    void rejectsBadActionDataWithoutChangingStatistics() {
+    @DisplayName("PS-D07: a rejected preflop raise leaves a populated hand ready to continue")
+    void rejectsOutOfOrderRaiseAndStillRecordsTheNextFlopAction() {
         PlayStats stats = seededStats();
         stats.beginHand("pending", true);
-        List<Object> before = snapshot(stats);
+        stats.recordAction(post(BettingStreet.FLOP, ResolvedActionType.CHECK, 0));
+        List<Object> completedTotals = snapshot(stats);
+        StatsAction latePreflopRaise = raise(PreflopRaiseType.OPENING_RAISE, 40);
+
         assertThrows(IllegalArgumentException.class,
-                () -> stats.recordAction(new StatsAction(true, BettingStreet.PREFLOP,
-                        ResolvedActionType.RAISE, 0, noContext())));
-        assertEquals(before, snapshot(stats));
-        stats.completeHand("pending", false, false, 0, 0);
+                () -> stats.recordAction(latePreflopRaise));
+
+        assertEquals(completedTotals, snapshot(stats));
+        StatsAction latePreflopCall = pre(ResolvedActionType.CALL, 20);
+        assertThrows(IllegalArgumentException.class, () -> stats.recordAction(latePreflopCall));
+        stats.recordAction(post(BettingStreet.FLOP, ResolvedActionType.CALL, 20));
+        stats.completeHand("pending", true, false, 0, 0);
         assertEquals(3L, stats.getHandsPlayed());
+        assertAvailable(100.0 / 3, stats.getPfrPercent());
+        assertAvailable(1.0 / 3, stats.getAggressionFactor());
     }
 
     private static PlayStats seededStats() {

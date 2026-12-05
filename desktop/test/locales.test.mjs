@@ -39,3 +39,14 @@ test('the English template includes every table validation message for new local
     assert.ok(operations.every(operation => locale.table.errors[operation].trim().length > 0));
   }
 });
+
+test('a translated message cannot reference an argument absent from the default message', () => {
+  const german = {
+    ...resources.locales.en,
+    tag: 'de-DE',
+    table: { ...resources.locales.en.table, card: '{0} {2}' },
+  };
+  assert.throws(() => createLocaleCatalog({
+    ...resources, locales: { ...resources.locales, de: german },
+  }), /de.*table\.card.*2/);
+});

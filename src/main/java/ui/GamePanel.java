@@ -944,16 +944,19 @@ public final class GamePanel extends JPanel {
     }
 
     private String seatRole(int seat, SetupView view) {
-        if (seat == view.getPositions().getBigBlindSeat()) {
+        var positions = view.getPositions();
+        if (seat == positions.getBigBlindSeat()) {
             return text("bigBlind");
         }
-        if (seat == view.getPositions().getSmallBlindSeat()) {
-            return text("smallBlind");
+        boolean dealer = seat == positions.getDealerSeat();
+        boolean smallBlind = seat == positions.getSmallBlindSeat();
+        if (dealer && smallBlind) {
+            return text("dealer") + " / " + text("smallBlind");
         }
-        if (seat == view.getPositions().getDealerSeat()) {
+        if (dealer) {
             return text("dealer");
         }
-        return " ";
+        return smallBlind ? text("smallBlind") : " ";
     }
 
     private String playerName(Player player) {

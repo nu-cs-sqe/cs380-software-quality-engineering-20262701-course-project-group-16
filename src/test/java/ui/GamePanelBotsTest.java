@@ -1,6 +1,7 @@
 package ui;
 
 import static ui.UiComponents.find;
+import static ui.UiComponents.selectLanguage;
 
 import application.BotController;
 import application.BotFailure;
@@ -17,7 +18,6 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -139,7 +139,7 @@ class GamePanelBotsTest {
 
         Harness(int language) { language(language); }
         void language(int index) {
-            find(panel, "language", JComboBox.class).setSelectedIndex(index);
+            selectLanguage(panel, index == 0 ? "English" : "简体中文");
         }
         void start(String humans) {
             find(panel, "humanCount", JTextField.class).setText(humans);

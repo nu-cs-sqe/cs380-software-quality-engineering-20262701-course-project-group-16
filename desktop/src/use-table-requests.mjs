@@ -8,7 +8,7 @@ export function useTableRequests({
   initialGame, request, onEnd, soloAccount, onTurnChanged, onConcealed, onRevealed,
 }) {
   const [snapshot, setSnapshot] = useState(() => publicSnapshot(initialGame));
-  const [hole, setHole] = useState([]);
+  const [privateHand, setPrivateHand] = useState();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState();
   const [failedSaveHand, setFailedSaveHand] = useState('');
@@ -22,20 +22,21 @@ export function useTableRequests({
   const api = useRef({ request, onEnd });
   api.current = { request, onEnd };
 
+  const clearPrivate = useCallback(() => {
+    gate.current.conceal();
+    privatePending.current = false;
+    setPrivateHand(undefined);
+  }, []);
+
   const adopt = useCallback(response => {
     if (!mounted.current) return;
     if (!sameTurn(latest.current, response)) {
+      clearPrivate();
       onTurnChanged(response, latest.current.handId !== response.handId);
     }
     latest.current = publicSnapshot(response);
     setSnapshot(latest.current);
-  }, [onTurnChanged]);
-
-  const clearPrivate = useCallback(() => {
-    gate.current.conceal();
-    privatePending.current = false;
-    setHole([]);
-  }, []);
+  }, [clearPrivate, onTurnChanged]);
 
   const conceal = useCallback((lockOwner = true) => {
     const shouldHide = lockOwner && (!soloAccount || privatePending.current);
@@ -73,6 +74,15 @@ export function useTableRequests({
     };
   }, [conceal]);
 
+  useEffect(() => {
+    if (!privateHand) return;
+    const { ticket, expiresAt } = privateHand;
+    const timer = setTimeout(() => {
+      if (gate.current.accepts(ticket, latest.current)) conceal();
+    }, Math.max(0, expiresAt - performance.now()));
+    return () => clearTimeout(timer);
+  }, [conceal, privateHand]);
+
   const refresh = useCallback(async () => {
     const observed = latest.current;
     try {
@@ -85,19 +95,30 @@ export function useTableRequests({
     }
   }, [adopt]);
 
-  const applyResponse = useCallback((op, turn, response) => {
+  const showPrivateHand = useCallback((ticket, response, requestedAt) => {
+    if (!sameTurn(ticket, response)) return false;
+    // Count the time spent in transit against the display period.
+    const expiresAt = requestedAt + response.validForMillis;
+    if (!Number.isFinite(expiresAt) || expiresAt <= performance.now()) {
+      conceal();
+      return false;
+    }
+    adopt(response);
+    setPrivateHand({ cards: response.hole, ticket, expiresAt });
+    onRevealed();
+    return true;
+  }, [adopt, conceal, onRevealed]);
+
+  const applyResponse = useCallback((op, ticket, response, requestedAt) => {
     if (op === 'end') {
       api.current.onEnd();
     } else if (op === 'reveal') {
-      if (!sameTurn(turn, response)) return false;
-      adopt(response);
-      setHole(response.hole);
-      onRevealed();
+      return showPrivateHand(ticket, response, requestedAt);
     } else {
       adopt(response);
     }
     return true;
-  }, [adopt, onRevealed]);
+  }, [adopt, showPrivateHand]);
 
   const execute = useCallback(async (op, fields = {}) => {
     if (locked.current) return false;
@@ -122,11 +143,12 @@ export function useTableRequests({
     try {
       await hiding.current;
       if (!mounted.current || (privateRequest && !stillPrivate())) return false;
+      const requestedAt = performance.now();
       const response = await api.current.request(op, {
         ...fields, handId: turn.handId, revision: turn.revision,
       });
       if (!mounted.current || (privateRequest && !stillPrivate())) return false;
-      return applyResponse(op, turn, response);
+      return applyResponse(op, ticket, response, requestedAt);
     } catch {
       if (!mounted.current) return false;
       clearPrivate();
@@ -150,7 +172,8 @@ export function useTableRequests({
   }, [execute]);
 
   return {
-    snapshot, hole, busy, failure, failedSaveHand, conceal, execute, refresh, attemptSettlement,
+    snapshot, hole: privateHand?.cards ?? [], busy, failure, failedSaveHand, conceal, execute,
+    refresh, attemptSettlement,
     dismissFailure: () => setFailure(undefined),
   };
 }

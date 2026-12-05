@@ -1,6 +1,7 @@
 package ui;
 
 import static ui.UiComponents.find;
+import static ui.UiComponents.selectLanguage;
 
 import application.GameInitializer;
 import application.SetupSession;
@@ -98,7 +99,7 @@ class PlayedGamePanelTest {
             assertTrue(find(panel, "community", JLabel.class).getText().contains("8 ♦"));
             assertEquals("--", find(panel, "hole0", JLabel.class).getText());
             for (String name : new String[]{"fold", "check", "call"}) assertFalse(find(panel, name, JButton.class).isEnabled());
-            find(panel, "language", JComboBox.class).setSelectedIndex(1 - language);
+            selectLanguage(panel, language == 0 ? "简体中文" : "English");
             assertTrue(find(panel, "result", JLabel.class).getText().contains(language == 1 ? "Result awaiting settlement" : "结果等待结算"));
             assertSame(result, session.getResult().orElseThrow());
             assertEquals(21, session.getAcceptedActions().size());
@@ -360,7 +361,7 @@ class PlayedGamePanelTest {
 
     private static GamePanel panel(SetupSession session, int language) {
         GamePanel panel = UiBotFixtures.passive(session);
-        find(panel, "language", JComboBox.class).setSelectedIndex(language);
+        selectLanguage(panel, language == 0 ? "English" : "简体中文");
         return panel;
     }
 

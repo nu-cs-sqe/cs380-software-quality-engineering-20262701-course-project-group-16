@@ -23,7 +23,8 @@ class Engine {
       }
       const next = this.pending.shift();
       if (reply.ok) next.resolve(reply.data);
-      else next.reject(new Error(reply.error || 'The engine declined the request.'));
+      else next.reject(Object.assign(
+        new Error(reply.error || 'The engine declined the request.'), { code: reply.code }));
     } catch {
       this.fail('The game engine returned an unreadable response.');
       this.child.kill();
@@ -31,7 +32,7 @@ class Engine {
   }
 
   fail(message) {
-    this.failure = new Error(message);
+    this.failure ??= new Error(message);
     for (const next of this.pending.splice(0)) next.reject(this.failure);
   }
 

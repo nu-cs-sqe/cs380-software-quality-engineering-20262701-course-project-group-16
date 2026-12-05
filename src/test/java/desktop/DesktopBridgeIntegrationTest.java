@@ -99,7 +99,10 @@ class DesktopBridgeIntegrationTest {
         time.set(time.get().plusSeconds(1799));
         JsonObject privateRead = turn(game, "inspect", "id", owner);
         time.set(time.get().plusSeconds(1800));
-        rejectTurn(game, "inspect", "id", owner);
+        JsonObject expired = call("inspect", turnArgs(game, new Object[]{"id", owner}));
+        assertFalse(expired.get("ok").getAsBoolean());
+        assertTrue(expired.has("code"));
+        assertEquals("AUTH_REQUIRED", expired.get("code").getAsString());
         rejectTurn(game, "switchOwner", "id", owner, "password", "incorrect");
         assertFalse(ok("state").has("privateOwner"));
         assertTrue(ok("state").getAsJsonObject("shown").isEmpty());
@@ -158,6 +161,8 @@ class DesktopBridgeIntegrationTest {
         rejectTurn(game, "reveal", "id", other);
         JsonObject shown = turn(game, "reveal", "id", id);
         assertEquals(2, shown.getAsJsonArray("hole").size());
+        assertTrue(shown.has("validForMillis"));
+        assertEquals(1_800_000, shown.get("validForMillis").getAsLong());
         assertEquals(2, shown.getAsJsonArray("hole").get(0).getAsJsonObject().size());
         assertTrue(ok("state").getAsJsonArray("hole").isEmpty());
         assertTrue(ok("hide").getAsJsonArray("hole").isEmpty());
@@ -209,18 +214,19 @@ class DesktopBridgeIntegrationTest {
         assertEquals("OPEN", events.get(0).getAsJsonObject().get("kind").getAsString());
         assertEquals("SMALL_BLIND", events.get(1).getAsJsonObject().get("kind").getAsString());
         assertEquals("BIG_BLIND", events.get(2).getAsJsonObject().get("kind").getAsString());
-        int folds = 0;
-        for (var item : events) {
-            JsonObject event = item.getAsJsonObject();
-            String kind = event.get("kind").getAsString();
-            if (kind.equals("FOLD")) {
-                folds++;
-            }
-            if (event.has("cards") && kind.equals("VOLUNTARILY_SHOWN")) {
-                assertEquals(5, folds);
-                assertEquals(own, event.get("cards"));
-            }
-        }
+        List<JsonObject> journal = new ArrayList<>();
+        events.forEach(event -> journal.add(event.getAsJsonObject()));
+        List<JsonObject> reveals = journal.stream()
+                .filter(event -> event.get("kind").getAsString().equals("VOLUNTARILY_SHOWN"))
+                .collect(java.util.stream.Collectors.toList());
+        assertEquals(1, reveals.size());
+        JsonObject disclosed = reveals.get(0);
+        assertEquals(player, disclosed.get("id").getAsString());
+        assertEquals(own, disclosed.get("cards"));
+        List<JsonObject> beforeDisclosure = journal.subList(0, journal.indexOf(disclosed));
+        assertEquals(5, beforeDisclosure.stream()
+                .filter(event -> event.get("kind").getAsString().equals("FOLD")).count());
+        assertTrue(beforeDisclosure.stream().noneMatch(event -> event.has("cards")));
     }
 
     @Test

@@ -6,7 +6,7 @@ Samples are shared across pots. Comparisons are cached per trial and reused for 
 | --- | --- | --- | --- | --- |
 | MC-C01 | injected constructor, estimate(request) | Two trials: win/tie/loss | Shares 1/0.5/0; weighted payout, count and immutable output | Yes |
 | MC-C02 | estimate | Three-way tie; tied opponent followed by stronger contender | Fraction 1/3; stronger contender produces zero | Yes |
-| MC-C03 | estimate | Different eligible subsets and amounts; hero-ineligible side pot | Correct per-pot shares; eligible-weighted equity 1/3 and payout 100; comparisons reused | Yes |
+| MC-C03 | estimate | Two trials with one opponent eligible for both of the hero's pots and a tying opponent eligible for the main pot only | Shares 1/2 and 1, zero for the ineligible pot, payout 250, equity 250/300. Four comparisons across two trials. Comparing afresh per pot would take six. | Yes |
 | MC-C04 | estimate | Win/tie/loss sequence over three trials | Mean 0.5; exactly three samples | Yes |
 | MC-C05 | estimate | Hero-only uncontested pot | Share 1 without evaluator calls | Yes |
 | MC-C07 | estimate(request,cancelled) | Cancel before or after first trial, then retry | CancellationException; no partial result; retry uses fresh totals | Yes |

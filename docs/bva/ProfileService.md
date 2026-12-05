@@ -8,10 +8,10 @@ and Pbkdf2PasswordHasher. The injected constructor accepts storage, PasswordHash
 and Supplier<String>; required collaborators follow the non-null caller contract. There is no match state
 or mutable account cache.
 
-create(name, password) validates identity/name, loads the catalog, rejects an ID
-collision, hashes the password, and saves identity plus credential together before
-returning. Duplicate display names are allowed; the profile selector uses stable
-IDs. authenticate(id, password) returns Optional<PlayerProfile> only for the
+create(name, password) validates identity/name, hashes the password, and inserts
+one profile with its credential. Storage rejects an existing ID without
+updating it. Duplicate display names are allowed; the profile selector uses
+stable IDs. authenticate(id, password) returns Optional<PlayerProfile> only for the
 selected account and matching password. Unknown IDs and wrong/invalid passwords
 return Optional.empty. Storage and derivation failures propagate as IOException
 or GeneralSecurityException. No partial account is saved after failure.
@@ -19,10 +19,11 @@ or GeneralSecurityException. No partial account is saved after failure.
 find(id) and list() expose public identity metadata for selection; they do not
 authenticate and never return credentials. Blank lookup IDs are rejected;
 unknown IDs are unavailable. Lists are immutable independent snapshots. The
-application must serialize writers and use authenticate before opening a profile.
+application must serialize legacy catalog writers and use authenticate before opening a profile.
 The desktop profile screen uses these APIs. login returns an issuer-bound AuthenticatedProfile;
-getLifetimeStatistics requires that handle. Application-only saveCompleted merges
-one completed hand per bound human and saves all updates atomically. See
+getLifetimeStatistics requires that handle. Application-only saveCompleted
+validates the bindings and supplies one completed hand per profile to the
+repository. SQLite merges those hands in one transaction. See
 [lifetime BVA](LifetimeStatistics.md) for LS-C01–05 and PM-C01–04.
 
 W8-E02 adds `getChipBalance(AuthenticatedProfile)`. A handle from the current
@@ -56,10 +57,10 @@ A fresh service and in-memory repository are used unless stated otherwise.
 | PS-C18 | find | ID tab | IllegalArgumentException before storage | Yes - locally passing |
 | PS-C19 | find | ID newline | IllegalArgumentException before storage | Yes - locally passing |
 | PS-C20 | find | ID Unicode em space | IllegalArgumentException before storage | Yes - locally passing |
-| PS-C21-create | create | Repository read throws IOException | Same failure propagates; no profile saved | Yes - locally passing |
+| PS-C21-create | create | Repository read throws IOException | Superseded by PS-C22 for create; PI-C02 still checks a corrupt legacy catalog. | Registration uses the insert operation |
 | PS-C21-find | find | Repository read throws IOException | Same failure propagates | Yes - locally passing |
 | PS-C21-list | list | Repository read throws IOException | Same failure propagates | Yes - locally passing |
-| PS-C22 | create; list; find | Save fails, then retry succeeds | Existing data retained; one new profile after retry | Yes - locally passing |
+| PS-C22 | create; list; find | Insert fails, then retry succeeds | Existing data retained; one new profile after retry | Yes - locally passing |
 | PS-C23 | both constructors | Null repository/default or injected; null ID source | Non-null caller contract; no runtime null guarantee | Retired November 16, 2026 |
 | PI-C01 | default constructor; create; list; find | Real repository, UUID source, real hashing, new service instances | Stable IDs/names and password authentication survive reload | Yes - locally passing |
 | PS-A01 | create; authenticate; list | Correct/wrong password and unknown selected ID | Only matching credentials return identity; public metadata retained | Yes - locally passing |
@@ -91,3 +92,12 @@ records, retaining issuer checks, unknown-account rejection and idempotent retry
 LS-C04/05 retain the missing-one/all and two-account no-partial-write cases.
 PS-C04/10/15/23 and null-only portions of mixed tests are retired; blank, unknown,
 foreign, collision, read/write failure and password-rejection cases remain.
+
+## Registration during settlement
+
+`ProfileService.create` now delegates to the repository's insert operation.
+SpotBugs reports `EI_EXPOSE_REP2` on the injected repository because it supports
+inserts. The repository is a shared storage collaborator and the service never
+returns it. The SpotBugs filter matches only this field in the injecting
+constructor. SQL-C10 and SQL-C11 cover duplicate IDs and settlement during
+registration. See [SQLite registration boundaries](SqliteProfileRepository.md).

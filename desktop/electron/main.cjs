@@ -69,7 +69,7 @@ if (!app.requestSingleInstanceLock()) {
       try {
         return {ok:true, data:await handleCommand(event, command)};
       } catch (failure) {
-        return {ok:false, error:failure.message};
+        return {ok:false, error:failure.message, code:failure.code};
       }
     });
     openRoom();

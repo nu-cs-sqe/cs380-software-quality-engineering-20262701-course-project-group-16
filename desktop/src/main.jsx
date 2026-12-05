@@ -8,7 +8,11 @@ import Lobby from './Lobby.jsx';
 import Table from './Table.jsx';
 import { DEFAULT_LOCALE, localeCatalog } from './locales.mjs';
 
-const request = (op, fields = {}) => window.poker.request(op, fields);
+async function request(op, fields) {
+  const reply = await window.poker.requestReply(op, fields);
+  if (!reply.ok) throw Object.assign(new Error(reply.error), { code: reply.code });
+  return reply.data;
+}
 document.documentElement.lang = localeCatalog.get(DEFAULT_LOCALE).tag;
 
 function Room() {

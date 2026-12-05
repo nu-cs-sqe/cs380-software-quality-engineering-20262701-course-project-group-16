@@ -10,6 +10,9 @@ lines.on('line', line => {
   if (op === 'exit') process.exit(1);
   else if (op === 'garble') console.log('oops');
   else if (op === 'reject') console.log(JSON.stringify({ok:false,error:'Invalid action'}));
+  else if (op === 'expired') console.log(JSON.stringify({
+    ok:false, error:'Your session ended.', code:'AUTH_REQUIRED'
+  }));
   else console.log(JSON.stringify({ok:true,data:name}));
 });`;
 function engine() {
@@ -35,6 +38,15 @@ test('closing the window drains already submitted work', async () => {
   assert.equal(await active,'saved');
   await closing;
 });
+test('an authentication failure carries its code independently of its wording', async () => {
+  const port = engine();
+  try {
+    await assert.rejects(port.request({ op: 'expired' }), { code: 'AUTH_REQUIRED' });
+    await assert.rejects(port.request({ op: 'reject' }), { code: undefined });
+  } finally {
+    await port.close();
+  }
+});
 for (const op of ['exit','garble']) {
   test('a broken engine rejects pending and future requests: '+op, async () => {
     const port = engine();
@@ -44,3 +56,15 @@ for (const op of ['exit','garble']) {
     await port.close();
   });
 }
+
+test('closing after an unreadable reply preserves the first engine error', async () => {
+  const port = engine();
+  try {
+    const unreadable = { message: 'The game engine returned an unreadable response.' };
+    await assert.rejects(port.request({ op: 'garble' }), unreadable);
+    await port.closed;
+    await assert.rejects(port.request({ op: 'echo' }), unreadable);
+  } finally {
+    await port.close();
+  }
+});

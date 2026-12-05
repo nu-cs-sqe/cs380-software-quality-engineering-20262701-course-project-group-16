@@ -36,7 +36,7 @@ or a multi-hand sequence. Public constructor and all public methods are covered.
 | PS-A03 | recordAction(), completeHand(), getVpipPercent() | Accepted TURN call, then attempted accepted PREFLOP call | Backward action rejected without contamination; VPIP=0% | Yes |
 | PS-A04 | recordAction(), completeHand(), getVpipPercent() | Accepted TURN call followed by rejected PREFLOP raise | Rejected action ignored, no street rewind; VPIP=0% | Yes |
 | PS-A05 | recordAction(), all getters | Attempt accepted action after completion | IllegalStateException; all totals unchanged | Yes |
-| PS-A06 | recordAction(), completeHand(), getVpipPercent(), getPfrPercent() | Valid pending call, then construction of invalid three-bet context | Invalid input rejected; completed VPIP=100%, PFR=0% | Yes |
+| PS-A06 | Historical constructor case | Three-bet context without a three-bet opportunity | The context constructor rejects this input. See StatsContextTest SC-I06 for the active assertion. | Retired from PlayStats |
 | PS-C01 | recordAction(), completeHand(), getFlopCBetPercent() | One completed dealt-in hand that saw flop: "eligible opening flop bet is a c-bet", actions(open, cBetDecision(ResolvedActionType.BET, 20)), 100.0 | 100.0% | Yes |
 | PS-C02 | recordAction(), completeHand(), getFlopCBetPercent() | One completed dealt-in hand that saw flop: "checking an eligible opportunity counts as declined", actions(open, cBetDecision(ResolvedActionType.CHECK, 0)), 0.0 | 0.0% | Yes |
 | PS-C03 | recordAction(), completeHand(), getFlopCBetPercent() | One completed dealt-in hand that saw flop: "facing another opening bet is not an opening opportunity", actions(open, post(BettingStreet.FLOP, ResolvedActionType.CALL, 20)), null | Unavailable | Yes |
@@ -51,7 +51,7 @@ or a multi-hand sequence. Public constructor and all public methods are covered.
 | PS-D04 | recordAction(), getFoldToFlopCBetPercent() | Rejected-only faced-c-bet fold observation | No faced-c-bet denominator | Yes |
 | PS-D05 | beginHand(), completeHand(), getHandsPlayed() | Completed nonparticipant ID replayed as dealt-in | IllegalStateException; hands played remains 0 | Yes |
 | PS-D06 | recordAction(), completeHand(), all getters | Populated totals; pending accepted three-bet and c-bet | Before completion all totals unchanged; after completion hands=3 | Yes |
-| PS-D07 | recordAction(), completeHand(), all getters | Populated totals; attempt inconsistent zero-chip preflop raise | IllegalArgumentException; totals preserved and valid completion succeeds | Yes |
+| PS-D07 | recordAction(), completeHand(), all getters | Two completed hands and a pending flop check; submit a valid preflop raise out of order | IllegalArgumentException; completed totals stay intact. The next accepted flop call counts, while the rejected raise contributes no PFR. | Yes |
 | PS-F01 | recordAction(), completeHand(), getFoldToFlopCBetPercent() | One completed dealt-in hand that saw flop: "fold to an eligible actual c-bet", actions(facedCBetDecision(ResolvedActionType.FOLD, 0)), 100.0 | 100.0% | Yes |
 | PS-F02 | recordAction(), completeHand(), getFoldToFlopCBetPercent() | One completed dealt-in hand that saw flop: "calling an eligible c-bet is not folding", actions(facedCBetDecision(ResolvedActionType.CALL, 20)), 0.0 | 0.0% | Yes |
 | PS-F03 | recordAction(), completeHand(), getFoldToFlopCBetPercent() | One completed dealt-in hand that saw flop: "raising an eligible c-bet is not folding", actions(facedCBetDecision(ResolvedActionType.RAISE, 60)), 0.0 | 0.0% | Yes |

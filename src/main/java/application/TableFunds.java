@@ -36,6 +36,7 @@ public final class TableFunds {
         return fundingLimit < getMinimumTopUp() ? 0 : fundingLimit;
     }
 
-    public boolean needsTopUp() { return tableChips == 0 && !needsRecovery(); }
+    /** An empty stack can be funded within the current top-up limits. */
+    public boolean needsTopUp() { return tableChips == 0 && getMaximumTopUp() > 0; }
     public boolean needsRecovery() { return tableChips == 0 && balance < BuyInLimits.MINIMUM; }
 }

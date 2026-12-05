@@ -24,6 +24,12 @@ class TableFundsTest {
     }
 
     @Test
+    void recommendsTopUpOnlyWhenAnEmptyStackCanReachTheMinimum() {
+        assertFalse(new TableFunds(500, 0, 0, 399).needsTopUp());
+        assertTrue(new TableFunds(500, 0, 0, 400).needsTopUp());
+    }
+
+    @Test
     void largeAccountBalancesHaveNoFixedFundingCap() {
         TableFunds funds = new TableFunds(Long.MAX_VALUE, 0, 0);
         assertEquals(Long.MAX_VALUE, funds.getMaximumTopUp());

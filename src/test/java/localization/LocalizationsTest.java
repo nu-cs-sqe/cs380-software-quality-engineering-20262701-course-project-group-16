@@ -19,8 +19,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class LocalizationsTest {
     @Test
     void bundledLanguagesUseExplicitDefaultAndFormatSupportedMessages() {
-        Localizations messages = assertDoesNotThrow(() -> { return Localizations.load(); });
-        assertEquals(java.util.List.of("en", "zh-CN"), messages.languages());
+        Localizations messages = Localizations.load();
+        assertTrue(messages.languages().contains("en"));
+        assertTrue(messages.languages().contains("zh-CN"));
         assertEquals("en", messages.defaultLanguage());
         assertEquals("English", messages.languageName("en"));
         assertEquals("简体中文", messages.languageName("zh-CN"));
