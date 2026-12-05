@@ -431,6 +431,54 @@ class DesktopBridgeIntegrationTest {
         assertTrue(parse(replies[1]).getAsJsonArray("data").isEmpty());
     }
 
+    @Test
+    void lobbyCountsOnlyConfirmedChairsFromZeroThroughSix() {
+        List<Map<String, Object>> seats = new ArrayList<>();
+        String visitor = register("Visitor").get("id").getAsString();
+        seats.add(Map.of("id", visitor, "seat", 5));
+        for (int count = 0; count <= 6; count++) {
+            JsonObject plan = ok("lobby", "seats", seats);
+            assertEquals(count > 0, plan.get("canStart").getAsBoolean());
+            assertEquals(6 - count, plan.get("bots").getAsInt());
+            assertEquals(count, plan.getAsJsonArray("seats").size());
+            if (count == 1) {
+                var only = plan.getAsJsonArray("seats").get(0).getAsJsonObject();
+                assertEquals(0, only.get("seat").getAsInt());
+                assertNotEquals(visitor, only.get("id").getAsString());
+                assertEquals("400", only.get("buyIn").getAsString());
+            }
+            if (count == 5) {
+                seats.set(0, Map.of("id", visitor, "seat", 5, "buyIn", "400"));
+            } else if (count < 5) {
+                String id = register("Seat " + count).get("id").getAsString();
+                seats.add(Map.of("id", id, "seat", count, "buyIn", "400"));
+            }
+        }
+        assertEquals("2000", ok("overview", "id", visitor).get("balance").getAsString());
+    }
+
+    @Test
+    void lobbyQuotesWholeChipsAgainstTheSignedInAccountsCurrentBalance() throws SQLException {
+        String id = register("Buyer").get("id").getAsString();
+        setBalance(id, 500);
+        for (String amount : List.of("399", "501", "-400", "400.1", "1e3", "+401")) {
+            reject("buyInQuote", "id", id, "buyIn", amount);
+            reject("lobby", "seats", List.of(Map.of("id", id, "buyIn", amount)));
+        }
+        for (String amount : List.of("400", "500")) {
+            var quote = ok("buyInQuote", "id", id, "buyIn", amount);
+            assertEquals(amount, quote.get("buyIn").getAsString());
+        }
+        assertEquals("500", ok("buyInQuote", "id", id, "buyIn", "").get("buyIn").getAsString());
+        setBalance(id, 399);
+        reject("buyInQuote", "id", id, "buyIn", "");
+        setBalance(id, 9007199254740993L);
+        var large = ok("buyInQuote", "id", id, "buyIn", "9007199254740993");
+        assertEquals("9007199254740993", large.get("buyIn").getAsString());
+        ok("logout", "id", id);
+        reject("buyInQuote", "id", id, "buyIn", "400");
+    }
+
     private void setBalance(String id, long chips) throws SQLException {
         String url = "jdbc:sqlite:" + directory.resolve("profiles.db");
         try (var connection = DriverManager.getConnection(url);

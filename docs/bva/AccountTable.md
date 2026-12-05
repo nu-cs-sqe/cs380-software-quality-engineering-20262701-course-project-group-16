@@ -54,3 +54,18 @@ check removed, then passing after restoring that check.
 | Empty amount with a 2,000-chip balance | Mark Ready uses the 1,000-chip default. Start reserves 1,000 chips for the account in the chosen chair. | `startup renders buy-in validation and grouped balances (en)`. The test failed before the form applied the default. |
 | Explicit 400, 399, 2,001 and 400.5 with a 2,000-chip balance | Accept the inclusive minimum. Reject each invalid amount and leave Start disabled, with a validation message in the selected locale. | The English and Chinese startup walkthroughs and `validates whole-chip buy-ins exactly through the user’s available funds`. |
 | Default with balances of 399, 400, 999, 1,000 and 1,001 | An underfunded account cannot use the default. Funded accounts use their balance up to 1,000 chips. | `the default buy-in is affordable for funded accounts and rejects underfunding`. |
+
+## Week 9 lobby boundaries
+
+| Input | Expected result |
+| --- | --- |
+| 0, 1, or 6 ready players | Start disabled, 1 human and 5 bots, or 6 humans and 0 bots. A signed-in seat without a buy-in stays out. |
+| Balance 500, buy-in 399 / 400 / 500 / 501 | Reject / accept / accept / reject. A blank choice uses 500. |
+| Balance 399, blank choice | Reject. Editing readiness leaves the balance unchanged. |
+| Balance at the safe payout limit and one chip above | Accept at the limit and reject above it. |
+
+Covered by the lobby tests in `DesktopBridgeIntegrationTest` and `BuyInLimitsTest`.
+
+PIT left one boundary mutant in `BuyInLimits.openingTotal`. When the table total
+equals `Long.MAX_VALUE`, the original code rejects it at the payout-headroom check.
+The mutant rejects it earlier. Both prevent the table from starting.

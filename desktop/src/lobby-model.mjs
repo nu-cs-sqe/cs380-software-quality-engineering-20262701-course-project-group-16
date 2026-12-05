@@ -1,9 +1,5 @@
-export const SEAT_COUNT = 6;
-export const MINIMUM_BUY_IN = 400n;
-const DEFAULT_BUY_IN = 1000n;
-
-export function emptySeats() {
-  return Array.from({length: SEAT_COUNT}, () => ({id: '', name: '', buyIn: ''}));
+export function emptySeats(capacity) {
+  return Array.from({length: capacity}, () => ({id: '', name: '', buyIn: ''}));
 }
 
 export function occupy(seats, slot, {id, name}) {
@@ -13,8 +9,10 @@ export function occupy(seats, slot, {id, name}) {
   return {id, name, buyIn: seats[slot].buyIn};
 }
 
-export function readyPlayers(seats, positions = seats.map((_, index) => index)) {
-  return seats.flatMap(({id, buyIn}, slot) => id && buyIn ? [{id, buyIn, seat:positions[slot]}] : []);
+export function lobbyEntries(seats, positions = seats.map((_, index) => index)) {
+  return seats.flatMap(({id, buyIn}, slot) => id
+    ? [{id, seat:positions[slot], ...(buyIn && {buyIn})}]
+    : []);
 }
 
 export function choosePosition(positions, seats, slot, position) {
@@ -24,17 +22,6 @@ export function choosePosition(positions, seats, slot, position) {
   next[previous] = positions[slot];
   next[slot] = position;
   return next;
-}
-
-export function validBuyIn(amount, balance) {
-  if (!/^\d+$/.test(amount)) return false;
-  const chips = BigInt(amount);
-  return chips >= MINIMUM_BUY_IN && chips <= BigInt(balance);
-}
-
-export function openingBuyIn(balance) {
-  const funds = BigInt(balance);
-  return (funds < MINIMUM_BUY_IN ? MINIMUM_BUY_IN : funds < DEFAULT_BUY_IN ? funds : DEFAULT_BUY_IN).toString();
 }
 
 export function minimumPlayerCount(seats) {

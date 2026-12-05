@@ -6,7 +6,7 @@ const { Engine } = require('./engine.cjs');
 
 const page = path.join(__dirname, '..', 'dist', 'index.html');
 const allowed = new Set(['profiles', 'register', 'login', 'overview', 'logout', 'recovery',
-  'claim', 'start', 'state', 'hide', 'reveal', 'act', 'bot', 'settle', 'next', 'topup',
+  'claim', 'lobby', 'buyInQuote', 'start', 'state', 'hide', 'reveal', 'act', 'bot', 'settle', 'next', 'topup',
   'quit', 'end', 'inspect', 'disclose', 'history', 'handoff', 'switchOwner']);
 let engine;
 let window;

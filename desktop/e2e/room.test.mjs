@@ -17,7 +17,7 @@ const recoveryAnswers = {
   refund: 0, sidePot: 1, tie: 2, quit: 0, topUp: 1,
 };
 
-async function open(data, timeZone = '') {
+async function open(data, { timeZone = '', installFixture } = {}) {
   const javaOptions = '-Dcs380.profileDirectory=' + data
     + (timeZone ? ' -Duser.timezone=' + timeZone : '');
   const app = await electron.launch({
@@ -29,6 +29,10 @@ async function open(data, timeZone = '') {
     const page = await app.firstWindow();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    if (installFixture) {
+      await installFixture(app);
+      await page.reload();
+    }
     await page.getByRole('heading',{name:'Table lobby'}).waitFor();
     await app.evaluate(({app,BrowserWindow}) => {
       app.focus({steal:true});
@@ -177,6 +181,9 @@ for (const language of ['en', 'zh']) {
       const {page} = room;
       const copy = lobbyLanguage[language];
       await selectLanguage(page, language);
+      await button(page, '2').click();
+      await register(page, 'Morgan', copy);
+      await page.getByRole('button', {name:new RegExp(copy.slot(2) + '.*' + copy.waiting)}).click();
       await page.locator('[data-position="4"]').click();
       await register(page, 'Casey', copy);
       assert.equal((await page.locator('.rr-balance strong').innerText()).trim(),
@@ -192,7 +199,7 @@ for (const language of ['en', 'zh']) {
       const expectedBuyIn = language === 'en' ? '1000' : '400';
       await amount.fill(language === 'en' ? '' : expectedBuyIn);
       await button(page, copy.markReady).click();
-      assert.equal(await button(page, copy.start).isEnabled(), true);
+      await page.locator('.rr-start button:enabled').waitFor({timeout:5000});
       await button(page, copy.start).click();
       await page.getByTestId('poker-table').waitFor();
       const game = await tableState(page);
@@ -200,6 +207,14 @@ for (const language of ['en', 'zh']) {
       assert.equal(player.name, 'Casey');
       assert.equal(game.funds[player.accountId].tableChips, expectedBuyIn);
       assert.equal(game.players.filter(player => player.type === 'BOT').length, 5);
+      const visitor = await page.evaluate(async () => {
+        const profiles = await window.poker.request('profiles');
+        const {id} = profiles.find(profile => profile.name === 'Morgan');
+        return window.poker.request('overview', {id});
+      });
+      assert.equal(visitor.balance, '2000');
+      assert.equal(visitor.history.length, 0);
+      assert.ok(game.players.every(seat => seat.accountId !== visitor.id));
       assert.deepEqual(room.errors, []);
     } finally {
       if (room) await room.app.close().catch(() => {});
@@ -294,7 +309,7 @@ test('the packaged recovery quiz blocks a fourth reward and pays on the next loc
     const today = localDay(offset);
     let room;
     try {
-      room = await open(data,zone(offset));
+      room = await open(data, { timeZone: zone(offset) });
       const id = await lowBalanceAccount(room.page,data,'Daily Cap',copy);
       withDatabase(data, database => {
         const seed = database.prepare('INSERT INTO recovery_claims VALUES (?, ?, ?, ?, 200, 450)');
@@ -308,7 +323,7 @@ test('the packaged recovery quiz blocks a fourth reward and pays on the next loc
       await expectBalance(room.page,250,copy);
 
       await room.app.close();
-      room = await open(data,zone(offset + 24));
+      room = await open(data, { timeZone: zone(offset + 24) });
       await signIn(room.page,id,copy);
       await button(room.page,copy.recoverLink).click();
       await answerRecoveryQuiz(room.page,copy,'AWARDED');
@@ -464,6 +479,7 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
 async function installSoloWagerFixture(app) {
   const account = {
     id: 'layout-account', name: 'Robin', balance: '2000', history: [],
+    openingBuyIn: '1000',
     metrics: { handsPlayed: 0, rates: {} },
   };
   const humanSeat = 3;
@@ -491,7 +507,18 @@ async function installSoloWagerFixture(app) {
   // Supply one fixed turn through the renderer's usual IPC boundary.
   await app.evaluate(({ ipcMain }, replies) => {
     ipcMain.removeHandler('poker:command');
-    ipcMain.handle('poker:command', (_event, { op }) => {
+    ipcMain.handle('poker:command', (_event, { op, seats, buyIn }) => {
+      if (op === 'lobby') {
+        const readySeats = seats.filter(seat => seat.buyIn);
+        const capacity = 6;
+        return { ok: true, data: {
+          seats: readySeats,
+          capacity,
+          bots: capacity - readySeats.length,
+          canStart: readySeats.length > 0,
+        } };
+      }
+      if (op === 'buyInQuote') return { ok: true, data: { buyIn } };
       if (!Object.hasOwn(replies, op)) throw new Error('Unexpected layout request: ' + op);
       return { ok: true, data: replies[op] };
     });
@@ -539,9 +566,8 @@ test('solo cards and legal wager controls fit side by side at the minimum window
     const data = await mkdtemp(path.join(os.tmpdir(), 'river-room-layout-'));
     let room;
     try {
-      room = await open(data);
+      room = await open(data, { installFixture: installSoloWagerFixture });
       const { app, page } = room;
-      await installSoloWagerFixture(app);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 650));
       await page.waitForFunction(() => innerWidth === 900 && innerHeight <= 650);
       assert.deepEqual(await app.evaluate(({ BrowserWindow }) =>

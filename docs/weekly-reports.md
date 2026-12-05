@@ -1095,3 +1095,7 @@ W8-I02 passed locally. Review and GitHub acceptance are tracked under W8-I03.
 **Progress evaluation:** Actual outcome, checks, blockers and differences from plan.
 
 **Next steps:** Remaining tasks and owners.
+
+## Week 9
+
+[Weekly plan and progress](weekly-report/report.md).
