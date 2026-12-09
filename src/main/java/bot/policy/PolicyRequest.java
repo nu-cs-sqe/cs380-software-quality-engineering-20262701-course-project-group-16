@@ -48,9 +48,10 @@ public final class PolicyRequest {
     }
 
     private void requireLegalOptions() {
-        long owed = Math.min(hero.getChipStack(),
-                Math.max(0, view.getCurrentBet() - hero.getRoundContribution()));
-        if (legal.getActions().isEmpty() || legal.getCallCost() != owed) {
+        long stack = hero.getChipStack();
+        long unmatchedWager = view.getCurrentBet() - hero.getRoundContribution();
+        long cappedCallCost = Math.min(stack, Math.max(0, unmatchedWager));
+        if (legal.getActions().isEmpty() || legal.getCallCost() != cappedCallCost) {
             throw new IllegalArgumentException(
                     "Supply this snapshot's authoritative legal options.");
         }

@@ -2,6 +2,7 @@ package application;
 
 import domain.model.Card;
 import domain.model.GameState;
+import domain.model.GameView;
 import domain.model.HandPositions;
 import domain.model.Player;
 import domain.model.GamePhase;
@@ -51,9 +52,14 @@ public final class SetupView {
                 .collect(Collectors.toUnmodifiableList());
         this.currentBet = state.getCurrentBet();
         this.holeCards = revealed
-                ? List.copyOf(state.viewFor(players.get(viewerSeat).getId())
-                        .getPlayers().get(viewerSeat).getHoleCards())
+                ? List.copyOf(viewerHoleCards(state, players, viewerSeat))
                 : List.of();
+    }
+
+    private static List<Card> viewerHoleCards(GameState state, List<Player> players, int seat) {
+        String viewerId = players.get(seat).getId();
+        GameView privateView = state.viewFor(viewerId);
+        return privateView.getPlayers().get(seat).getHoleCards();
     }
 
     public List<Player> getPlayers() { return players; }

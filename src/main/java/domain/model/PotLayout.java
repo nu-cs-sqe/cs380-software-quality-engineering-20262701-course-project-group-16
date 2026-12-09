@@ -26,14 +26,16 @@ public final class PotLayout {
         Map<String, Long> refunds = zeroRefunds(players);
         List<Long> levels = players.stream().map(PlayerState::getHandContribution)
                 .filter(amount -> amount > 0).distinct().sorted().collect(Collectors.toList());
-        long previous = 0;
+        long previousLevel = 0;
         for (long level : levels) {
             List<PlayerState> contributors = players.stream()
                     .filter(player -> player.getHandContribution() >= level)
                     .collect(Collectors.toList());
-            addLayer(contributors, Math.multiplyExact(level - previous, contributors.size()),
-                    layers, refunds, players);
-            previous = level;
+            long chipsPerContributor = level - previousLevel;
+            int contributorCount = contributors.size();
+            long layerChips = Math.multiplyExact(chipsPerContributor, contributorCount);
+            addLayer(contributors, layerChips, layers, refunds, players);
+            previousLevel = level;
         }
         return new PotLayout(layers, refunds);
     }

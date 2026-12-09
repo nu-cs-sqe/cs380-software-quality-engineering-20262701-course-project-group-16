@@ -14,7 +14,8 @@ public final class HandCompletionFixture {
 
     public static HandCompletion.AccountChange change(String id, long balance,
             long net, CompletedStatistics stats) {
-        return new HandCompletion.AccountChange(id, balance, net < 0 ? -net : 0,
-                Math.max(0, net), stats);
+        long startingStack = net < 0 ? -net : 0;
+        long endingStack = Math.max(0, net);
+        return new HandCompletion.AccountChange(id, balance, startingStack, endingStack, stats);
     }
 }

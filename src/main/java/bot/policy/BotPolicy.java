@@ -58,10 +58,11 @@ public final class BotPolicy {
         long cost = request.getLegalActions().getCallCost();
         double commitment = request.getCallValue().riskedChips(cost)
                 / (double) request.getHero().getChipStack();
-        return request.getCallValue().getEquity() - breakEvenCallEquity(request)
-                + personality.equityBias()
-                + (request.isInPosition() ? POSITION_CALL_BONUS : 0)
-                - OPPONENT_PRESSURE * pressure - CALL_COMMITMENT * commitment;
+        double equityEdge = request.getCallValue().getEquity() - breakEvenCallEquity(request);
+        double personalityAdjustedEdge = equityEdge + personality.equityBias();
+        double positionAdjustedEdge =
+                personalityAdjustedEdge + (request.isInPosition() ? POSITION_CALL_BONUS : 0);
+        return positionAdjustedEdge - OPPONENT_PRESSURE * pressure - CALL_COMMITMENT * commitment;
     }
 
     private static double breakEvenCallEquity(PolicyRequest request) {

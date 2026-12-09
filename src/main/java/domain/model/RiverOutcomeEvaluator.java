@@ -9,7 +9,7 @@ import java.util.stream.IntStream;
 
 /** Exact river guarantees derived from public cards and the acting player's own holding. */
 public final class RiverOutcomeEvaluator {
-    private static final int FIRST_HOLE_INDEX = PokerHandEvaluator.HAND_SIZE;
+    private static final int FIRST_HOLE_INDEX = GameConfig.RIVER_BOARD_SIZE;
     private static final int SECOND_HOLE_INDEX = FIRST_HOLE_INDEX + 1;
 
     public enum Outcome {
@@ -33,7 +33,7 @@ public final class RiverOutcomeEvaluator {
     }
 
     private static List<Card> requireRiverHolding(List<Card> board, List<Card> holeCards) {
-        if (board.size() != PokerHandEvaluator.HAND_SIZE) {
+        if (board.size() != GameConfig.RIVER_BOARD_SIZE) {
             throw new IllegalArgumentException("A river outcome requires a complete board.");
         }
         List<Card> own = new ArrayList<>(board);

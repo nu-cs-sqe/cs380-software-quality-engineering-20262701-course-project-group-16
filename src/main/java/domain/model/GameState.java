@@ -181,14 +181,16 @@ public final class GameState {
             case PREFLOP:
                 return count == 0;
             case FLOP:
-                return count == 3;
+                return count == GameConfig.FLOP_BOARD_SIZE;
             case TURN:
-                return count == 4;
+                return count == GameConfig.TURN_BOARD_SIZE;
             case RIVER:
             case SHOWDOWN:
-                return count == 5;
+                return count == GameConfig.RIVER_BOARD_SIZE;
             case COMPLETION:
-                return count == 0 || count == 3 || count == 4 || count == 5;
+                return count == 0 || count == GameConfig.FLOP_BOARD_SIZE
+                        || count == GameConfig.TURN_BOARD_SIZE
+                        || count == GameConfig.RIVER_BOARD_SIZE;
             default:
                 throw new IllegalArgumentException("Unknown phase.");
         }
@@ -203,11 +205,17 @@ public final class GameState {
 
     private void requireHoleCardsForPhase(PlayerState player) {
         List<Card> cards = player.getHoleCards();
-        if ((phase == GamePhase.SETUP && !cards.isEmpty())
-                || (phase != GamePhase.SETUP && phase != GamePhase.COMPLETION
-                && player.isDealtSeat() && cards.size() != 2)) {
+        if (hasInvalidHoleCards(player, cards)) {
             throw new IllegalArgumentException("Hole cards must match setup or dealt-hand status.");
         }
+    }
+
+    private boolean hasInvalidHoleCards(PlayerState player, List<Card> cards) {
+        if (phase == GamePhase.SETUP) {
+            return !cards.isEmpty();
+        }
+        return phase != GamePhase.COMPLETION && player.isDealtSeat()
+                && cards.size() != GameConfig.HOLE_CARDS_PER_PLAYER;
     }
 
     private static void addDistinct(Set<Card> seen, List<Card> cards) {

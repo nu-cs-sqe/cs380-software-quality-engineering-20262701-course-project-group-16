@@ -73,8 +73,12 @@ final class TableRoster {
 
     static Map<String, Long> startingStacks(GameState hand) {
         Map<String, Long> stacks = new java.util.LinkedHashMap<>();
-        hand.getPlayerStates().forEach(player -> stacks.put(player.getPlayer().getId(),
-                Math.addExact(player.getPlayer().getChipStack(), player.getHandContribution())));
+        hand.getPlayerStates().forEach(seat -> {
+            String playerId = seat.getPlayer().getId();
+            long stack = seat.getPlayer().getChipStack();
+            long startingStack = Math.addExact(stack, seat.getHandContribution());
+            stacks.put(playerId, startingStack);
+        });
         return Map.copyOf(stacks);
     }
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayingCard, PotBreakdown } from './TableSurface.jsx';
-import { chipText, seatedNames } from './table-state.mjs';
+import { chipText, RIVER_BOARD_SIZE, seatedNames } from './table-state.mjs';
 import { handPositions, replayAt, streetHistory } from './hand-history.mjs';
 import OwnerHand from './OwnerHand.jsx';
 
@@ -34,8 +34,11 @@ export function CardDecision({ game, initialId, request, execute, copy, busy, cl
 function eventText(event, names, copy, lang) {
   const name = names[event.id];
   const kind = copy[event.kind] || event.kind;
-  const amount = event.target && ['BET','RAISE'].includes(event.kind) ? event.target : event.amount;
-  return [name, kind, amount && BigInt(amount) > 0n ? chipText(amount, lang) : '',
+  const usesWagerTarget = event.target && ['BET', 'RAISE'].includes(event.kind);
+  const displayedChips = usesWagerTarget ? event.target : event.amount;
+  const amountText = displayedChips && BigInt(displayedChips) > 0n
+    ? chipText(displayedChips, lang) : '';
+  return [name, kind, amountText,
     event.allIn ? copy.ALL_IN : ''].filter(Boolean).join(' · ');
 }
 
@@ -89,7 +92,7 @@ function Replay({ hand, copy, lang }) {
         onClick={() => setIndex(events.findIndex(event => event.street === street))}>
         {copy[street]}</button>)}</nav>
     <div className="rr-board rr-review-board" aria-label={copy.board}>
-      {Array.from({length:5}, (_, i) => frame.board[i]
+      {Array.from({length:RIVER_BOARD_SIZE}, (_, i) => frame.board[i]
         ? <PlayingCard key={i} card={frame.board[i]} copy={copy}/>
         : <span key={i} className="rr-slot" aria-hidden="true"/>)}</div>
     <div className="rr-replay-controls">

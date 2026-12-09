@@ -22,9 +22,11 @@ class Engine {
         throw new Error();
       }
       const next = this.pending.shift();
-      if (reply.ok) next.resolve(reply.data);
-      else next.reject(Object.assign(
-        new Error(reply.error || 'The engine declined the request.'), { code: reply.code }));
+      if (reply.ok) {
+        next.resolve(reply.data);
+      } else {
+        next.reject(requestError(reply));
+      }
     } catch {
       this.fail('The game engine returned an unreadable response.');
       this.child.kill();
@@ -55,4 +57,10 @@ class Engine {
     return this.closed;
   }
 }
+function requestError(reply) {
+  const message = reply.error || 'The engine declined the request.';
+  const error = new Error(message);
+  return Object.assign(error, { code: reply.code });
+}
+
 module.exports = { Engine };

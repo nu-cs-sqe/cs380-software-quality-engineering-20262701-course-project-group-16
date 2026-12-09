@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { chipText, seatLabel } from './table-state.mjs';
+import { chipText, FLOP_BOARD_SIZE, RIVER_BOARD_SIZE, seatLabel } from './table-state.mjs';
 import { metrics } from './table-copy.mjs';
 import { localeCatalog } from './locales.mjs';
 
@@ -94,7 +94,8 @@ function Seat({ player, index, personal, active, winner, paid, streetAction, sho
 const streets = ['PREFLOP', 'FLOP', 'TURN', 'RIVER'];
 
 function StreetProgress({ game, copy }) {
-  const reached = game.board.length === 0 ? 0 : game.board.length - 2;
+  const boardSize = game.board.length;
+  const reached = boardSize === 0 ? 0 : (boardSize - FLOP_BOARD_SIZE) + 1;
   return <ol className="rr-street-progress" aria-label={copy.streets}>
     {streets.map((street, index) => <li key={street} data-reached={index <= reached}
       aria-current={street === game.phase ? 'step' : undefined}>
@@ -150,7 +151,7 @@ export function TableSurface({ game, lang, copy, ownerSeat }) {
           <Chips /><div><small>{potLabel}</small><strong>{pot}</strong></div>
         </div>
         <div className="rr-board" aria-label={copy.board} data-testid="community-cards">
-          {Array.from({ length: 5 }, (_, index) => game.board[index]
+          {Array.from({ length: RIVER_BOARD_SIZE }, (_, index) => game.board[index]
             ? <PlayingCard key={game.handId + ':' + index} card={game.board[index]} copy={copy}
                 highlighted={marked(game.board[index], winning)} />
             : <span className="rr-slot" key={index} aria-hidden="true" />)}

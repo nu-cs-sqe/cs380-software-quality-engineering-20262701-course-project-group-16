@@ -22,22 +22,31 @@ final class FundingCapacity {
                 <= ceiling(roster, accounts, balances, Optional.empty());
     }
 
-    static long maximumAddition(List<Player> roster, Map<String, String> accounts,
-            Map<String, Long> balances, String selectedId) {
-        OptionalLong total = TableRoster.totalChips(roster);
+    static long maximumAddition(List<Player> fundedRoster,
+            Map<String, String> accountIdsByPlayerId, Map<String, Long> balancesByAccountId,
+            String selectedPlayerId) {
+        OptionalLong total = TableRoster.totalChips(fundedRoster);
         if (total.isEmpty()) {
             return 0;
         }
-        Player selected = roster.stream().filter(player -> player.getId().equals(selectedId))
+        Player selected = fundedRoster.stream()
+                .filter(player -> player.getId().equals(selectedPlayerId))
                 .findFirst().orElseThrow();
-        long balance = balances.get(accounts.get(selectedId));
-        long others = total.orElseThrow() - selected.getChipStack();
-        if (balance > Long.MAX_VALUE - others - REPLACEMENT_ALLOWANCE) {
+        String selectedAccountId = accountIdsByPlayerId.get(selectedPlayerId);
+        long balance = balancesByAccountId.get(selectedAccountId);
+        long fundedTableTotal = total.orElseThrow();
+        long otherPlayersChips = fundedTableTotal - selected.getChipStack();
+        if (balance > Long.MAX_VALUE - otherPlayersChips - REPLACEMENT_ALLOWANCE) {
             return 0;
         }
-        long limit = ceiling(roster, accounts, balances, Optional.of(selectedId));
-        return total.orElseThrow() > limit ? 0 : Math.min(balance - selected.getChipStack(),
-                limit - total.orElseThrow());
+        long safeTableCeiling = ceiling(fundedRoster, accountIdsByPlayerId,
+                balancesByAccountId, Optional.of(selectedPlayerId));
+        if (fundedTableTotal > safeTableCeiling) {
+            return 0;
+        }
+        long unreservedAccountChips = balance - selected.getChipStack();
+        long tableHeadroom = safeTableCeiling - fundedTableTotal;
+        return Math.min(unreservedAccountChips, tableHeadroom);
     }
 
     static long ceilingForOutsideChips(long outside) {

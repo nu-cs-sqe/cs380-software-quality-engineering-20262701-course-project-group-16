@@ -66,11 +66,7 @@ class SessionBettingTest {
         SetupSession session = started(new GameConfig(), 6);
         SetupView before = view(session);
         String actor = before.getPlayers().get(3).getId();
-        ActionRequest request = kind.equals("unknown") ? new ActionRequest("missing", ActionType.CALL)
-                : kind.equals("outOfTurn") ? new ActionRequest(before.getPlayers().get(4).getId(), ActionType.CALL)
-                : kind.equals("bet") ? new ActionRequest(actor, ActionType.BET, 40)
-                : kind.equals("raise") ? new ActionRequest(actor, ActionType.RAISE, 39)
-                : new ActionRequest(actor, ActionType.CHECK);
+        ActionRequest request = rejectedRequest(kind, before, actor);
         session.revealCards();
         Class<? extends RuntimeException> failure = IllegalArgumentException.class;
         assertThrows(failure, () -> session.submitAction(request));
@@ -78,6 +74,22 @@ class SessionBettingTest {
         assertTrue(view(session).getHoleCards().isEmpty());
         assertTrue(session.getAcceptedActions().isEmpty());
         assertTrue(session.getResult().isEmpty());
+    }
+
+    private static ActionRequest rejectedRequest(String kind, SetupView hand, String actor) {
+        switch (kind) {
+            case "unknown":
+                return new ActionRequest("missing", ActionType.CALL);
+            case "outOfTurn":
+                String nextPlayerId = hand.getPlayers().get(4).getId();
+                return new ActionRequest(nextPlayerId, ActionType.CALL);
+            case "bet":
+                return new ActionRequest(actor, ActionType.BET, 40);
+            case "raise":
+                return new ActionRequest(actor, ActionType.RAISE, 39);
+            default:
+                return new ActionRequest(actor, ActionType.CHECK);
+        }
     }
 
     @Test

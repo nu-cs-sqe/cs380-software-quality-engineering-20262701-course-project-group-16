@@ -54,7 +54,9 @@ test('every all-in replay step conserves chips and reveals only the board dealt 
   ].map(event => ({street:'PREFLOP', ...event}));
   for (let index = 0; index < events.length; index++) {
     const frame = replayAt(events,index);
-    assert.equal(Object.values(frame.stacks).reduce((sum,chips) => sum + chips, frame.pot),300n);
+    const chipsInPlay = Object.values(frame.stacks)
+      .reduce((total, stack) => total + stack, frame.pot);
+    assert.equal(chipsInPlay, 300n);
   }
   assert.equal(replayAt(events,3).pot,80n);
   assert.deepEqual(replayAt(events,5).shown,{});

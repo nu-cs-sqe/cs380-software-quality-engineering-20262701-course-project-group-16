@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { chipText, continuationNotice, seatedNames } from './table-state.mjs';
+import {
+  chipText, continuationNotice, FLOP_BOARD_SIZE, RIVER_BOARD_SIZE, seatedNames, TURN_BOARD_SIZE,
+} from './table-state.mjs';
 import { useTableRequests } from './use-table-requests.mjs';
 import { localeCatalog } from './locales.mjs';
 import BettingControls from './BettingControls.jsx';
@@ -12,11 +14,13 @@ import './table.css';
 
 const RUNOUT_STREETS = [
   { phase: 'PREFLOP', boardSize: 0 },
-  { phase: 'FLOP', boardSize: 3 },
-  { phase: 'TURN', boardSize: 4 },
-  { phase: 'RIVER', boardSize: 5 },
+  { phase: 'FLOP', boardSize: FLOP_BOARD_SIZE },
+  { phase: 'TURN', boardSize: TURN_BOARD_SIZE },
+  { phase: 'RIVER', boardSize: RIVER_BOARD_SIZE },
 ];
 const RUNOUT_STEP_DELAY_MS = 1200;
+const BOT_TURN_DELAY_MS = 680;
+const HANDOFF_CURTAIN_DELAY_MS = 750;
 
 function HandoffCurtain({ game, actor, copy, busy, error, reveal, viewTable }) {
   const dialog = useRef();
@@ -230,13 +234,13 @@ export default function Table({ lang, request, initialGame, onEnd }) {
 
   useEffect(() => {
     if (actor?.type !== 'BOT' || busy || (options && options !== 'cards') || error || game.result) return;
-    const timer = setTimeout(() => execute('bot'), 680);
+    const timer = setTimeout(() => execute('bot'), BOT_TURN_DELAY_MS);
     return () => clearTimeout(timer);
   }, [actor, busy, error, execute, game, options]);
 
   useEffect(() => {
     if (screen !== 'transition' || options) return;
-    const timer = setTimeout(() => setScreen('curtain'), 750);
+    const timer = setTimeout(() => setScreen('curtain'), HANDOFF_CURTAIN_DELAY_MS);
     return () => clearTimeout(timer);
   }, [screen, game.handId, game.revision, options]);
 

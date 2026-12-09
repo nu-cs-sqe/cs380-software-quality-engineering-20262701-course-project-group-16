@@ -2,6 +2,10 @@ package domain.model;
 /** Immutable match settings. Seats, antes and blind progression are fixed in this version. */
 public final class GameConfig {
     public static final int SEAT_COUNT = 6;
+    public static final int HOLE_CARDS_PER_PLAYER = 2;
+    public static final int FLOP_BOARD_SIZE = 3;
+    public static final int TURN_BOARD_SIZE = 4;
+    public static final int RIVER_BOARD_SIZE = 5;
     private static final long DEFAULT_STARTING_CHIPS = 1000;
     private static final long DEFAULT_SMALL_BLIND = 10;
     private static final long DEFAULT_BIG_BLIND = 20;

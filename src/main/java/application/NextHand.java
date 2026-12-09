@@ -1,6 +1,7 @@
 package application;
 
 import domain.model.BettingProgress;
+import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.HandPositions;
@@ -97,10 +98,14 @@ final class NextHand {
         long currentBet = initialBetTarget(previous, players);
         Set<String> pending = pendingPlayers(players, currentBet);
         Optional<String> actor = firstPreflopActor(players, positions, pending);
-        return GameState.create(previous.getConfig(), UUID.randomUUID().toString(), GamePhase.SETUP,
-                players, positions, actor, List.of(), List.of(),
-                new BettingProgress(currentBet, previous.getConfig().getBigBlind(), pending,
-                        pending.size() > 1 ? pending : Set.of()));
+        GameConfig config = previous.getConfig();
+        String nextHandId = UUID.randomUUID().toString();
+        long fullRaiseSize = config.getBigBlind();
+        Set<String> playersAllowedToRaise = pending.size() > 1 ? pending : Set.of();
+        BettingProgress openingBets =
+                new BettingProgress(currentBet, fullRaiseSize, pending, playersAllowedToRaise);
+        return GameState.create(config, nextHandId, GamePhase.SETUP,
+                players, positions, actor, List.of(), List.of(), openingBets);
     }
 
     private static long initialBetTarget(GameState previous, List<PlayerState> players) {

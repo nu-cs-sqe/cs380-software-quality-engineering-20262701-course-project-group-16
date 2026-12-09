@@ -114,12 +114,18 @@ public final class PlayStats {
     private void requireConsistentCBetRole(StatsContext next) {
         for (StatsAction previous : pendingActions) {
             StatsContext before = previous.getContext();
-            if ((before.hasFlopCBetOpportunity() && next.hasFacedFlopCBetOpportunity())
-                    || (before.hasFacedFlopCBetOpportunity() && next.hasFlopCBetOpportunity())) {
+            if (hasConflictingFlopCBetRole(before, next)) {
                 throw new IllegalArgumentException(
                         "A player cannot both open and face a flop c-bet.");
             }
         }
+    }
+
+    private static boolean hasConflictingFlopCBetRole(StatsContext before, StatsContext next) {
+        boolean openedThenFaced =
+                before.hasFlopCBetOpportunity() && next.hasFacedFlopCBetOpportunity();
+        return openedThenFaced
+                || (before.hasFacedFlopCBetOpportunity() && next.hasFlopCBetOpportunity());
     }
 
     /**

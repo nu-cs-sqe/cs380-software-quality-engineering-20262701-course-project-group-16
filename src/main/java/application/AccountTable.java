@@ -64,14 +64,29 @@ final class AccountTable {
         return refreshWithBalances(paid, departed, loaded);
     }
 
-    static AccountTable open(TableAccountStore store, Map<String, String> accounts,
-            GameState initial, Map<String, Long> balances) {
-        if (!balances.keySet().equals(Set.copyOf(accounts.values()))
-                || balances.values().stream().anyMatch(chips -> chips < BuyInLimits.MINIMUM)) {
-            throw new IllegalArgumentException("Selected accounts require at least 400 chips.");
+    static AccountTable open(TableAccountStore store, Map<String, String> accountIdsByPlayerId,
+            GameState initialGameState, Map<String, Long> balancesByAccountId) {
+        validateOpeningBalances(accountIdsByPlayerId, balancesByAccountId);
+        String sessionId = UUID.randomUUID().toString();
+        Map<String, Long> initialNetChangesByAccountId = Map.of();
+        return new AccountTable(store, sessionId, accountIdsByPlayerId, balancesByAccountId,
+                initialNetChangesByAccountId, initialGameState);
+    }
+
+    private static void validateOpeningBalances(Map<String, String> accountIdsByPlayerId,
+            Map<String, Long> balancesByAccountId) {
+        Set<String> accountsWithBalances = balancesByAccountId.keySet();
+        Set<String> selectedAccountIds = Set.copyOf(accountIdsByPlayerId.values());
+        boolean balancesMatchSelectedAccounts =
+                accountsWithBalances.equals(selectedAccountIds);
+        if (!balancesMatchSelectedAccounts || hasInsufficientOpeningBalance(balancesByAccountId)) {
+            throw new IllegalArgumentException(
+                    "Selected accounts require at least " + BuyInLimits.MINIMUM + " chips.");
         }
-        return new AccountTable(store, UUID.randomUUID().toString(), accounts, balances,
-                Map.of(), initial);
+    }
+
+    private static boolean hasInsufficientOpeningBalance(Map<String, Long> balancesByAccountId) {
+        return balancesByAccountId.values().stream().anyMatch(chips -> chips < BuyInLimits.MINIMUM);
     }
 
     AccountTable refresh(GameState paid, Set<String> departed) {
@@ -133,17 +148,27 @@ final class AccountTable {
 
     private TableFunds snapshot(GameState hand, Set<String> departed, boolean stopped,
             Player player) {
-        String id = player.getId();
-        String account = accounts.get(id);
+        String playerId = player.getId();
+        String accountId = accounts.get(playerId);
         boolean released = stopped || (hand.getPhase() == GamePhase.COMPLETION
-                && departed.contains(id));
-        long reserved = released ? 0 : Math.addExact(Math.addExact(player.getChipStack(),
-                hand.getCommittedChips(player.getSeat())), topUps.getOrDefault(id, 0L));
-        long capacity = released || hand.getPhase() != GamePhase.COMPLETION ? 0
-                : FundingCapacity.maximumAddition(TableRoster.preview(hand, departed, topUps),
-                        accounts, balances, id);
-        return new TableFunds(balances.get(account), reserved,
-                netChanges.getOrDefault(account, 0L), capacity);
+                && departed.contains(playerId));
+        long reserved = released ? 0 : reservedChips(hand, player, playerId);
+        long capacity = released || hand.getPhase() != GamePhase.COMPLETION
+                ? 0 : nextHandFundingHeadroom(hand, departed, playerId);
+        return new TableFunds(balances.get(accountId), reserved,
+                netChanges.getOrDefault(accountId, 0L), capacity);
+    }
+
+    private long reservedChips(GameState hand, Player player, String playerId) {
+        long stackAndCommitments = Math.addExact(
+                player.getChipStack(), hand.getCommittedChips(player.getSeat()));
+        long pendingTopUp = topUps.getOrDefault(playerId, 0L);
+        return Math.addExact(stackAndCommitments, pendingTopUp);
+    }
+
+    private long nextHandFundingHeadroom(GameState hand, Set<String> departed, String playerId) {
+        List<Player> nextHandRoster = TableRoster.preview(hand, departed, topUps);
+        return FundingCapacity.maximumAddition(nextHandRoster, accounts, balances, playerId);
     }
 
     void addChips(GameState paid, Set<String> departed, String account, long chips) {

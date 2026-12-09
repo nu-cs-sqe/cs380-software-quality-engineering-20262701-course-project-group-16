@@ -27,8 +27,9 @@ final class BettingAmounts {
     }
 
     static long callCost(GameState state, PlayerState actor) {
-        return Math.min(state.getCurrentBet() - actor.getRoundContribution(),
-                actor.getPlayer().getChipStack());
+        long chipsOwed = state.getCurrentBet() - actor.getRoundContribution();
+        long stack = actor.getPlayer().getChipStack();
+        return Math.min(chipsOwed, stack);
     }
 
     private static long wagerDelta(GameState state, PlayerState actor, ActionRequest request) {
@@ -47,9 +48,12 @@ final class BettingAmounts {
         }
         long current = state.getCurrentBet();
         boolean opening = current == 0;
-        return Optional.of(new LegalActions.Wager(opening ? ActionType.BET : ActionType.RAISE,
-                current, opening ? state.getConfig().getBigBlind() : state.getLastFullRaiseSize(),
-                maximumTarget(actor)));
+        ActionType wagerType = opening ? ActionType.BET : ActionType.RAISE;
+        long minimumIncrease =
+                opening ? state.getConfig().getBigBlind() : state.getLastFullRaiseSize();
+        long maximumWagerTarget = maximumTarget(actor);
+        return Optional.of(new LegalActions.Wager(wagerType, current, minimumIncrease,
+                maximumWagerTarget));
     }
 
     static boolean canWager(GameState state, PlayerState actor) {

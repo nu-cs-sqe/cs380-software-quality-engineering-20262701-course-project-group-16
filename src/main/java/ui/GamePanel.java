@@ -97,7 +97,7 @@ public final class GamePanel extends JPanel {
     private final JLabel community = named(new JLabel(), "community");
     private final JLabel phase = named(new JLabel(), "phase");
     private final JLabel result = named(new JLabel(" "), "result");
-    private final JLabel[] holes = new JLabel[2];
+    private final JLabel[] holes = new JLabel[GameConfig.HOLE_CARDS_PER_PLAYER];
     private final JPanel seats = new JPanel(new GridLayout(2, 3, 12, 12));
     private final List<Player> humanViewers = new ArrayList<>();
     private boolean rendering;

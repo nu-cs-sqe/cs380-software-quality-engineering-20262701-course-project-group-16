@@ -79,9 +79,10 @@ final class BettingRound {
         Set<String> raiseEligiblePlayers = new HashSet<>(fullWager ? activePlayers
                 : before.getBettingProgress().getPlayersAllowedToRaise());
         raiseEligiblePlayers.retainAll(activePlayers);
-        decisionTargets.forEach((id, level) -> {
-            if (roundTarget - level >= lastFullRaiseSize) {
-                raiseEligiblePlayers.add(id);
+        decisionTargets.forEach((playerId, lastDecisionTarget) -> {
+            long increaseSinceLastDecision = roundTarget - lastDecisionTarget;
+            if (increaseSinceLastDecision >= lastFullRaiseSize) {
+                raiseEligiblePlayers.add(playerId);
             }
         });
         return raiseEligiblePlayers;

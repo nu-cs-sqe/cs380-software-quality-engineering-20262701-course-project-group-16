@@ -11,7 +11,8 @@ import java.util.Set;
  * The application records statistics after receiving an accepted result.
  */
 public final class BettingEngine {
-    private static final int FLOP_DEAL_COUNT = 4;
+    private static final int BURN_CARD_COUNT = 1;
+    private static final int FLOP_DEAL_COUNT = BURN_CARD_COUNT + GameConfig.FLOP_BOARD_SIZE;
     private static final int LATER_STREET_DEAL_COUNT = 2;
 
     /**
@@ -33,12 +34,17 @@ public final class BettingEngine {
         int consumed = requiredCards(before, next);
         List<PlayerState> players = resetRound(before.getPlayerStates());
         Set<String> pending = nextStreetActors(players);
-        return GameState.create(before.getConfig(), before.getHandId(), next, players,
-                before.getPositions(), firstPostflopActor(before, players, pending),
-                dealtBoard(before, consumed),
-                before.getRemainingDeck().subList(consumed, before.getRemainingDeck().size()),
-                new BettingProgress(0, before.getConfig().getBigBlind(), pending, pending),
-                before.getBettingHistory());
+        GameConfig config = before.getConfig();
+        String handId = before.getHandId();
+        HandPositions positions = before.getPositions();
+        Optional<String> firstActor = firstPostflopActor(before, players, pending);
+        List<Card> boardAfterDeal = dealtBoard(before, consumed);
+        List<Card> remainingDeck = before.getRemainingDeck();
+        List<Card> deckAfterDeal = remainingDeck.subList(consumed, remainingDeck.size());
+        BettingProgress openingBets =
+                new BettingProgress(0, config.getBigBlind(), pending, pending);
+        return GameState.create(config, handId, next, players, positions, firstActor,
+                boardAfterDeal, deckAfterDeal, openingBets, before.getBettingHistory());
     }
 
     private static int requiredCards(GameState before, GamePhase next) {
@@ -62,13 +68,17 @@ public final class BettingEngine {
 
     private static Optional<String> firstPostflopActor(GameState before,
             List<PlayerState> players, Set<String> pending) {
-        return pending.isEmpty() ? Optional.empty() : Optional.of(players.get(new SeatOrder(players)
-                .firstPostflopActor(before.getDealerSeat()).orElseThrow()).getPlayer().getId());
+        if (pending.isEmpty()) {
+            return Optional.empty();
+        }
+        SeatOrder seats = new SeatOrder(players);
+        int firstActorSeat = seats.firstPostflopActor(before.getDealerSeat()).orElseThrow();
+        return Optional.of(players.get(firstActorSeat).getPlayer().getId());
     }
 
     private static List<Card> dealtBoard(GameState before, int consumed) {
         List<Card> board = new ArrayList<>(before.getCommunityCards());
-        board.addAll(before.getRemainingDeck().subList(1, consumed));
+        board.addAll(before.getRemainingDeck().subList(BURN_CARD_COUNT, consumed));
         return board;
     }
 

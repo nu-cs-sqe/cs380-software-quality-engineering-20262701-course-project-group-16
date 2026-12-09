@@ -44,9 +44,13 @@ function openRoom() {
   window.loadFile(page);
 }
 
+function isGamePageSender(event) {
+  return event.sender === window.webContents && event.senderFrame === event.sender.mainFrame
+    && event.senderFrame.url === pathToFileURL(page).href;
+}
+
 function handleCommand(event, command) {
-  if (event.sender !== window.webContents || event.senderFrame !== event.sender.mainFrame
-      || event.senderFrame.url !== pathToFileURL(page).href || !allowed.has(command?.op)) {
+  if (!isGamePageSender(event) || !allowed.has(command?.op)) {
     throw new Error('Unknown desktop request.');
   }
   if (['reveal', 'act', 'inspect', 'disclose', 'handoff', 'switchOwner'].includes(command.op) && !window.isFocused()) {

@@ -363,11 +363,15 @@ public final class SetupSession implements BotSession {
     }
 
     private GameState advanceClosedRounds(GameState candidate) {
-        while (candidate.getCurrentActorId().isEmpty() && participantCount(candidate) > 1
-                && candidate.getPhase() != GamePhase.SHOWDOWN) {
+        while (shouldAdvanceClosedRound(candidate)) {
             candidate = engine.advanceStreet(candidate);
         }
         return candidate;
+    }
+
+    private static boolean shouldAdvanceClosedRound(GameState hand) {
+        return hand.getCurrentActorId().isEmpty() && participantCount(hand) > 1
+                && hand.getPhase() != GamePhase.SHOWDOWN;
     }
 
     private static long participantCount(GameState candidate) {
@@ -599,8 +603,9 @@ public final class SetupSession implements BotSession {
     public void startTableWithLoadedBalances(ProfileService profiles,
             List<AuthenticatedProfile> humans, TableAccountStore store,
             Map<String, Long> balances, Map<String, Long> buyIns) {
-        startAccountTable(profiles, humans, store, Optional.of(Map.copyOf(buyIns)),
-                Optional.of(Map.copyOf(balances)));
+        Optional<Map<String, Long>> chosenBuyIns = Optional.of(Map.copyOf(buyIns));
+        Optional<Map<String, Long>> savedBalances = Optional.of(Map.copyOf(balances));
+        startAccountTable(profiles, humans, store, chosenBuyIns, savedBalances);
     }
 
     private void startAccountTable(ProfileService profiles, List<AuthenticatedProfile> humans,
@@ -631,8 +636,10 @@ public final class SetupSession implements BotSession {
                 AccountTable.open(store, accounts, initial, balances))
                 .orElseGet(() -> AccountTable.open(store, accounts, initial));
         Map<String, Long> choices = buyIns.orElseGet(table::defaultBuyIns);
-        GameState started = advanceClosedRounds(
-                continuation.reseat(initial, table.openingRoster(initial, choices), false));
+        List<Player> fundedRoster = table.openingRoster(initial, choices);
+        boolean rotateDealer = false;
+        GameState openingDeal = continuation.reseat(initial, fundedRoster, rotateDealer);
+        GameState started = advanceClosedRounds(openingDeal);
         AccountTable startedTable = table.begin(started);
         Optional<ShowdownResult> comparison = compareIfFinished(started);
         startMatch(started, Optional.of(binding));
