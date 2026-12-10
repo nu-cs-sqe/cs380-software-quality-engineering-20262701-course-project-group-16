@@ -34,11 +34,9 @@ jobs:
           clean build installDist
 
       - name: Smoke-test the installed Java engine on Java 11
-        run: |
-          set -o pipefail
-          printf '%s\n' '{"op":"lobby","seats":[]}' |
-            JAVA_HOME="$JAVA_HOME_11_X64" build/install/sqe-course-project/bin/sqe-course-project |
-            python3 -c 'import json, sys; reply = json.load(sys.stdin); assert reply["ok"] and reply["data"]["bots"] == 6 and not reply["data"]["canStart"]'
+        run: >-
+          JAVA_HOME="$JAVA_HOME_11_X64" python3 .github/scripts/smoke_engine.py
+          build/install/sqe-course-project/bin/sqe-course-project
 
       - name: Mutation testing for measured backend components
         run: >-

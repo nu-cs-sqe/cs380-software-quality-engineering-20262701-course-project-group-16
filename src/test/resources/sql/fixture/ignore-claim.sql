@@ -1,0 +1,4 @@
+CREATE TRIGGER drop_claim BEFORE INSERT ON recovery_claims
+BEGIN
+    SELECT RAISE(IGNORE);
+END

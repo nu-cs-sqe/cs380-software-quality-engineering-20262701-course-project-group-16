@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -18,6 +19,11 @@ const recoveryAnswers = {
   blinds: 1, fold: 2, private: 0, board: 1, allIn: 2,
   refund: 0, sidePot: 1, tie: 2, quit: 0, topUp: 1,
 };
+
+function fixtureSql(name) {
+  return readFileSync(new URL('../../src/test/resources/sql/fixture/' + name + '.sql',
+    import.meta.url), 'utf8');
+}
 
 async function open(data, { timeZone = '', installFixture } = {}) {
   const javaOptions = '-Dcs380.profileDirectory=' + data
@@ -92,7 +98,7 @@ function withDatabase(data, task) {
 function settledHandCount(data, handId) {
   return withDatabase(data, database => {
     const query = database.prepare(
-      'SELECT COUNT(*) AS count FROM settled_hands WHERE hand_id = ?'
+      fixtureSql('count-hand')
     );
     return query.get(handId).count;
   });
@@ -118,8 +124,8 @@ async function lowBalanceAccount(page, data, name, copy) {
   await register(page,name,copy);
   await button(page,copy.leave).click();
   const id = withDatabase(data, database => {
-    const account = database.prepare('SELECT id FROM profiles WHERE display_name=?').get(name);
-    const update = database.prepare('UPDATE profiles SET chip_balance=250 WHERE id=?');
+    const account = database.prepare(fixtureSql('find-account-by-name')).get(name);
+    const update = database.prepare(fixtureSql('set-low-balance'));
     assert.equal(update.run(account.id).changes,1);
     return account.id;
   });
@@ -380,7 +386,7 @@ test('the packaged recovery quiz blocks a fourth reward and pays on the next loc
       room = await open(data, { timeZone: zone(offset) });
       const id = await lowBalanceAccount(room.page,data,'Daily Cap',copy);
       withDatabase(data, database => {
-        const seed = database.prepare('INSERT INTO recovery_claims VALUES (?, ?, ?, ?, 200, 450)');
+        const seed = database.prepare(fixtureSql('seed-daily-claim'));
         for (let index = 1; index <= 3; index++) {
           seed.run('fixture-' + index,id,today,now.toISOString());
         }
@@ -398,7 +404,7 @@ test('the packaged recovery quiz blocks a fourth reward and pays on the next loc
       await button(room.page,copy.back).click();
       await expectBalance(room.page,450,copy);
       const dates = withDatabase(data, database => database.prepare(
-        'SELECT local_date FROM recovery_claims WHERE profile_id=? ORDER BY local_date'
+        fixtureSql('claim-dates')
       ).all(id).map(row => row.local_date));
       assert.deepEqual(dates,[today,today,today,localDay(offset + 24)]);
       assert.deepEqual(room.errors,[]);
@@ -454,8 +460,7 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
         }
         if (turn === 4) {
           withDatabase(data, database => database.exec(
-            "CREATE TRIGGER reject_hand BEFORE INSERT ON settled_hands "
-            + "BEGIN SELECT RAISE(ABORT, 'test save failure'); END"));
+            fixtureSql('reject-hand')));
         }
         await button(page,'Fold').click();
         await hole.waitFor({state:'detached'});
@@ -470,7 +475,7 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
         window.poker.request('history', { handId, revision }), unpaid);
       assert.deepEqual(hands, []);
       assert.equal(settledHandCount(data, unpaid.handId), 0);
-      withDatabase(data, database => database.exec('DROP TRIGGER reject_hand'));
+      withDatabase(data, database => database.exec(fixtureSql('drop-reject-hand')));
       await retry.click();
       await button(page,tableCopy.en.details).waitFor();
       const finalState = await tableState(page);

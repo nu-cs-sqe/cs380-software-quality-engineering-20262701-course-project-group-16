@@ -1,5 +1,6 @@
 package desktop;
 
+import persistence.SqlFixture;
 import application.AuthenticatedProfile;
 import application.BotFixtures;
 import application.SetupSession;
@@ -26,6 +27,7 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
@@ -722,10 +724,9 @@ class DesktopBridgeIntegrationTest {
                 correct.get(item.getAsJsonObject().get("id").getAsString())));
         String url = "jdbc:sqlite:" + directory.resolve("profiles.db");
         try (var db = DriverManager.getConnection(url); var statement = db.createStatement()) {
-            statement.executeUpdate("UPDATE recovery_claims SET claimed_at='unreadable'");
+            statement.executeUpdate(SqlFixture.CORRUPT_CLAIM_TIME);
             reject("claim", "accountId", id, "challengeId", challenge, "answers", answers);
-            statement.executeUpdate("UPDATE recovery_claims SET claimed_at='2026-01-01T00:00:00Z'"
-                    + " WHERE claimed_at='unreadable'");
+            statement.executeUpdate(SqlFixture.RESTORE_CLAIM_TIME);
         }
         JsonObject retry = ok("claim", "accountId", id,
                 "challengeId", challenge, "answers", answers);
@@ -782,8 +783,7 @@ class DesktopBridgeIntegrationTest {
         assertEquals("SETTLEMENT_PENDING", game.get("lifecycle").getAsString());
         assertEquals(1, payments.size());
 
-        executeSql("CREATE TRIGGER reject_hand BEFORE INSERT ON settled_hands "
-                + "BEGIN SELECT RAISE(ABORT, 'test save failure'); END");
+        executeFixture(SqlFixture.REJECT_HAND);
         payments.removeFirst().run();
         JsonObject failed = ok("state");
         assertEquals("SETTLEMENT_FAILED", failed.get("lifecycle").getAsString());
@@ -793,7 +793,7 @@ class DesktopBridgeIntegrationTest {
         assertTrue(payments.isEmpty());
         rejectTurn(failed, "next");
 
-        executeSql("DROP TRIGGER reject_hand");
+        executeFixture(SqlFixture.DROP_REJECT_HAND);
         JsonObject retry = turn(failed, "retrySettlement");
         rejectTurn(retry, "retrySettlement");
         JsonObject paid = completeAutomaticPayment(retry);
@@ -811,7 +811,7 @@ class DesktopBridgeIntegrationTest {
         }
     }
 
-    private void executeSql(String sql) throws SQLException {
+    private void executeFixture(String sql) throws SQLException {
         String database = "jdbc:sqlite:" + directory.resolve("profiles.db");
         try (Connection connection = DriverManager.getConnection(database);
                 Statement statement = connection.createStatement()) {
@@ -1003,9 +1003,8 @@ class DesktopBridgeIntegrationTest {
 
     private void setBalance(String id, long chips) throws SQLException {
         String url = "jdbc:sqlite:" + directory.resolve("profiles.db");
-        try (var connection = DriverManager.getConnection(url);
-                var update = connection.prepareStatement(
-                        "UPDATE profiles SET chip_balance=? WHERE id=?")) {
+        try (Connection connection = DriverManager.getConnection(url);
+                PreparedStatement update = connection.prepareStatement(SqlFixture.SET_BALANCE)) {
             update.setLong(1, chips);
             update.setString(2, id);
             assertEquals(1, update.executeUpdate());

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const destination = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, 'release');
 const staging = await mkdtemp(path.join(os.tmpdir(),'river-room-package-'));
 try {
   const manifest = JSON.parse(await readFile(path.join(root,'package.json'),'utf8'));
@@ -29,7 +30,7 @@ try {
   }
   const output = await packager({
     dir:staging, name:manifest.productName, appBundleId:'edu.northwestern.cs380.riverroom',
-    electronVersion:manifest.devDependencies.electron, out:path.join(root,'release'), overwrite:true,
+    electronVersion:manifest.devDependencies.electron, out:destination, overwrite:true,
     ignore: /^\/resources($|\/)/, extraResource:[engine], prune:false, asar:true,
     ...process.platform === 'darwin' ? {icon:path.join(root,'assets','room.icns'),osxSign:{identity:'-',identityValidation:false,
       optionsForFile:() => ({hardenedRuntime:false})}} : {}

@@ -34,6 +34,22 @@ Preserve the instructor's original feedback.
   checks. Do not add suppressions or exclusions to evade a finding. Any justified
   false-positive exception must be exact, documented and visible for review.
 
+## Language and interface boundaries
+
+- Apply the course's Clean Code conventions to Java implementation and tests.
+  Use ordinary explicitly typed locals for explanatory values. Keep final
+  fields for stable dependencies and immutable state, and static final fields
+  for business constants.
+- Java owns the model, rules, persistence and orchestration. React owns the
+  view and localization. Electron owns IPC and native integration.
+- All boundaries, including commands, snapshots, repository contracts and SQL
+  bindings, use cohesive arguments, explicit results and intention-revealing
+  commands. Remove obsolete contracts after verifying their callers.
+- Keep independently implemented languages in their own source files. Store
+  SQLite statements and test fixtures in SQL resources. Keep parameter binding,
+  transactions, result mapping and error handling in Java. Native JSX and
+  ordinary data literals are valid. Non-Java internals may use idiomatic style.
+
 ## Workflow
 
 - Use genuine RED -> GREEN -> refactor for new behavior. Keep BVA aligned with

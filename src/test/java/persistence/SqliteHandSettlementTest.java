@@ -95,14 +95,12 @@ class SqliteHandSettlementTest {
             throws IOException, SQLException {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("winner", 2_150), profile("loser", 1_850)));
-        execute("CREATE TRIGGER protect_balance BEFORE UPDATE OF chip_balance ON profiles "
-                + "BEGIN SELECT RAISE(ABORT, 'statistics must not write balances'); END");
+        executeFixture(SqlFixture.PROTECT_BALANCE);
         Map<String, CompletedStatistics> completedHands = Map.of(
                 "winner", completed("legacy-hand"), "loser", completed("legacy-hand"));
         repository.mergeCompletedHands(completedHands);
 
-        execute("CREATE TRIGGER protect_retry BEFORE UPDATE ON profiles "
-                + "BEGIN SELECT RAISE(ABORT, 'a repeated hand must not write'); END");
+        executeFixture(SqlFixture.PROTECT_RETRY);
         repository.mergeCompletedHands(completedHands);
         assertProfile(repository(), "winner", 2_150, 1);
         assertProfile(repository(), "loser", 1_850, 1);
@@ -112,8 +110,7 @@ class SqliteHandSettlementTest {
     void legacyStatisticsRollBackWhenAnAccountUpdateIsIgnored() throws IOException, SQLException {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("first", 2_000), profile("second", 2_000)));
-        execute("CREATE TRIGGER ignore_second BEFORE UPDATE OF completed_statistics ON profiles "
-                + "WHEN OLD.id = 'second' BEGIN SELECT RAISE(IGNORE); END");
+        executeFixture(SqlFixture.IGNORE_SECOND_UPDATE);
         Map<String, CompletedStatistics> completedHands = new java.util.LinkedHashMap<>();
         completedHands.put("first", completed("legacy-hand"));
         completedHands.put("second", completed("legacy-hand"));
@@ -148,16 +145,14 @@ class SqliteHandSettlementTest {
     void failedHistoryWriteRollsBackAllAccountsAndHandMarker() throws IOException, SQLException {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("winner", 2_000), profile("loser", 2_000)));
-        execute("CREATE TRIGGER reject_history BEFORE INSERT ON chip_history "
-                + "WHEN EXISTS (SELECT 1 FROM chip_history WHERE hand_id = NEW.hand_id) "
-                + "BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+        executeFixture(SqlFixture.REJECT_HISTORY);
         HandCompletion hand = hand("rollback", "session", 50, -50);
         assertThrows(IOException.class, () -> repository.save(hand));
         assertProfile(repository, "winner", 2_000, 0);
         assertProfile(repository, "loser", 2_000, 0);
         assertTrue(repository.loadChipHistory("winner").isEmpty());
         assertTrue(repository.loadChipHistory("loser").isEmpty());
-        execute("DROP TRIGGER reject_history");
+        executeFixture(SqlFixture.DROP_REJECT_HISTORY);
         repository.save(hand);
         repository.save(hand);
         assertProfile(repository, "winner", 2_050, 1);
@@ -194,10 +189,10 @@ class SqliteHandSettlementTest {
             throws IOException, SQLException {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("winner", 42), profile("loser", 0)));
-        execute("DROP TABLE chip_history");
-        execute("DROP TABLE settled_hands");
-        execute("DROP TABLE recovery_claims");
-        execute("PRAGMA user_version = 1");
+        executeFixture(SqlFixture.DROP_CHIP_HISTORY);
+        executeFixture(SqlFixture.DROP_SETTLED_HANDS);
+        executeFixture(SqlFixture.DROP_RECOVERY_CLAIMS);
+        executeFixture(SqlFixture.SCHEMA_V1);
         SqliteProfileRepository upgraded = repository();
         assertProfile(upgraded, "winner", 42, 0);
         assertProfile(upgraded, "loser", 0, 0);
@@ -214,9 +209,9 @@ class SqliteHandSettlementTest {
         repository.save(List.of(profile("winner", 2_000), profile("loser", 2_000)));
         HandCompletion original = hand("previous", "s", 10, -10);
         repository.save(original);
-        execute("ALTER TABLE settled_hands DROP COLUMN receipt");
-        execute("DROP TABLE recovery_claims");
-        execute("PRAGMA user_version = 2");
+        executeFixture(SqlFixture.DROP_RECEIPT);
+        executeFixture(SqlFixture.DROP_RECOVERY_CLAIMS);
+        executeFixture(SqlFixture.SCHEMA_V2);
         assertEquals(1, repository().loadChipHistory("winner").size());
         assertThrows(IOException.class, () -> repository().save(original));
         repository().save(hand("next", "s", 2_010, 1_990, 5, -5));
@@ -253,7 +248,7 @@ class SqliteHandSettlementTest {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("winner", 2_000), profile("loser", 2_000)));
         repository.save(hand("paid", "session", 10, -10));
-        execute("UPDATE settled_hands SET settled_at = 'not-an-instant'");
+        executeFixture(SqlFixture.CORRUPT_SETTLED_TIME);
         assertThrows(IOException.class, () -> repository.loadChipHistory("winner"));
         assertProfile(repository, "winner", 2_010, 1);
     }
@@ -271,7 +266,7 @@ class SqliteHandSettlementTest {
         assertEquals(ChipHistoryEntry.Type.RECOVERY_REWARD, history.get(0).getType());
         assertEquals(ChipHistoryEntry.Type.HAND_SETTLEMENT, history.get(1).getType());
         assertEquals(10, history.get(1).getSessionNet().orElseThrow());
-        execute("UPDATE chip_history SET event_type = 'RECOVERY_REWARD'");
+        executeFixture(SqlFixture.CORRUPT_EVENT_TYPE);
         assertThrows(IOException.class, () -> repository.loadChipHistory("winner"));
         assertProfile(repository, "winner", 410, 1);
     }
@@ -299,8 +294,7 @@ class SqliteHandSettlementTest {
             throws IOException, SQLException {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("winner", 2_000), profile("loser", 2_000)));
-        execute("CREATE TRIGGER orphan_history AFTER INSERT ON chip_history "
-                + "BEGIN DELETE FROM profiles WHERE id = NEW.profile_id; END");
+        executeFixture(SqlFixture.ORPHAN_HISTORY);
         assertThrows(IOException.class, () -> repository.save(hand("paid", "s", 10, -10)));
         assertProfile(repository, "winner", 2_000, 0);
         assertProfile(repository, "loser", 2_000, 0);
@@ -312,8 +306,7 @@ class SqliteHandSettlementTest {
             throws IOException, SQLException {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("winner", 2_000), profile("loser", 2_000)));
-        execute("CREATE TRIGGER skip_receipt BEFORE INSERT ON settled_hands "
-                + "BEGIN SELECT RAISE(IGNORE); END");
+        executeFixture(SqlFixture.SKIP_RECEIPT);
         IOException failure = assertThrows(IOException.class,
                 () -> repository.save(hand("paid", "s", 10, -10)));
         assertEquals("Conflicting retry for completed hand: paid", failure.getMessage());
@@ -343,7 +336,7 @@ class SqliteHandSettlementTest {
         return new SqliteProfileRepository(directory, Clock.fixed(PAID_AT, ZoneOffset.UTC));
     }
 
-    private void execute(String sql) throws SQLException {
+    private void executeFixture(String sql) throws SQLException {
         try (Connection connection =
                      DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("profiles.db"));
                 Statement statement = connection.createStatement()) {
