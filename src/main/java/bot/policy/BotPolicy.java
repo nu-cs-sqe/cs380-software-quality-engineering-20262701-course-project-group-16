@@ -117,9 +117,10 @@ public final class BotPolicy {
         long calledRoundTotal = request.getHero().getRoundContribution()
                 + request.getLegalActions().getCallCost();
         long remainingRaiseCapacity = limits.getMaximumTarget() - calledRoundTotal;
-        long desiredWagerChips = Math.round(request.getCallValue().getEligiblePotAfterCall()
+        long desiredRaiseIncrement = Math.round(request.getCallValue().getEligiblePotAfterCall()
                 * personality.potFraction());
-        long target = calledRoundTotal + Math.min(remainingRaiseCapacity, desiredWagerChips);
+        long cappedRaiseIncrement = Math.min(remainingRaiseCapacity, desiredRaiseIncrement);
+        long target = calledRoundTotal + cappedRaiseIncrement;
         return Math.max(limits.getMinimumFullTarget().orElseThrow(), target);
     }
 

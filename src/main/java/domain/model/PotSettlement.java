@@ -84,8 +84,12 @@ public final class PotSettlement {
         long amount = layer.getAmount();
         List<PlayerState> winners = winners(state, eligible);
         // Odd chips go clockwise from the seat immediately left of the dealer.
-        winners.sort(Comparator.comparingInt(player -> Math.floorMod(
-                player.getPlayer().getSeat() - state.getDealerSeat() - 1, GameConfig.SEAT_COUNT)));
+        winners.sort(Comparator.comparingInt(player -> {
+            int winnerSeat = player.getPlayer().getSeat();
+            int firstPayoutSeat = state.getDealerSeat() + 1;
+            int offsetFromFirstPayoutSeat = winnerSeat - firstPayoutSeat;
+            return Math.floorMod(offsetFromFirstPayoutSeat, GameConfig.SEAT_COUNT);
+        }));
         int winnerCount = winners.size();
         long equalShare = amount / winnerCount;
         long oddChipCount = amount % winnerCount;

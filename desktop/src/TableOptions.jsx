@@ -9,6 +9,10 @@ const BALANCE_FIELDS = [
   ['sessionNet', 'net'],
 ];
 
+function hasTopUpRange(funds) {
+  return BigInt(funds.max) >= BigInt(funds.min);
+}
+
 export default function TableOptions({ game, copy, lang, request, execute, refresh, close, busy, error, initialPage }) {
   const dialog = useRef();
   const [page, setPage] = useState(initialPage);
@@ -70,7 +74,7 @@ export default function TableOptions({ game, copy, lang, request, execute, refre
       {game.paid && funds && <>
         {funds.needsRecovery && <p>{copy.needsRecovery}</p>}
         {funds.needsTopUp && <p>{copy.needsTopUp}</p>}
-        {BigInt(funds.max) >= BigInt(funds.min) && <form className="rr-topup" onSubmit={event => {
+        {hasTopUpRange(funds) && <form className="rr-topup" onSubmit={event => {
           event.preventDefault();
           if (validTarget(amount, funds.min, funds.max)) {
             const topUpChips = BigInt(amount).toString();

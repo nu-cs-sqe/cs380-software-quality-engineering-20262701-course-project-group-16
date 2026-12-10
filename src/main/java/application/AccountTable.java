@@ -182,7 +182,10 @@ final class AccountTable {
         if (chips < funds.getMinimumTopUp() || chips > funds.getMaximumTopUp()) {
             throw new IllegalArgumentException("Choose an amount within the funding range.");
         }
-        topUps.put(player.getId(), Math.addExact(topUps.getOrDefault(player.getId(), 0L), chips));
+        String playerId = player.getId();
+        long pendingTopUp = topUps.getOrDefault(playerId, 0L);
+        long updatedTopUp = Math.addExact(pendingTopUp, chips);
+        topUps.put(playerId, updatedTopUp);
     }
 
     private void requireCapacity(List<Player> roster) {
