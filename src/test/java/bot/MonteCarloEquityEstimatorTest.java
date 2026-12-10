@@ -16,7 +16,8 @@ class MonteCarloEquityEstimatorTest {
     @ParameterizedTest
     @EnumSource(value = Rank.class, names = {"NINE", "TEN", "JACK"})
     void mcC01AccountsForWinsLossesAndTwoWayTies(Rank opponent) {
-        EquityEstimator estimator = new MonteCarloEquityEstimator(ORDER, r -> EquityFixtures.deal(opponent));
+        EquityEstimator estimator = new MonteCarloEquityEstimator(ORDER,
+                r -> EquityFixtures.deal(opponent));
         EquityEstimate estimate = estimator.estimate(EquityFixtures.request(2, 1));
         double expected = opponent == Rank.NINE ? 1 : opponent == Rank.TEN ? 0.5 : 0;
         assertEquals(expected, estimate.getEquity());
@@ -77,12 +78,14 @@ class MonteCarloEquityEstimatorTest {
     void mcC07CancellationDoesNotReturnPartialResultsOrRetainAggregates() {
         AtomicInteger samples = new AtomicInteger();
         MonteCarloEquityEstimator estimator = new MonteCarloEquityEstimator(ORDER, r -> {
-            samples.incrementAndGet(); return EquityFixtures.deal(Rank.NINE);
+            samples.incrementAndGet();
+            return EquityFixtures.deal(Rank.NINE);
         });
         EquityRequest request = EquityFixtures.request(3, 1);
         assertThrows(CancellationException.class, () -> estimator.estimate(request, () -> true));
         assertEquals(0, samples.get());
-        assertThrows(CancellationException.class, () -> estimator.estimate(request, () -> samples.get() >= 1));
+        assertThrows(CancellationException.class,
+                () -> estimator.estimate(request, () -> samples.get() >= 1));
         assertEquals(1, samples.get());
         assertEquals(1, estimator.estimate(request).getEquity());
         assertEquals(4, samples.get());
@@ -97,16 +100,22 @@ class MonteCarloEquityEstimatorTest {
             assertThrows(CancellationException.class,
                     () -> estimator.estimate(EquityFixtures.request(1, 0)));
             assertTrue(Thread.currentThread().isInterrupted());
-        } finally { Thread.interrupted(); }
+        } finally {
+            Thread.interrupted();
+        }
     }
     @Test
     void mcC09PropagatesCollaboratorFailuresWithoutPublishingAResult() {
         IllegalArgumentException failure = new IllegalArgumentException("evaluator unavailable");
-        MonteCarloEquityEstimator evaluation = new MonteCarloEquityEstimator((a, b) -> { throw failure; },
+        MonteCarloEquityEstimator evaluation = new MonteCarloEquityEstimator((a, b) -> {
+            throw failure;
+        },
                 r -> EquityFixtures.deal(Rank.NINE));
         assertSame(failure, assertThrows(IllegalArgumentException.class,
                 () -> evaluation.estimate(EquityFixtures.request(1, 1))));
-        MonteCarloEquityEstimator sampling = new MonteCarloEquityEstimator(ORDER, r -> { throw failure; });
+        MonteCarloEquityEstimator sampling = new MonteCarloEquityEstimator(ORDER, r -> {
+            throw failure;
+        });
         assertSame(failure, assertThrows(IllegalArgumentException.class,
                 () -> sampling.estimate(EquityFixtures.request(1, 0))));
     }

@@ -41,26 +41,21 @@ import java.util.Set;
 /** Persists local accounts and lazily imports the legacy catalog in a single transaction. */
 public final class SqliteProfileRepository
         implements ProfileRepository, TableAccountStore, RecoveryStore {
+    private static final String FIND_PROFILE = SqlSource.read("profiles/find");
+    private static final String ENABLE_FOREIGN_KEYS =
+            SqlSource.read("profiles/enable-foreign-keys");
+    private static final String SET_SCHEMA_VERSION = SqlSource.read("profiles/set-version-4");
+    private static final String CREATE_PROFILES = SqlSource.read("profiles/create-table");
+    private static final String READ_SCHEMA_VERSION = SqlSource.read("profiles/read-version");
+    private static final String LIST_PROFILES = SqlSource.read("profiles/list");
+    private static final String INSERT_PROFILE = SqlSource.read("profiles/insert-new");
+    private static final String STORE_PROFILE = SqlSource.read("profiles/store");
+
     private static final int UNINITIALIZED_SCHEMA_VERSION = 0;
     private static final int PROFILE_SCHEMA_VERSION = 1;
     private static final int HISTORY_SCHEMA_VERSION = 2;
     private static final int RECEIPT_SCHEMA_VERSION = 3;
     private static final int SCHEMA_VERSION = 4;
-    private static final String CREATE_PROFILES = "CREATE TABLE profiles ("
-            + "id TEXT NOT NULL PRIMARY KEY, display_name TEXT NOT NULL, salt TEXT NOT NULL, "
-            + "password_hash TEXT NOT NULL, completed_statistics TEXT NOT NULL, "
-            + "chip_balance INTEGER NOT NULL CHECK (chip_balance >= 0)) STRICT";
-    private static final String INSERT_PROFILE = "INSERT INTO profiles "
-            + "(id, display_name, salt, password_hash, completed_statistics, chip_balance) "
-            + "VALUES (?, ?, ?, ?, ?, ?)";
-    private static final String INSERT_NEW_PROFILE = INSERT_PROFILE + " ON CONFLICT(id) DO NOTHING";
-    private static final String UPDATE_STATISTICS =
-            "UPDATE profiles SET completed_statistics = ? WHERE id = ?";
-    private static final String STORE_PROFILE = INSERT_PROFILE + " ON CONFLICT(id) DO UPDATE SET "
-            + "display_name=excluded.display_name, salt=excluded.salt, "
-            + "password_hash=excluded.password_hash, "
-            + "completed_statistics=excluded.completed_statistics, "
-            + "chip_balance=excluded.chip_balance";
     private static final String STATS_PREFIX = "profile";
 
     private final Path directory;
@@ -82,8 +77,7 @@ public final class SqliteProfileRepository
 
     @Override
     public List<StoredProfile> load() throws IOException {
-        List<StoredProfile> profiles = new ArrayList<>();
-        transaction(connection -> readProfiles(connection, profiles));
+        List<StoredProfile> profiles = queryTransaction(this::readProfiles);
         return List.copyOf(profiles);
     }
 
@@ -99,31 +93,6 @@ public final class SqliteProfileRepository
     }
 
     @Override
-    public void mergeCompletedHands(Map<String, CompletedStatistics> handsByProfileId)
-            throws IOException {
-        transaction(connection -> {
-            try (PreparedStatement update = connection.prepareStatement(UPDATE_STATISTICS)) {
-                for (Map.Entry<String, CompletedStatistics> hand : handsByProfileId.entrySet()) {
-                    mergeProfileHand(connection, update, hand.getKey(), hand.getValue());
-                }
-            }
-        });
-    }
-
-    private void mergeProfileHand(Connection connection, PreparedStatement update,
-            String profileId, CompletedStatistics hand) throws SQLException, IOException {
-        CompletedStatistics saved = findProfile(connection, profileId).getStatistics();
-        CompletedStatistics merged = saved.addHand(hand);
-        if (merged != saved) {
-            update.setString(1, encodeStatistics(merged));
-            update.setString(2, profileId);
-            if (update.executeUpdate() != 1) {
-                throw new IOException("Could not record completed statistics for: " + profileId);
-            }
-        }
-    }
-
-    @Override
     public void save(HandCompletion hand) throws IOException {
         requireSettlementIdentity(hand);
         transaction(connection -> applyHand(connection, hand));
@@ -131,24 +100,29 @@ public final class SqliteProfileRepository
 
     @Override
     public Map<String, Long> getBalances(Set<String> accountIds) throws IOException {
-        Map<String, Long> balances = new LinkedHashMap<>();
-        transaction(connection -> readBalances(connection, accountIds, balances));
+        Map<String, Long> balances = queryTransaction(
+                connection -> readBalances(connection, accountIds));
         return Map.copyOf(balances);
     }
 
-    private void readBalances(Connection connection, Set<String> accountIds,
-            Map<String, Long> balances) throws SQLException, IOException {
-        for (String id : accountIds) {
-            balances.put(id, findProfile(connection, id).getChipBalance());
+    private Map<String, Long> readBalances(Connection connection, Set<String> accountIds)
+            throws SQLException, IOException {
+        Map<String, Long> balances = new LinkedHashMap<>();
+        for (String accountId : accountIds) {
+            StoredProfile profile = findProfile(connection, accountId);
+            balances.put(accountId, profile.getChipBalance());
         }
+        return balances;
     }
 
     @Override
     public List<ChipHistoryEntry> loadChipHistory(String profileId) throws IOException {
-        List<ChipHistoryEntry> entries = new ArrayList<>();
-        transaction(connection -> {
-            SqliteChipLedger.readHistory(connection, profileId, entries);
-            SqliteRecoveryLedger.readHistory(connection, profileId, entries);
+        List<ChipHistoryEntry> entries = queryTransaction(connection -> {
+            List<ChipHistoryEntry> hands = SqliteChipLedger.readHistory(connection, profileId);
+            List<ChipHistoryEntry> rewards =
+                    SqliteRecoveryLedger.readHistory(connection, profileId);
+            hands.addAll(rewards);
+            return hands;
         });
         entries.sort(Comparator.comparing(ChipHistoryEntry::getTimestamp).reversed());
         return List.copyOf(entries);
@@ -185,8 +159,10 @@ public final class SqliteProfileRepository
     private void saveRecovery(Connection connection, StoredProfile profile, String challengeId,
             LocalDate date, Instant timestamp) throws SQLException, IOException {
         long balance = profile.getChipBalance() + RecoveryService.REWARD;
-        writeProfiles(connection, List.of(new StoredProfile(profile.getProfile(),
-                profile.getPasswordHash(), profile.getStatistics(), balance)));
+        StoredProfile creditedProfile = new StoredProfile(profile.getProfile(),
+                profile.getPasswordHash(), profile.getStatistics(), balance);
+
+        writeProfiles(connection, List.of(creditedProfile));
         SqliteRecoveryLedger.recordClaim(connection, profile.getProfile().getProfileId(),
                 challengeId, date, timestamp, RecoveryService.REWARD, balance);
     }
@@ -235,8 +211,7 @@ public final class SqliteProfileRepository
 
     private StoredProfile findProfile(Connection connection, String id)
             throws SQLException, IOException {
-        try (PreparedStatement query =
-                     connection.prepareStatement("SELECT * FROM profiles WHERE id = ?")) {
+        try (PreparedStatement query = connection.prepareStatement(FIND_PROFILE)) {
             query.setString(1, id);
             try (ResultSet row = query.executeQuery()) {
                 if (!row.next()) {
@@ -271,7 +246,7 @@ public final class SqliteProfileRepository
 
     private static void enableForeignKeys(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA foreign_keys = ON");
+            statement.execute(ENABLE_FOREIGN_KEYS);
         }
     }
 
@@ -284,7 +259,7 @@ public final class SqliteProfileRepository
         upgradeSettlementSchema(connection, version);
         SqliteRecoveryLedger.createTable(connection);
         try (Statement schema = connection.createStatement()) {
-            schema.executeUpdate("PRAGMA user_version = " + SCHEMA_VERSION);
+            schema.executeUpdate(SET_SCHEMA_VERSION);
         }
     }
 
@@ -320,19 +295,21 @@ public final class SqliteProfileRepository
 
     private static int schemaVersion(Connection connection) throws SQLException {
         try (Statement query = connection.createStatement();
-                ResultSet result = query.executeQuery("PRAGMA user_version")) {
+                ResultSet result = query.executeQuery(READ_SCHEMA_VERSION)) {
             return result.getInt(1);
         }
     }
 
-    private void readProfiles(Connection connection, List<StoredProfile> profiles)
+    private List<StoredProfile> readProfiles(Connection connection)
             throws SQLException, IOException {
+        List<StoredProfile> profiles = new ArrayList<>();
         try (Statement query = connection.createStatement();
-                ResultSet rows = query.executeQuery("SELECT * FROM profiles ORDER BY rowid")) {
+                ResultSet rows = query.executeQuery(LIST_PROFILES)) {
             while (rows.next()) {
                 profiles.add(readProfile(rows));
             }
         }
+        return profiles;
     }
 
     private StoredProfile readProfile(ResultSet row) throws SQLException, IOException {
@@ -354,7 +331,7 @@ public final class SqliteProfileRepository
 
     private void insertProfile(Connection connection, StoredProfile profile)
             throws SQLException, IOException {
-        try (PreparedStatement insert = connection.prepareStatement(INSERT_NEW_PROFILE)) {
+        try (PreparedStatement insert = connection.prepareStatement(INSERT_PROFILE)) {
             bindProfile(insert, profile);
             if (insert.executeUpdate() == 0) {
                 throw new IllegalStateException("The generated profile ID already exists.");
@@ -367,7 +344,10 @@ public final class SqliteProfileRepository
         try (PreparedStatement store = connection.prepareStatement(STORE_PROFILE)) {
             for (StoredProfile profile : profiles) {
                 bindProfile(store, profile);
-                store.executeUpdate();
+                if (store.executeUpdate() != 1) {
+                    String accountId = profile.getProfile().getProfileId();
+                    throw new IOException("Could not store profile: " + accountId);
+                }
             }
         }
     }

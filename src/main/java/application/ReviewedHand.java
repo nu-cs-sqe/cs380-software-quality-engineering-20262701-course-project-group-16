@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 /** Owns disclosure and the public journal for one deal. The undealt deck never enters the log. */
 public final class ReviewedHand {
     public enum Visibility { HIDDEN, VOLUNTARILY_SHOWN, SHOWDOWN_REVEALED, MUCKED }
+    public enum Disclosure { REQUIRED, OPTIONAL, DEFERRED }
     private final ReviewCards cards;
     private final Set<String> folded = new HashSet<>();
     private final Set<String> forfeited = new HashSet<>();
@@ -61,7 +62,7 @@ public final class ReviewedHand {
         if (action.getType() == ResolvedActionType.FOLD) {
             folded.add(id);
             if (showFold || (cards.isBot(id) && showBots)) {
-                optional(id, true);
+                showOptionally(id);
             }
         }
     }
@@ -130,27 +131,64 @@ public final class ReviewedHand {
     /** The desktop adapter authorizes the active seat owner before this private read. */
     public List<Card> ownerCards(String id) { return cards.ownerCards(id); }
 
-    void decide(String id, boolean show) {
-        cards.requireDisclosureChoice(id, forfeited.contains(id));
-        if (nextToShow().filter(id::equals).isPresent()) {
-            recordShowdownChoice(pending.removeFirst(), show);
+    void showCards(String id) {
+        if (requiresShowdownChoice(id)) {
+            String claimant = pending.removeFirst();
+            cards.table(claimant);
             finishChoices();
-        } else if (folded.contains(id) || showdownChoicesComplete()) {
-            optional(id, show);
         } else {
-            throw new IllegalArgumentException("Wait for this seat's showdown turn.");
+            showOptionally(id);
         }
     }
 
-    private void optional(String id, boolean show) {
-        if (!show) {
-            deferred.remove(id);
-            cards.muck(id);
-        } else if (immediate || showdownChoicesComplete()) {
+    void muckCards(String id) {
+        if (requiresShowdownChoice(id)) {
+            String claimant = pending.removeFirst();
+            withdrawClaim(claimant);
+            finishChoices();
+        } else {
+            muckOptionally(id);
+        }
+    }
+
+    private boolean requiresShowdownChoice(String id) {
+        cards.requireDealtHuman(id);
+        if (!cards.mayChangeDisclosure(id, forfeited)) {
+            throw new IllegalArgumentException("This seat cannot make a disclosure decision.");
+        }
+        return disclosureTiming(id).orElseThrow(() ->
+                new IllegalArgumentException("Wait for this seat's showdown turn."))
+                == Disclosure.REQUIRED;
+    }
+
+    public Optional<Disclosure> disclosure(String id) {
+        return cards.mayChangeDisclosure(id, forfeited) ? disclosureTiming(id) : Optional.empty();
+    }
+
+    private Optional<Disclosure> disclosureTiming(String id) {
+        if (nextToShow().filter(id::equals).isPresent()) {
+            return Optional.of(Disclosure.REQUIRED);
+        }
+        if (showdownChoicesComplete()) {
+            return Optional.of(Disclosure.OPTIONAL);
+        }
+        if (folded.contains(id)) {
+            return Optional.of(immediate ? Disclosure.OPTIONAL : Disclosure.DEFERRED);
+        }
+        return Optional.empty();
+    }
+
+    private void showOptionally(String id) {
+        if (immediate || showdownChoicesComplete()) {
             cards.showVoluntarily(id);
         } else {
             deferred.add(id);
         }
+    }
+
+    private void muckOptionally(String id) {
+        deferred.remove(id);
+        cards.muck(id);
     }
 
     private boolean showdownChoicesComplete() {
@@ -175,8 +213,7 @@ public final class ReviewedHand {
             if (!cards.isBot(id)) {
                 return;
             }
-            boolean show = showBots || cards.canBeatTabled(id);
-            recordShowdownChoice(pending.removeFirst(), show);
+            resolveBotChoice(pending.removeFirst());
         }
     }
 
@@ -188,13 +225,17 @@ public final class ReviewedHand {
         }
     }
 
-    private void recordShowdownChoice(String id, boolean show) {
-        if (show) {
+    private void resolveBotChoice(String id) {
+        if (showBots || cards.canBeatTabled(id)) {
             cards.table(id);
         } else {
-            forfeited.add(id);
-            cards.muck(id);
+            withdrawClaim(id);
         }
+    }
+
+    private void withdrawClaim(String id) {
+        forfeited.add(id);
+        cards.muck(id);
     }
 
     Set<String> withdrawnClaims() {

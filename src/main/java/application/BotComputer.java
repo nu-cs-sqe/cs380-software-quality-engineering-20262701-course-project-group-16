@@ -15,7 +15,7 @@ import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
-/** Worker-confined calculation; it has no session or Swing reference. */
+/** Calculates one bot action on a worker from the captured turn. */
 public final class BotComputer {
     public static final int DEFAULT_LIVE_EQUITY_TRIALS = 512;
     private final BiFunction<EquityRequest, BooleanSupplier, EquityEstimate> estimate;
@@ -33,7 +33,7 @@ public final class BotComputer {
 
     public ActionRequest decide(BotTurn turn, BooleanSupplier cancelled) {
         requireRunning(cancelled);
-        Optional<ActionType> exact = BotRiverDecision.exactAction(turn, cancelled);
+        Optional<ActionType> exact = new BotRiverDecision(turn).exactAction(cancelled);
         requireRunning(cancelled);
         return exact.map(type -> new ActionRequest(turn.getScenario().getHeroId(), type))
                 .orElseGet(() -> sampledAction(turn, cancelled));

@@ -1,23 +1,12 @@
 package desktop;
 
-import application.AuthenticatedProfile;
-import application.BuyInLimits;
-import application.ChipHistoryEntry;
-import application.ProfileOverview;
-import application.ProfileService;
-import application.StatisticsView;
+import application.*;
 import domain.model.PlayerProfile;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.function.Supplier;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.time.*;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /** Owns password-verified handles for this child process only. */
@@ -38,21 +27,36 @@ final class DesktopAccounts {
                 .collect(Collectors.toList());
     }
 
-    Map<String, Object> authenticate(DesktopRequest request, boolean register)
+    Map<String, Object> register(DesktopRequest request)
             throws IOException, GeneralSecurityException {
         char[] password = request.text("password").toCharArray();
         try {
-            String id = register ? profiles.create(request.text("name"), password).getProfileId()
-                    : request.text("id");
-            AuthenticatedProfile account = profiles.login(id, password).orElseThrow(() ->
-                    new IllegalArgumentException("The account or password is incorrect."));
-            Map<String, Object> details = overview(account);
-            signedIn.put(id, account);
-            lastAccess.put(id, now.get());
-            return details;
+            String name = request.text("name");
+            PlayerProfile created = profiles.create(name, password);
+            return signIn(created.getProfileId(), password);
         } finally {
             Arrays.fill(password, '\0');
         }
+    }
+
+    Map<String, Object> login(DesktopRequest request) throws IOException, GeneralSecurityException {
+        char[] password = request.text("password").toCharArray();
+        try {
+            String id = request.text("accountId");
+            return signIn(id, password);
+        } finally {
+            Arrays.fill(password, '\0');
+        }
+    }
+
+    private Map<String, Object> signIn(String id, char[] password)
+            throws IOException, GeneralSecurityException {
+        AuthenticatedProfile account = profiles.login(id, password).orElseThrow(() ->
+                new IllegalArgumentException("The account or password is incorrect."));
+        Map<String, Object> details = overview(account);
+        signedIn.put(id, account);
+        lastAccess.put(id, now.get());
+        return details;
     }
 
     void logout(String id) {
@@ -94,7 +98,9 @@ final class DesktopAccounts {
     }
 
     Map<String, String> quote(DesktopRequest request) throws IOException {
-        long balance = profiles.getChipBalance(require(request.text("id")));
+        String accountId = request.text("accountId");
+        AuthenticatedProfile account = require(accountId);
+        long balance = profiles.getChipBalance(account);
         long amount = request.text("buyIn").isEmpty()
                 ? BuyInLimits.defaultAmount(balance) : request.chips("buyIn");
         BuyInLimits.requireAmount(amount, balance);
@@ -124,7 +130,7 @@ final class DesktopAccounts {
     }
 
     private static Map<String, String> identity(PlayerProfile profile) {
-        return Map.of("id", profile.getProfileId(), "name", profile.getDisplayName());
+        return Map.of("accountId", profile.getProfileId(), "name", profile.getDisplayName());
     }
 
     private static Map<String, Object> entry(ChipHistoryEntry entry) {

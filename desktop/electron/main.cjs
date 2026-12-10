@@ -6,8 +6,13 @@ const { Engine } = require('./engine.cjs');
 
 const page = path.join(__dirname, '..', 'dist', 'index.html');
 const allowed = new Set(['profiles', 'register', 'login', 'overview', 'logout', 'recovery',
-  'claim', 'lobby', 'buyInQuote', 'start', 'state', 'hide', 'reveal', 'act', 'bot', 'settle', 'next', 'topup',
+  'claim', 'lobby', 'buyInQuote', 'start', 'state', 'openTable', 'hide', 'reveal', 'act', 'foldAndShow',
+  'pauseBots', 'resumeBots', 'retryBot', 'retrySettlement', 'next', 'topup', 'wagerQuote',
   'quit', 'end', 'inspect', 'disclose', 'history', 'handoff', 'switchOwner']);
+const FOCUS_REQUIRED_OPERATIONS = [
+  'reveal', 'act', 'foldAndShow', 'inspect', 'disclose', 'handoff', 'switchOwner',
+];
+
 let engine;
 let window;
 let stopping = false;
@@ -53,8 +58,9 @@ function handleCommand(event, command) {
   if (!isGamePageSender(event) || !allowed.has(command?.op)) {
     throw new Error('Unknown desktop request.');
   }
-  if (['reveal', 'act', 'inspect', 'disclose', 'handoff', 'switchOwner'].includes(command.op) && !window.isFocused()) {
-    throw new Error('Bring the table into focus to take your turn.');
+  if (FOCUS_REQUIRED_OPERATIONS.includes(command.op) && !window.isFocused()) {
+    throw Object.assign(new Error('Bring the table into focus to take your turn.'),
+      { code: 'FOCUS_REQUIRED' });
   }
   return engine.request(command);
 }

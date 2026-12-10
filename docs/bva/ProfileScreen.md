@@ -1,5 +1,7 @@
 # Profile screen BVA
 
+> Historical test evidence for the retired implementation. See the [current test index](README.md).
+
 Swing profile/account views use the rubric's view exemption; their behavioral
 contracts are still tested on the event thread before implementation. Production
 startup uses persistent profiles; the existing single-argument GamePanel constructor
@@ -36,7 +38,7 @@ The original 20 cases were observed RED (20 expected stub failures), then all 20
 GREEN after the selection fix. Three subsequent regressions also pass: 23 profile
 screen cases total. Tests verify English/Chinese controls and real persistence;
 UI/Main remain under the view exemption for scoped coverage/mutation. Full suite
-1,219 passing; see [quality evidence](../quality.md#desktop-profile-flow--november-10-2026).
+1,219 passing; see [quality evidence](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#desktop-profile-flow--november-10-2026).
 Native font/focus walkthrough remains pending because the desktop bridge failed.
 No separate Git TDD checkpoints, commits or pushes are claimed.
 

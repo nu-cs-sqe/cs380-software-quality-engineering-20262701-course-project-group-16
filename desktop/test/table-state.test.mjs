@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  handoffGate, validTarget, publicSnapshot, chipText, seatedNames, needsSettlement, wagerPreview,
-  continuationNotice, seatLabel, wagerPresets, wagerScale,
+  acceptsSnapshot, handoffGate, validTarget, publicSnapshot, chipText, seatedNames, seatLabel, wagerScale,
 } from '../src/table-state.mjs';
 
-const turn = { handId: 'hand-7', revision: 2, actor: 3 };
+const turn = { engineId: 'engine-a', handId: 'hand-7', revision: 2, actor: 3 };
 const hole = [{ rank: 'ACE', suit: 'HEARTS' }, { rank: 'KING', suit: 'SPADES' }];
 
 test('seat badges describe the accepted action or current table state', () => {
@@ -31,18 +30,26 @@ test('a late reveal cannot restore private cards after focus loss or an action',
   assert.equal(gate.accepts(ticket, turn), false);
 });
 
-test('a response for another hand, revision or actor cannot reveal cards', () => {
+test('a response for another engine, hand, revision or actor cannot reveal cards', () => {
   const gate = handoffGate();
   const ticket = gate.begin(turn);
-  for (const changed of [{ handId: 'hand-8' }, { revision: 3 }, { actor: 4 }]) {
+  for (const changed of [{ engineId: 'engine-b' }, { handId: 'hand-8' }, { revision: 3 }, { actor: 4 }]) {
     assert.equal(gate.accepts(ticket, { ...turn, ...changed }), false);
   }
 });
 
+test('public replies cannot overwrite a newer snapshot from this engine', () => {
+  const current = { ...turn, sequence: 12 };
+  assert.equal(acceptsSnapshot(current, { ...current, sequence: 11 }), false);
+  assert.equal(acceptsSnapshot(current, { ...current, sequence: 12 }), true);
+  assert.equal(acceptsSnapshot(current, { ...current, sequence: 13 }), true);
+  assert.equal(acceptsSnapshot(current, { ...current, engineId: 'expired', sequence: 40 }), false);
+});
+
 test('public snapshots discard the private hand and its display lifetime', () => {
-  const state = { ...turn, hole, pot: '100', validForMillis: 1_800_000 };
-  assert.deepEqual(publicSnapshot(state), { ...turn, hole: [], pot: '100' });
-  assert.equal(state.hole.length, 2);
+  const state = { ...turn, hole, cards: hole, pot: '100', validForMillis: 1_800_000 };
+  assert.deepEqual(publicSnapshot(state), { ...turn, pot: '100' });
+  assert.equal(state.cards.length, 2);
 });
 
 test('raise-to validates inclusive integer boundaries beyond Number precision', () => {
@@ -58,80 +65,15 @@ test('raise-to validates inclusive integer boundaries beyond Number precision', 
 
 test('duplicate display names are disambiguated by physical seat, including public actions', () => {
   const game = { players: [
-    { id: 'a', type: 'HUMAN', seat: 0, name: 'Alex' },
-    { id: 'b', type: 'HUMAN', seat: 2, name: 'Alex' },
-    { id: 'c', type: 'BOT', seat: 1, name: 'Bot 2' },
+    { playerId: 'a', type: 'HUMAN', seat: 0, name: 'Alex' },
+    { playerId: 'b', type: 'HUMAN', seat: 2, name: 'Alex' },
+    { playerId: 'c', type: 'BOT', seat: 1, name: 'Bot 2' },
   ], lastAction: { playerId: 'b', name: 'Alex' } };
   const view = seatedNames(game, 'en');
   assert.deepEqual(view.players.map(p => p.name), ['Alex (Seat 1)', 'Alex (Seat 3)', 'Bot 2']);
   assert.equal(view.lastAction.name, 'Alex (Seat 3)');
   assert.equal(seatedNames(game, 'zh').players[2].name, '电脑 2');
   assert.equal(game.players[0].name, 'Alex');
-});
-
-test('results trigger one automatic settlement per hand, including across state refreshes', () => {
-  const finished = { handId: 'one', paid: false, result: { winners: ['p1'] } };
-  assert.equal(needsSettlement({ ...finished, result: '' }, ''), false);
-  assert.equal(needsSettlement(finished, ''), true);
-  assert.equal(needsSettlement({ ...finished, revision: 7 }, 'one'), false);
-  assert.equal(needsSettlement({ ...finished, paid: true }, ''), false);
-  assert.equal(needsSettlement({ ...finished, handId: 'two' }, 'one'), true);
-});
-
-test('a blocked next hand explains whether humans have left or need funding', () => {
-  const player = { accountId: 'p1', type: 'HUMAN', status: 'ELIMINATED' };
-  const bots = [{ type: 'BOT', status: 'ACTIVE' }];
-  const game = { canNext: false, players: [player, ...bots], funds: {} };
-  assert.equal(continuationNotice({ ...game,
-    players: [{ ...player, status: 'DEPARTED' }, ...bots],
-    funds: { p1: { needsRecovery: true } }
-  }), 'noHumans');
-  assert.equal(continuationNotice({
-    ...game, funds: { p1: { needsTopUp: true } }
-  }), 'fundNextHand');
-  assert.equal(continuationNotice({
-    ...game, funds: { p1: { needsRecovery: true } }
-  }), 'fundNextHand');
-  assert.equal(continuationNotice(game), 'cannotNext');
-  assert.equal(continuationNotice({ ...game, canNext: true }), undefined);
-});
-
-test('a raise previews only the extra chips and handles all-ins and oversized integers', () => {
-  const limits = {min:'40', max:'500'};
-  assert.deepEqual(wagerPreview('60', limits, '10', '490'), {cost:'50', remaining:'440'});
-  assert.deepEqual(wagerPreview('500', limits, '10', '490'), {cost:'490', remaining:'0'});
-  assert.equal(wagerPreview('', limits, '10', '490'), undefined);
-  assert.equal(wagerPreview('501', limits, '10', '490'), undefined);
-  const max = '9007199254740993';
-  assert.deepEqual(wagerPreview(max, {min:max,max}, '1', max),
-    {cost:'9007199254740992', remaining:'1'});
-});
-
-test('pot buttons size an opening bet or a raise using the pot after calling', () => {
-  const limits = { min: '20', max: '400', call: '0' };
-  assert.deepEqual(wagerPresets(limits, '101', '0'), [
-    { label: 'halfPot', target: '50' },
-    { label: 'threeQuarterPot', target: '75' },
-    { label: 'fullPot', target: '101' },
-    { label: 'ALL_IN', target: '400' },
-  ]);
-  // The small blind has posted 10 and owes another 10 into a pot of 30.
-  assert.deepEqual(wagerPresets({ ...limits, min: '40', call: '10' }, '30', '10'), [
-    { label: 'halfPot', target: '40' },
-    { label: 'threeQuarterPot', target: '50' },
-    { label: 'fullPot', target: '60' },
-    { label: 'ALL_IN', target: '400' },
-  ]);
-});
-
-test('presets omit illegal targets and identify a short all-in only once', () => {
-  assert.deepEqual(wagerPresets({ min: '50', max: '60', call: '10' }, '30', '10'), [
-    { label: 'threeQuarterPot', target: '50' },
-    { label: 'ALL_IN', target: '60' },
-  ]);
-  assert.deepEqual(wagerPresets({ min: '35', max: '35', call: '10' }, '30', '10'), [
-    { label: 'ALL_IN', target: '35' },
-  ]);
 });
 
 test('slider endpoints and intermediate positions preserve exact legal chip targets', () => {

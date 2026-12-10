@@ -25,6 +25,8 @@ public final class FileProfileRepository implements ProfileRepository {
     private static final String FORMAT_VERSION_KEY = "formatVersion";
     private static final String LEGACY_FORMAT_VERSION = "2";
     private static final String CURRENT_FORMAT_VERSION = "3";
+    private static final long HEADER_PROPERTY_COUNT = 2L;
+    private static final long IDENTITY_AND_CREDENTIAL_PROPERTY_COUNT = 4L;
     private final StatisticsProperties statistics = new StatisticsProperties();
     private final Path directory;
     private final Path catalog;
@@ -54,13 +56,14 @@ public final class FileProfileRepository implements ProfileRepository {
                 FORMAT_VERSION_KEY));
         List<StoredProfile> profiles = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        long expectedProperties = 2L;
+        long expectedProperties = HEADER_PROPERTY_COUNT;
         for (int index = 0; index < count; index++) {
             StoredProfile profile = readProfile(properties, "profile." + index, legacy);
             requireUnique(profile, seen);
             profiles.add(profile);
-            expectedProperties += 4L
-                    + (legacy ? 0 : statistics.propertyCount(profile.getStatistics()));
+            int statisticsProperties = legacy ? 0
+                    : statistics.propertyCount(profile.getStatistics());
+            expectedProperties += IDENTITY_AND_CREDENTIAL_PROPERTY_COUNT + statisticsProperties;
         }
         if (properties.size() != expectedProperties) {
             throw new IllegalArgumentException("Unexpected or missing profile properties.");

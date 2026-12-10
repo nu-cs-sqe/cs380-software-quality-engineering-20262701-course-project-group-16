@@ -15,6 +15,9 @@ import javax.crypto.spec.PBEKeySpec;
 
 /** PBKDF2-HMAC-SHA256: 600,000 iterations, independent 16-byte salts and 256-bit output. */
 public final class Pbkdf2PasswordHasher implements PasswordHasher {
+    private static final int MIN_PASSWORD_CODE_POINTS = 6;
+    private static final int MAX_NEW_PASSWORD_CODE_POINTS = 15;
+    private static final int MAX_LOGIN_PASSWORD_CODE_POINTS = 128;
     private static final int PBKDF2_ITERATIONS = 600_000;
     private static final int DERIVED_KEY_BITS = PasswordHash.HASH_BYTES * Byte.SIZE;
     private final Consumer<byte[]> saltSource;
@@ -36,7 +39,7 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
 
     @Override
     public PasswordHash hash(char[] password) throws GeneralSecurityException {
-        if (!validPassword(password, 15)) {
+        if (!validPassword(password, MAX_NEW_PASSWORD_CODE_POINTS)) {
             throw new IllegalArgumentException("Use 6 to 15 characters for a new password.");
         }
         byte[] salt = new byte[PasswordHash.SALT_BYTES];
@@ -54,7 +57,7 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
     public boolean matches(char[] password, PasswordHash credential)
             throws GeneralSecurityException {
         // Continue accepting credentials registered under the former longer-password policy.
-        if (!validPassword(password, 128)) {
+        if (!validPassword(password, MAX_LOGIN_PASSWORD_CODE_POINTS)) {
             return false;
         }
         byte[] salt = Base64.getDecoder().decode(credential.getSaltBase64());
@@ -69,7 +72,7 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
 
     private static boolean validPassword(char[] password, int maximumLength) {
         int length = Character.codePointCount(password, 0, password.length);
-        return length >= 6 && length <= maximumLength
+        return length >= MIN_PASSWORD_CODE_POINTS && length <= maximumLength
                 && StandardCharsets.UTF_8.newEncoder().canEncode(CharBuffer.wrap(password));
     }
 

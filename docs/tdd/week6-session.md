@@ -27,7 +27,7 @@ Test/BVA sources:
 
 - [SessionBettingTest](../../src/test/java/application/SessionBettingTest.java):30 cases.
 - [PlayedHandIntegrationTest](../../src/test/java/integration/PlayedHandIntegrationTest.java):2 cases.
-- [PlayedGamePanelTest](../../src/test/java/ui/PlayedGamePanelTest.java):10 cases.
+- [PlayedGamePanelTest](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/1a49e3493dd207184c44052dcac61e8204cdeefd/src/test/java/ui/PlayedGamePanelTest.java):10 cases.
 - [Session BVA](../bva/SessionBetting.md), [Swing cases](../bva/PlayedGamePanel.md).
 
 The new 42 cases extend897 to 939. The existing setup/privacy suite remains;

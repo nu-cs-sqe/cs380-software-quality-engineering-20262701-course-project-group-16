@@ -1,11 +1,15 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
+import static application.BotFixtures.playPassiveBots;
 import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingEngine;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
+import domain.model.GameState;
 import domain.model.PlayerType;
 import domain.model.PokerHandEvaluator;
 import domain.model.ResolvedActionType;
@@ -28,7 +32,6 @@ class SessionBettingTest {
         assertTrue(session.getAvailableActions().isEmpty());
         assertTrue(session.getAcceptedActions().isEmpty());
         assertTrue(session.getResult().isEmpty());
-        assertThrows(IllegalStateException.class, session::playBotTurns);
     }
 
     @ParameterizedTest(name = "SS-B03-{0}: action before starting")
@@ -96,13 +99,16 @@ class SessionBettingTest {
     void availableActionsUseEngineValidationWithoutCommittingActions() {
         SetupSession session = started(new GameConfig(), 6);
         SetupView before = view(session);
-        assertEquals(Set.of(ActionType.FOLD, ActionType.CALL, ActionType.RAISE), session.getAvailableActions());
-        assertThrows(UnsupportedOperationException.class, () -> session.getAvailableActions().clear());
+        assertEquals(Set.of(ActionType.FOLD, ActionType.CALL, ActionType.RAISE),
+                session.getAvailableActions());
+        assertThrows(UnsupportedOperationException.class,
+                () -> session.getAvailableActions().clear());
         assertEquals(snapshot(before), snapshot(view(session)));
         assertTrue(session.getAcceptedActions().isEmpty());
         for (int i = 0; i < 5; i++) act(session, ActionType.CALL);
         assertEquals(2, view(session).getCurrentActorSeat());
-        assertEquals(Set.of(ActionType.FOLD, ActionType.CHECK, ActionType.RAISE), session.getAvailableActions());
+        assertEquals(Set.of(ActionType.FOLD, ActionType.CHECK, ActionType.RAISE),
+                session.getAvailableActions());
         assertEquals(5, session.getAcceptedActions().size());
     }
 
@@ -140,7 +146,8 @@ class SessionBettingTest {
             assertEquals(0, flop.getRoundContribution(seat));
             assertEquals(20, flop.getHandContribution(seat));
         }
-        assertEquals(Set.of(ActionType.FOLD, ActionType.CHECK, ActionType.BET), session.getAvailableActions());
+        assertEquals(Set.of(ActionType.FOLD, ActionType.CHECK, ActionType.BET),
+                session.getAvailableActions());
         assertTrue(session.getResult().isEmpty());
         assertThrows(UnsupportedOperationException.class, () -> flop.getCommunityCards().clear());
         assertThrows(UnsupportedOperationException.class, () -> flop.getStatuses().clear());
@@ -162,7 +169,7 @@ class SessionBettingTest {
         assertEquals(30, after.getPot());
         assertEquals(980, after.getPlayers().get(2).getChipStack());
         assertTrue(session.getAvailableActions().isEmpty());
-        assertTrue(session.playBotTurns().isEmpty());
+        assertTrue(playPassiveBots(session).isEmpty());
     }
 
     @Test
@@ -174,10 +181,13 @@ class SessionBettingTest {
         assertEquals(5, after.getCommunityCards().size());
         assertEquals(32, after.getRemainingCardCount());
         assertEquals(120, after.getPot());
-        assertEquals(0, after.getPlayers().stream().mapToLong(player -> player.getChipStack()).sum());
+        assertEquals(0, after.getPlayers().stream()
+                .mapToLong(player -> player.getChipStack()).sum());
         assertEquals(5, session.getAcceptedActions().size());
-        assertTrue(session.getAcceptedActions().stream().allMatch(action -> action.getType() == ResolvedActionType.CALL));
-        assertEquals(ShowdownResult.Status.AWAITING_SETTLEMENT, session.getResult().orElseThrow().getStatus());
+        assertTrue(session.getAcceptedActions().stream()
+                .allMatch(action -> action.getType() == ResolvedActionType.CALL));
+        assertEquals(ShowdownResult.Status.AWAITING_SETTLEMENT,
+                session.getResult().orElseThrow().getStatus());
     }
 
     @Test
@@ -200,7 +210,8 @@ class SessionBettingTest {
         for (int i = 0; i < 5; i++) act(session, ActionType.FOLD);
         ShowdownResult result = session.getResult().orElseThrow();
         List<AcceptedAction> history = session.getAcceptedActions();
-        assertThrows(IllegalStateException.class, () -> session.submitAction(new ActionRequest(initialActor, type)));
+        assertThrows(IllegalStateException.class,
+                () -> session.submitAction(new ActionRequest(initialActor, type)));
         assertSame(result, session.getResult().orElseThrow());
         assertEquals(history, session.getAcceptedActions());
         assertThrows(UnsupportedOperationException.class, history::clear);
@@ -210,7 +221,7 @@ class SessionBettingTest {
     @ValueSource(ints = {1, 2, 6})
     void botsStopAtTheNextHumanAndReturnOnlyCommittedActions(int humans) {
         SetupSession session = started(new GameConfig(), humans);
-        List<AcceptedAction> played = session.playBotTurns();
+        List<AcceptedAction> played = playPassiveBots(session);
         int actor = view(session).getCurrentActorSeat();
         assertEquals(humans == 6 ? 3 : 0, actor);
         assertEquals(actor, view(session).getViewerSeat());
@@ -218,7 +229,7 @@ class SessionBettingTest {
         assertEquals(humans == 6 ? 0 : 3, played.size());
         assertEquals(played, session.getAcceptedActions());
         assertTrue(played.stream().allMatch(action -> action.getType() == ResolvedActionType.CALL));
-        assertTrue(session.playBotTurns().isEmpty());
+        assertTrue(playPassiveBots(session).isEmpty());
         assertEquals(played, session.getAcceptedActions());
         assertThrows(UnsupportedOperationException.class, played::clear);
     }
@@ -226,12 +237,14 @@ class SessionBettingTest {
     @Test
     void botsFinishWhenTheOnlyHumanFolds() {
         SetupSession session = started(new GameConfig(), 1);
-        session.playBotTurns();
+        playPassiveBots(session);
         act(session, ActionType.FOLD);
-        List<AcceptedAction> botActions = session.playBotTurns();
+        List<AcceptedAction> botActions = playPassiveBots(session);
         assertEquals(GamePhase.SHOWDOWN, view(session).getPhase());
         assertTrue(session.getResult().isPresent());
-        assertTrue(botActions.stream().anyMatch(action -> action.getType() == ResolvedActionType.CHECK));
+        boolean botChecked = botActions.stream()
+                .anyMatch(action -> action.getType() == ResolvedActionType.CHECK);
+        assertTrue(botChecked);
         assertEquals(100, view(session).getPot());
         assertEquals(6000, total(view(session)));
     }
@@ -243,11 +256,11 @@ class SessionBettingTest {
         ShowdownResult result = session.getResult().orElseThrow();
         List<AcceptedAction> history = session.getAcceptedActions();
         session.revealCards();
-        assertThrows(IllegalArgumentException.class, () -> session.start(0));
+        assertThrows(IllegalArgumentException.class, () -> FundedTableFixture.open(session, 0));
         assertSame(result, session.getResult().orElseThrow());
         assertEquals(history, session.getAcceptedActions());
         assertTrue(view(session).getHoleCards().isEmpty());
-        session.start(2);
+        FundedTableFixture.open(session, 2);
         assertTrue(session.getResult().isEmpty());
         assertTrue(session.getAcceptedActions().isEmpty());
         assertNotEquals(result.getHandId(), view(session).getHandId());
@@ -265,8 +278,9 @@ class SessionBettingTest {
             }
             return evaluator.compare(first, second);
         });
-        SetupSession session = new SetupSession(initializer(new GameConfig()), new BettingEngine(), resolver);
-        session.start(6);
+        SetupSession session = new SetupSession(initializer(new GameConfig()), new BettingEngine(),
+                resolver);
+        FundedTableFixture.open(session, 6);
         for (int i = 0; i < 5; i++) act(session, ActionType.CALL);
         act(session, ActionType.CHECK);
         for (int i = 0; i < 17; i++) act(session, ActionType.CHECK);
@@ -301,12 +315,13 @@ class SessionBettingTest {
     }
 
     @Test
-    void botPumpHidesARevealedHandWhenSelectingAHumanWithoutPlayingAnAction() {
+    void handoffConcealsThePreviousViewersCardsWithoutPlayingAnAction() {
         SetupSession session = started(new GameConfig(), 6);
+        session.selectViewer(view(session).getPlayers().get(0).getId());
         session.revealCards();
         SetupView old = view(session);
         assertEquals(2, old.getHoleCards().size());
-        assertTrue(session.playBotTurns().isEmpty());
+        session.refreshPrivateHandoff();
         assertEquals(3, view(session).getViewerSeat());
         assertTrue(view(session).getHoleCards().isEmpty());
         assertEquals(2, old.getHoleCards().size());
@@ -315,30 +330,44 @@ class SessionBettingTest {
 
     private static AcceptedAction act(SetupSession session, ActionType type) {
         SetupView view = view(session);
-        return session.submitAction(new ActionRequest(view.getPlayers().get(view.getCurrentActorSeat()).getId(), type));
+        int actorSeat = view.getCurrentActorSeat();
+        String actorId = view.getPlayers().get(actorSeat).getId();
+        return session.submitAction(new ActionRequest(actorId, type));
     }
 
-    private static SetupView view(SetupSession session) { return session.getView().orElseThrow(); }
+    private static SetupView view(SetupSession session) {
+        return session.getView().orElseThrow();
+    }
 
     private static long total(SetupView view) {
-        return view.getPot() + view.getPlayers().stream().mapToLong(player -> player.getChipStack()).sum();
+        return view.getPot() + view.getPlayers().stream()
+                .mapToLong(player -> player.getChipStack()).sum();
     }
 
     private static List<Object> snapshot(SetupView view) {
-        List<Object> data = new ArrayList<>(List.of(view.getPlayers(), view.getPot(), view.getCurrentActorSeat(),
+        List<Object> data =
+                new ArrayList<>(List.of(view.getPlayers(), view.getPot(),
+                    view.getCurrentActorSeat(),
                 view.getHandId(), view.getPhase(), view.getCurrentBet(), view.getCommunityCards(),
                 view.getRemainingCardCount(), view.getStatuses(), view.getViewerSeat()));
-        for (int seat = 0; seat < 6; seat++) data.add(List.of(view.getRoundContribution(seat), view.getHandContribution(seat)));
+        for (int seat = 0; seat < 6; seat++) data.add(List.of(view.getRoundContribution(seat),
+                view.getHandContribution(seat)));
         return data;
     }
 
     private static SetupSession started(GameConfig config, int humans) {
+        if (config.getStartingChips() < BuyInLimits.MINIMUM) {
+            GameState hand = dealtHand(initializer(config), FundedTableFixture.firstSeats(humans));
+            return FundedTableFixture.at(hand);
+        }
         SetupSession session = session(config);
-        session.start(humans);
+        FundedTableFixture.open(session, humans);
         return session;
     }
 
-    private static SetupSession session(GameConfig config) { return new SetupSession(initializer(config)); }
+    private static SetupSession session(GameConfig config) {
+        return FundedTableFixture.session(config, new FirstSeatRandom(), new LastChoiceRandom());
+    }
 
     private static GameInitializer initializer(GameConfig config) {
         return new GameInitializer(config, new FirstSeatRandom(), new LastChoiceRandom());
@@ -346,11 +375,15 @@ class SessionBettingTest {
 
     private static final class FirstSeatRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return 0; }
+        @Override public int nextInt(int bound) {
+            return 0;
+        }
     }
 
     private static final class LastChoiceRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return bound - 1; }
+        @Override public int nextInt(int bound) {
+            return bound - 1;
+        }
     }
 }

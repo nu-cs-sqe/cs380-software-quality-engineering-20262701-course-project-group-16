@@ -1,11 +1,8 @@
 # Setup integration BVA
 
 These cases compose Member A's cards/deck with Member B's setup, state and views.
-They specify the original card/deck-to-state boundary. GameInitializer and the
-Swing SetupSession now compose these components in application code; see
-[setup design](../design/game-setup.md). The later
-[showdown fixtures](../design/showdown.md) verify a separate closed-state result
-boundary, without claiming played-hand betting progression.
+They cover the original card/deck-to-state boundary. For the supported funded
+entry point, see [table setup](../design/game-setup.md).
 
 | ID | Methods | State/input | Expected output | Implemented |
 | --- | --- | --- | --- | --- |

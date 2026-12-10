@@ -81,4 +81,4 @@ The same local increment passed `clean build pitest`: 1,053 tests with zero
 failures/errors/skips, clean Checkstyle/SpotBugs, all 9 profile lines and 4
 branches covered, and 5/5 profile mutants killed. The shared 18-component
 measurement retains seven pre-existing survivors outside PlayerProfile; see
-[quality results](../quality.md#playerprofile-model--november-9-2026).
+[quality results](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#playerprofile-model--november-9-2026).

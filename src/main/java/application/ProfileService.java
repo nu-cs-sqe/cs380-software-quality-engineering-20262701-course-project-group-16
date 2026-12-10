@@ -2,12 +2,9 @@ package application;
 
 import domain.model.PlayerProfile;
 import domain.model.StoredProfile;
-import domain.model.CompletedStatistics;
 import domain.model.PlayStats;
-import java.util.Map;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -87,34 +84,6 @@ public final class ProfileService {
         if (!account.belongsTo(this)) {
             throw new IllegalArgumentException("A login from this profile service is required.");
         }
-    }
-
-    // Only the application hand-completion boundary supplies these authoritative deltas.
-    void saveCompleted(Map<String, AuthenticatedProfile> accountsByPlayerId,
-            Map<String, CompletedStatistics> handsByPlayerId) throws IOException {
-        requireBoundHandDeltas(accountsByPlayerId, handsByPlayerId);
-        repository.mergeCompletedHands(bindStatisticsToProfiles(accountsByPlayerId,
-                handsByPlayerId));
-    }
-
-    private static void requireBoundHandDeltas(
-            Map<String, AuthenticatedProfile> accountsByPlayerId,
-            Map<String, CompletedStatistics> handsByPlayerId) {
-        if (!handsByPlayerId.keySet().containsAll(accountsByPlayerId.keySet())) {
-            throw new IllegalArgumentException("Every bound player requires a completed hand.");
-        }
-    }
-
-    private Map<String, CompletedStatistics> bindStatisticsToProfiles(
-            Map<String, AuthenticatedProfile> accountsByPlayerId,
-            Map<String, CompletedStatistics> handsByPlayerId) {
-        Map<String, CompletedStatistics> handsByProfileId = new LinkedHashMap<>();
-        accountsByPlayerId.forEach((playerId, account) -> {
-            requireAccount(account);
-            String profileId = account.getProfile().getProfileId();
-            handsByProfileId.put(profileId, handsByPlayerId.get(playerId));
-        });
-        return handsByProfileId;
     }
 
     /** Public identity lookup only; this method does not authenticate access. */

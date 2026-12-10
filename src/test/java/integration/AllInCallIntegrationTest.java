@@ -1,5 +1,8 @@
 package integration;
 
+import static application.FundedTableFixture.dealtHand;
+
+import java.util.Set;
 import application.GameInitializer;
 import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
@@ -30,7 +33,8 @@ class AllInCallIntegrationTest {
         GameState initial = start(new GameConfig(20, 10, 20));
         assertEquals(PlayerStatus.ALL_IN, initial.getPlayerStates().get(2).getStatus());
         assertEquals(0, initial.getPlayers().get(2).getChipStack());
-        assertFalse(initial.getBettingProgress().getPlayersToAct().contains(initial.getPlayers().get(2).getId()));
+        assertFalse(initial.getBettingProgress().getPlayersToAct()
+                .contains(initial.getPlayers().get(2).getId()));
         GameState state = initial;
 
         for (int seat : new int[]{3, 4, 5, 0, 1}) {
@@ -49,7 +53,8 @@ class AllInCallIntegrationTest {
         assertTrue(state.getBettingProgress().getPlayersToAct().isEmpty());
         assertTrue(state.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
         assertEquals(120, state.getPot());
-        assertEquals(6, state.getPlayerStates().stream().filter(PlayerState::isParticipating).count());
+        assertEquals(6, state.getPlayerStates().stream()
+                .filter(PlayerState::isParticipating).count());
         assertEquals(0, state.getPlayerStates().stream().filter(PlayerState::canAct).count());
         for (int seat = 0; seat < 6; seat++) {
             PlayerState player = state.getPlayerStates().get(seat);
@@ -100,7 +105,8 @@ class AllInCallIntegrationTest {
         assertEquals(0, after.getPlayers().get(3).getChipStack());
         assertEquals(PlayerStatus.ALL_IN, after.getPlayerStates().get(3).getStatus());
         assertEquals(PlayerStatus.FOLDED, after.getPlayerStates().get(4).getStatus());
-        assertEquals(5, after.getPlayerStates().stream().filter(PlayerState::isParticipating).count());
+        assertEquals(5, after.getPlayerStates().stream()
+                .filter(PlayerState::isParticipating).count());
         for (int seat : new int[]{0, 1, 2, 5}) {
             assertEquals(20, after.getPlayerStates().get(seat).getRoundContribution());
             assertEquals(20, after.getCommittedChips(seat));
@@ -127,9 +133,11 @@ class AllInCallIntegrationTest {
 
     private static GameState start(GameConfig config) {
         Random dealer = new Random() {
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
-        return new GameInitializer(config, dealer, new Random(7)).start(2);
+        return dealtHand(new GameInitializer(config, dealer, new Random(7)), Set.of(0, 1));
     }
 
     private static GameState withShortStack(GameState before) {
@@ -145,7 +153,9 @@ class AllInCallIntegrationTest {
 
     private static PlayerState withStack(PlayerState before, long stack) {
         Player player = before.getPlayer();
-        return new PlayerState(new Player(player.getId(), player.getSeat(), player.getType(), stack),
-                before.getStatus(), before.getHoleCards(), before.getRoundContribution(), before.getHandContribution());
+        return new PlayerState(new Player(player.getId(), player.getSeat(), player.getType(),
+                stack),
+                before.getStatus(), before.getHoleCards(), before.getRoundContribution(),
+                    before.getHandContribution());
     }
 }

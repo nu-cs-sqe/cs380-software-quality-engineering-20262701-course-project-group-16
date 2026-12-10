@@ -1,5 +1,7 @@
 package integration;
 
+import static application.FundedTableFixture.dealtHand;
+
 import application.GameInitializer;
 import domain.model.BettingProgress;
 import domain.model.Card;
@@ -24,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class ShowdownIntegrationTest {
     @Test
     void initializedDeckAndHandsProduceKnownWinnerWithoutMovingChips() {
-        GameState initial = initializer().start(2);
+        GameState initial = dealtHand(initializer(), Set.of(0, 1));
         // With an unchanged deck, the board is AC 2D 3D 4D 5D. Seat5's 6C makes six-high.
         List<Card> board = initial.getRemainingDeck().subList(0, 5);
         GameState showdown = closed(initial, board);
@@ -35,7 +37,7 @@ class ShowdownIntegrationTest {
 
     @Test
     void boardOnlyRoyalFlushReturnsAllPlayersAsTiedContenders() {
-        GameState initial = initializer().start(6);
+        GameState initial = dealtHand(initializer(), Set.of(0, 1, 2, 3, 4, 5));
         List<Card> board = List.of(new Card(Rank.TEN, Suit.HEARTS),
                 new Card(Rank.JACK, Suit.HEARTS), new Card(Rank.QUEEN, Suit.HEARTS),
                 new Card(Rank.KING, Suit.HEARTS), new Card(Rank.ACE, Suit.HEARTS));
@@ -46,7 +48,8 @@ class ShowdownIntegrationTest {
         assertBoundary(initial, showdown, result);
     }
 
-    private static void assertBoundary(GameState initial, GameState showdown, ShowdownResult result) {
+    private static void assertBoundary(GameState initial, GameState showdown,
+            ShowdownResult result) {
         assertFalse(result.isUncontested());
         assertEquals(ShowdownResult.Status.AWAITING_SETTLEMENT, result.getStatus());
         assertEquals(initial.getHandId(), result.getHandId());
@@ -72,16 +75,21 @@ class ShowdownIntegrationTest {
     }
 
     private static GameInitializer initializer() {
-        return new GameInitializer(new GameConfig(), new FirstChoiceRandom(), new LastChoiceRandom());
+        return new GameInitializer(new GameConfig(), new FirstChoiceRandom(),
+                new LastChoiceRandom());
     }
 
     private static final class FirstChoiceRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return 0; }
+        @Override public int nextInt(int bound) {
+            return 0;
+        }
     }
 
     private static final class LastChoiceRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return bound - 1; }
+        @Override public int nextInt(int bound) {
+            return bound - 1;
+        }
     }
 }

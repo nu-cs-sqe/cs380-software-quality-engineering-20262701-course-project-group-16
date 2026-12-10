@@ -21,9 +21,12 @@ final class BettingDecision {
         ResolvedActionType type = request.getType().resolvedType();
         long contributionAfter = actor.getRoundContribution() + chipsAdded;
         boolean becameAllIn = chipsAdded > 0 && chipsAdded == actor.getPlayer().getChipStack();
-        return new AcceptedAction(state.getHandId(), actor.getPlayer().getId(),
-                state.getPhase().bettingStreet().orElseThrow(), type, chipsAdded,
-                contributionAfter, becameAllIn, contextFor(type));
+        String handId = state.getHandId();
+        String playerId = actor.getPlayer().getId();
+        BettingStreet street = state.getPhase().bettingStreet().orElseThrow();
+        StatsContext statisticsContext = contextFor(type);
+        return new AcceptedAction(handId, playerId, street, type, chipsAdded,
+                contributionAfter, becameAllIn, statisticsContext);
     }
 
     private long chipsAdded(ActionRequest request) {

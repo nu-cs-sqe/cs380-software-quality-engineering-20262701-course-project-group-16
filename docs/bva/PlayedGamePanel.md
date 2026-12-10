@@ -1,5 +1,7 @@
 # Played Swing flow: BVA and integration acceptance cases
 
+> Historical test evidence for the retired implementation. See the [current test index](README.md).
+
 GamePanel is a view under the rubric exemption. These headless EDT cases still
 verify the real session/engine/evaluator, both resource bundles, action enablement
 and private-card handoffs. The initial10-case RED run failed all 10 before the controls were implemented.

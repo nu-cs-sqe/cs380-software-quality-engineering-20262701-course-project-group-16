@@ -10,11 +10,11 @@ export function replayAt(events, index) {
       for (const [id, chips] of Object.entries(event.stacks)) frame.stacks[id] = BigInt(chips);
     } else if (event.amount !== undefined) {
       const chips = BigInt(event.amount);
-      frame.stacks[event.id] -= chips;
+      frame.stacks[event.playerId] -= chips;
       frame.pot += chips;
-      frame.statuses[event.id] = event.allIn ? 'ALL_IN' : event.kind;
+      frame.statuses[event.playerId] = event.allIn ? 'ALL_IN' : event.kind;
       if (event.kind === 'SMALL_BLIND' || event.kind === 'BIG_BLIND') {
-        frame.blinds[event.id] = event.kind;
+        frame.blinds[event.playerId] = event.kind;
       }
     } else if (event.kind === 'DEAL') {
       frame.board = event.board;
@@ -34,9 +34,9 @@ export function replayAt(events, index) {
         frame.pot -= creditedChips;
       }
     } else if (event.cards || event.kind === 'MUCKED') {
-      frame.visibility[event.id] = event.kind;
-      if (event.cards) frame.shown[event.id] = event.cards;
-      if (event.category) frame.categories[event.id] = event.category;
+      frame.visibility[event.playerId] = event.kind;
+      if (event.cards) frame.shown[event.playerId] = event.cards;
+      if (event.category) frame.categories[event.playerId] = event.category;
     }
   }
   return frame;
@@ -67,16 +67,26 @@ export function runoutEvents(events, boardSize) {
   return end < 0 ? events : events.slice(0,end);
 }
 
-// Positions follow dealt seats clockwise. A player's physical chair never changes.
-export function handPositions(players, opening) {
-  if (!opening) return {};
-  const dealt = players.filter(p => opening.dealt.includes(p.id))
-    .sort((a,b) => a.seat - b.seat);
-  const button = dealt.findIndex(p => p.seat === opening.dealer);
-  const order = [...dealt.slice(button), ...dealt.slice(0,button)];
-  const names = {
-    2: ['BTN/SB','BB'], 3: ['BTN','SB','BB'], 4: ['BTN','SB','BB','CO'],
-    5: ['BTN','SB','BB','HJ','CO'], 6: ['BTN','SB','BB','UTG','HJ','CO'],
-  }[order.length] || [];
-  return Object.fromEntries(order.map((player,i) => [player.id,names[i]]));
+export function runoutBoardSizes(events, from) {
+  const deals = events.filter(event => event.kind === 'DEAL' && event.board.length > from);
+  return [from, ...deals.map(event => event.board.length)];
+}
+
+function statusDuringRunout(player, frame) {
+  const id = player.playerId;
+  if (player.status === 'DEPARTED' || !frame.dealt.includes(id)) return player.status;
+  if (frame.statuses[id] === 'FOLD') return 'FOLDED';
+  return frame.statuses[id] === 'ALL_IN' ? 'ALL_IN' : 'ACTIVE';
+}
+
+export function runoutView(game, boardSize) {
+  const events = runoutEvents(game.events, boardSize);
+  const frame = replayAt(events, events.length - 1);
+  const visibility = Object.fromEntries(frame.dealt.map(id => [id, frame.visibility[id] || 'HIDDEN']));
+  const players = game.players.map(player => ({
+    ...player, status: statusDuringRunout(player, frame),
+    stack: String(frame.stacks[player.playerId]), round: '0',
+  }));
+  return { ...game, board: frame.board, phase: frame.street, result: '', actor: -1, paid: false,
+    shown: frame.shown, visibility, categories: frame.categories, events, players, pot: String(frame.pot) };
 }

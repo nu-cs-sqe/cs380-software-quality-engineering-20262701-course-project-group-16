@@ -1,35 +1,38 @@
 package desktop;
 
-import application.AuthenticatedProfile;
-import application.BuyInLimits;
-import application.TableAccountStore;
+import application.*;
 import com.google.gson.JsonElement;
 import domain.model.GameConfig;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /** Resolves lobby choices into the funded human seats used to start a table. */
 final class DesktopLobby {
     private final Map<Integer, AuthenticatedProfile> humans = new LinkedHashMap<>();
     private final Map<String, Long> buyIns = new LinkedHashMap<>();
 
-    static DesktopLobby read(DesktopRequest request, DesktopAccounts accounts,
-            boolean includeDrafts) {
+    static DesktopLobby forPreview(DesktopRequest request, DesktopAccounts accounts) {
         DesktopLobby roster = new DesktopLobby();
         for (JsonElement value : request.array("seats")) {
             DesktopRequest seat = new DesktopRequest(value);
-            if (seat.has("buyIn") || !includeDrafts) {
+            if (seat.has("buyIn")) {
                 roster.add(seat, accounts);
             }
         }
         return roster;
     }
 
+    static DesktopLobby forStart(DesktopRequest request, DesktopAccounts accounts) {
+        DesktopLobby roster = new DesktopLobby();
+        for (JsonElement value : request.array("seats")) {
+            DesktopRequest seat = new DesktopRequest(value);
+            roster.add(seat, accounts);
+        }
+        return roster;
+    }
+
     private void add(DesktopRequest seat, DesktopAccounts accounts) {
-        String id = seat.text("id");
+        String id = seat.text("accountId");
         int index = availableSeat(seat);
         if (buyIns.containsKey(id)) {
             throw new IllegalArgumentException("Choose each account only once.");
@@ -57,7 +60,8 @@ final class DesktopLobby {
         List<Map<String, Object>> seats = new ArrayList<>();
         humans.forEach((index, player) -> {
             String id = player.getProfile().getProfileId();
-            seats.add(Map.of("seat", index, "id", id, "buyIn", Long.toString(buyIns.get(id))));
+            String buyIn = Long.toString(buyIns.get(id));
+            seats.add(Map.of("seat", index, "accountId", id, "buyIn", buyIn));
         });
         return Map.of("seats", seats, "capacity", GameConfig.SEAT_COUNT,
                 "bots", GameConfig.SEAT_COUNT - seats.size(), "canStart", !seats.isEmpty());

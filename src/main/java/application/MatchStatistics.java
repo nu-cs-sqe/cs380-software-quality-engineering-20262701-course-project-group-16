@@ -33,15 +33,14 @@ final class MatchStatistics {
     }
 
     MatchStatistics complete(GameState hand, Settlement paid, List<AcceptedAction> actions) {
-        Map<String, PlayStats> next = prepareCollectors(hand);
-        replayAcceptedActions(hand, actions, next);
-        completePlayers(hand, paid, actions, next);
-        return new MatchStatistics(next);
+        MatchStatistics candidate = new MatchStatistics(prepareCollectors(hand));
+        candidate.replayAcceptedActions(hand, actions);
+        candidate.completePlayers(hand, paid, actions);
+        return candidate;
     }
 
-    private static void replayAcceptedActions(GameState hand, List<AcceptedAction> actions,
-            Map<String, PlayStats> collectors) {
-        HandStatistics recorder = new HandStatistics(hand.getHandId(), collectors);
+    private void replayAcceptedActions(GameState hand, List<AcceptedAction> actions) {
+        HandStatistics recorder = new HandStatistics(hand.getHandId(), players);
         for (AcceptedAction action : actions) {
             recorder.record(action);
         }
@@ -58,19 +57,21 @@ final class MatchStatistics {
         return next;
     }
 
-    private static void completePlayers(GameState hand, Settlement paid,
-            List<AcceptedAction> actions, Map<String, PlayStats> next) {
+    private void completePlayers(GameState hand, Settlement paid, List<AcceptedAction> actions) {
         Set<String> preflopFolders = actions.stream()
                 .filter(action -> action.getStreet() == BettingStreet.PREFLOP
                         && action.getType() == ResolvedActionType.FOLD)
                 .map(AcceptedAction::getPlayerId).collect(Collectors.toSet());
         boolean contested = hand.getPlayerStates().stream()
                 .filter(PlayerState::isParticipating).count() > 1;
+        String handId = hand.getHandId();
         for (PlayerState player : hand.getPlayerStates()) {
             String id = player.getPlayer().getId();
             HandParticipation stage = participationFor(hand, player, preflopFolders, contested);
-            next.get(id).completeHand(hand.getHandId(), stage, paid.getContestedPayouts().get(id),
-                    paid.getRefunds().get(id));
+            PlayStats collector = players.get(id);
+            long contestedPayout = paid.getContestedPayouts().get(id);
+            long uncalledRefund = paid.getRefunds().get(id);
+            collector.completeHand(handId, stage, contestedPayout, uncalledRefund);
         }
     }
 
@@ -92,8 +93,12 @@ final class MatchStatistics {
         players.forEach((id, stats) -> next.put(id, stats.copy()));
         hand.players.forEach((id, stats) -> {
             PlayStats before = next.getOrDefault(id, new PlayStats());
-            next.put(id, PlayStats.fromCompleted(
-                    before.completedSnapshot().addHand(stats.completedSnapshot())));
+            CompletedStatistics previousTotals = before.completedSnapshot();
+            CompletedStatistics handTotals = stats.completedSnapshot();
+            CompletedStatistics combinedTotals = previousTotals.addHand(handTotals);
+            PlayStats updatedCollector = PlayStats.fromCompleted(combinedTotals);
+
+            next.put(id, updatedCollector);
         });
         return new MatchStatistics(next);
     }

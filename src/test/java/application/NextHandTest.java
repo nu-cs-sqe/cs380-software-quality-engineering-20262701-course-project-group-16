@@ -1,6 +1,7 @@
 package application;
 
 import domain.model.BettingProgress;
+import domain.model.Card;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
@@ -9,6 +10,8 @@ import domain.model.Player;
 import domain.model.PlayerState;
 import domain.model.PlayerStatus;
 import domain.model.PlayerType;
+import domain.model.Rank;
+import domain.model.Suit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -17,10 +20,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NextHandTest {
+    private static NextHand dealer() {
+        return new NextHand(new InitialDeal(new Random(1))::deal);
+    }
+
     @Test
     void rotatesDealerAndDealsOnlySurvivingFixedSeatsWithCarriedStacks() {
         GameState before = completed(1000, 1000, 1000, 1000, 1000, 1000);
-        GameState next = new NextHand(new Random(1)).start(before);
+        GameState next = dealer().dealNextRoster(before, before.getPlayers());
         assertEquals(1, next.getDealerSeat());
         assertEquals(2, next.getSmallBlindSeat());
         assertEquals(3, next.getBigBlindSeat());
@@ -38,16 +45,25 @@ class NextHandTest {
     @Test
     void fundedOpeningKeepsTheButtonAndContinuationRotatesIt() {
         GameState before = completed(1000, 1000, 1000, 1000, 1000, 1000);
-        NextHand dealer = new NextHand(new Random(1));
+        NextHand dealer = dealer();
         List<Player> roster = before.getPlayers();
-        GameState opening = dealer.reseat(before, roster, false);
+        GameState opening = dealer.dealOpeningRoster(before, roster);
         assertEquals(0, opening.getDealerSeat());
         assertEquals(1, opening.getSmallBlindSeat());
         assertEquals(2, opening.getBigBlindSeat());
-        GameState continuation = dealer.reseat(before, roster, true);
+        List<Card> openingSmallBlind = List.of(
+                new Card(Rank.SEVEN, Suit.SPADES), new Card(Rank.KING, Suit.DIAMONDS));
+        assertEquals(openingSmallBlind, opening.getPlayerStates().get(1).getHoleCards());
+        assertEquals(new Card(Rank.KING, Suit.CLUBS), opening.getRemainingDeck().get(0));
+
+        GameState continuation = dealer.dealNextRoster(before, roster);
         assertEquals(1, continuation.getDealerSeat());
         assertEquals(2, continuation.getSmallBlindSeat());
         assertEquals(3, continuation.getBigBlindSeat());
+        List<Card> nextSmallBlind = List.of(
+                new Card(Rank.FIVE, Suit.SPADES), new Card(Rank.ACE, Suit.DIAMONDS));
+        assertEquals(nextSmallBlind, continuation.getPlayerStates().get(2).getHoleCards());
+        assertEquals(new Card(Rank.JACK, Suit.CLUBS), continuation.getRemainingDeck().get(0));
     }
 
     @Test
@@ -56,7 +72,7 @@ class NextHandTest {
         List<Player> roster = new ArrayList<>(before.getPlayers());
         java.util.Collections.reverse(roster);
 
-        GameState next = new NextHand(new Random(1)).reseat(before, roster, false);
+        GameState next = dealer().dealOpeningRoster(before, roster);
 
         PlayerState small = next.getPlayerStates().get(1);
         PlayerState big = next.getPlayerStates().get(2);
@@ -74,7 +90,8 @@ class NextHandTest {
 
     @Test
     void headsUpShortSmallBlindRunsOutWithoutInventingAnAction() {
-        GameState next = new NextHand(new Random(1)).start(completed(5995, 0, 0, 5, 0, 0));
+        GameState paid = completed(5995, 0, 0, 5, 0, 0);
+        GameState next = dealer().dealNextRoster(paid, paid.getPlayers());
         assertEquals(3, next.getDealerSeat());
         assertEquals(3, next.getSmallBlindSeat());
         assertEquals(0, next.getBigBlindSeat());
@@ -89,7 +106,8 @@ class NextHandTest {
 
     @Test
     void loneActiveSmallBlindStillRespondsToShortAllInBigBlind() {
-        GameState next = new NextHand(new Random(1)).start(completed(15, 0, 0, 5985, 0, 0));
+        GameState paid = completed(15, 0, 0, 5985, 0, 0);
+        GameState next = dealer().dealNextRoster(paid, paid.getPlayers());
         assertEquals(3, next.getCurrentActorSeat().orElseThrow());
         assertEquals(15, next.getCurrentBet());
         assertTrue(next.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
@@ -97,17 +115,18 @@ class NextHandTest {
     }
 
     @Test
-    void refusesUnfinishedHandAndFinishedMatch() {
-        NextHand service = new NextHand(new Random(1));
+    void cannotAssignPositionsWithOnlyOneFundedSeat() {
+        NextHand service = dealer();
+        GameState paid = completed(6000, 0, 0, 0, 0, 0);
         assertThrows(IllegalStateException.class,
-                () -> service.start(new domain.model.GameSetup().create(1)));
-        assertThrows(IllegalStateException.class, () -> service.start(completed(6000, 0, 0, 0, 0, 0)));
+                () -> service.dealNextRoster(paid, paid.getPlayers()));
     }
 
     private static GameState completed(long... stacks) {
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
-            players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN, stacks[seat]),
+            players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN,
+                    stacks[seat]),
                     stacks[seat] == 0 ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE,
                     List.of(), 0, 0));
         }

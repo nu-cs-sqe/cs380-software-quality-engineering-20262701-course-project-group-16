@@ -1,0 +1,4 @@
+CREATE TRIGGER skip_receipt BEFORE INSERT ON settled_hands
+BEGIN
+    SELECT RAISE(IGNORE);
+END

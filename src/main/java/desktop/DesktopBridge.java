@@ -1,59 +1,53 @@
 package desktop;
 
-import application.AuthenticatedProfile;
-import application.ProfileService;
-import application.RecoveryOutcome;
-import application.RecoveryService;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParseException;
-import com.google.gson.Strictness;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import application.*;
+import com.google.gson.*;
+import java.io.*;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
-import java.time.Clock;
-import java.time.Instant;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
 import java.util.function.Supplier;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ThreadLocalRandom;
 import persistence.SqliteProfileRepository;
 
 /** One process-local session, accessed serially through the desktop shell's private pipes. */
 final class DesktopBridge {
-    private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
+    private final Gson json = new GsonBuilder().setStrictness(Strictness.STRICT).create();
     private final DesktopAccounts accounts;
     private final DesktopRecovery recovery;
     private final DesktopTable table;
     private final ProfileService profiles;
 
-    DesktopBridge(Path directory) {
-        this(directory, Instant::now);
-    }
-
-    DesktopBridge(Path directory, Supplier<Instant> now) {
+    DesktopBridge(Path directory, Supplier<Instant> now, BotScheduler scheduler,
+            Executor storage, Executor owner) {
         SqliteProfileRepository store = new SqliteProfileRepository(directory);
         profiles = new ProfileService(store);
         accounts = new DesktopAccounts(profiles, now);
         recovery = new DesktopRecovery(new RecoveryService(profiles, store,
                 Clock.systemDefaultZone(), ThreadLocalRandom.current().nextLong()));
-        table = new DesktopTable(profiles, store, accounts);
+        table = new DesktopTable(profiles, store, accounts, scheduler, storage, owner);
+    }
+
+    void close() {
+        table.stop();
     }
 
     String respond(String line) {
         try {
             Object data = dispatch(parse(line));
-            return JSON.toJson(Map.of("ok", true, "data", data));
+            return json.toJson(Map.of("ok", true, "data", data));
         } catch (JsonParseException malformed) {
             return error("Enter a valid JSON request.");
         } catch (IOException | UncheckedIOException | GeneralSecurityException unavailable) {
             return error("Could not complete the local account operation.");
         } catch (ArithmeticException outsideRange) {
             return error("The amount is outside the supported range.");
+        } catch (DesktopTable.StaleCommand stale) {
+            return json.toJson(Map.of("ok", false, "error", stale.getMessage(),
+                    "code", "STALE_COMMAND"));
         } catch (DesktopAccounts.AuthenticationRequired required) {
-            return JSON.toJson(Map.of(
+            return json.toJson(Map.of(
                     "ok", false, "error", required.getMessage(), "code", "AUTH_REQUIRED"));
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             return error(Optional.ofNullable(invalid.getMessage()).orElse("Invalid request."));
@@ -62,14 +56,14 @@ final class DesktopBridge {
         }
     }
 
-    private static DesktopRequest parse(String line) {
-        JsonElement parsed = Optional.ofNullable(JSON.fromJson(line, JsonElement.class))
+    private DesktopRequest parse(String line) {
+        JsonElement parsed = Optional.ofNullable(json.fromJson(line, JsonElement.class))
                 .orElseThrow(() -> new IllegalArgumentException("A request is required."));
         return new DesktopRequest(parsed);
     }
 
-    private static String error(String message) {
-        return JSON.toJson(Map.of("ok", false, "error", message));
+    private String error(String message) {
+        return json.toJson(Map.of("ok", false, "error", message));
     }
 
     private Object dispatch(DesktopRequest request) throws IOException, GeneralSecurityException {
@@ -78,15 +72,15 @@ final class DesktopBridge {
             case "profiles":
                 return accounts.list();
             case "register":
-                return accounts.authenticate(request, true);
+                return accounts.register(request);
             case "login":
-                return accounts.authenticate(request, false);
+                return accounts.login(request);
             case "overview":
-                return accounts.overview(accounts.require(request.text("id")));
+                return accounts.overview(accounts.require(request.text("accountId")));
             case "logout":
-                return logout(request.text("id"));
+                return logout(request.text("accountId"));
             case "recovery":
-                return recovery.begin(accounts.require(request.text("id")), request.text("locale"));
+                return recovery.begin(accounts.require(request.text("accountId")));
             case "claim":
                 return claim(request);
             case "lobby":
@@ -96,7 +90,9 @@ final class DesktopBridge {
             case "start":
                 return table.start(request);
             case "state":
-                return table.state();
+                return table.observe(request);
+            case "openTable":
+                return table.openTable();
             case "hide":
                 return table.hide();
             default:
@@ -114,7 +110,7 @@ final class DesktopBridge {
     }
 
     private Map<String, Object> claim(DesktopRequest request) throws IOException {
-        String id = request.text("id");
+        String id = request.text("accountId");
         AuthenticatedProfile account = accounts.require(id);
         table.requireRecoverable(id);
         RecoveryOutcome outcome = recovery.claim(account, request);

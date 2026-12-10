@@ -48,9 +48,6 @@ public final class PlayerState {
             throw new IllegalArgumentException(
                 "An all-in player has zero remaining chips and a commitment.");
         }
-        if (status == PlayerStatus.DEPARTED && (hand != 0 || !cards.isEmpty())) {
-            throw new IllegalArgumentException("A departed seat has no new commitments or cards.");
-        }
         if (status == PlayerStatus.ELIMINATED && (chips != 0 || hand != 0 || !cards.isEmpty())) {
             throw new IllegalArgumentException(
                 "An eliminated seat has no chips, commitments or cards.");
@@ -84,15 +81,9 @@ public final class PlayerState {
 
     PlayerState afterSettlement(long credited) {
         long chips = Math.addExact(player.getChipStack(), credited);
-        return new PlayerState(player.withChipStack(chips), statusAfterSettlement(chips),
+        PlayerStatus settledStatus = chips == 0 ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE;
+        return new PlayerState(player.withChipStack(chips), settledStatus,
                 chips == 0 ? List.of() : holeCards, 0, 0);
-    }
-
-    private PlayerStatus statusAfterSettlement(long chips) {
-        if (status == PlayerStatus.DEPARTED) {
-            return PlayerStatus.DEPARTED;
-        }
-        return chips == 0 ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE;
     }
 
     public Player getPlayer() { return player; }
@@ -102,7 +93,7 @@ public final class PlayerState {
     public long getHandContribution() { return handContribution; }
     /** Whether this seat takes part in dealing and assigning hand positions. */
     public boolean isDealtSeat() {
-        return status != PlayerStatus.ELIMINATED && status != PlayerStatus.DEPARTED;
+        return status != PlayerStatus.ELIMINATED;
     }
     public boolean canAct() { return status == PlayerStatus.ACTIVE; }
     public boolean isParticipating() {

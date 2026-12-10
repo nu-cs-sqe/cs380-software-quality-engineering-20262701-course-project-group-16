@@ -1,5 +1,7 @@
 # Localizations BVA
 
+> Historical test evidence for the retired implementation. See the [current test index](README.md).
+
 The catalog is a non-view service. All cases use real UTF-8 property streams and
 MessageFormat; no localization framework is mocked. A small in-memory resource
 loader isolates malformed configuration without altering application resources.

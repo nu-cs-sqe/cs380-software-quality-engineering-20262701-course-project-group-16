@@ -1,9 +1,6 @@
 package desktop;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonPrimitive;
+import com.google.gson.*;
 import java.util.Optional;
 
 /** Validates untrusted JSON types before passing values to the application. */

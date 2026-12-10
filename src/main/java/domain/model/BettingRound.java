@@ -15,7 +15,7 @@ final class BettingRound {
     private final long lastFullRaiseSize;
     private final boolean fullWager;
 
-    private BettingRound(GameState before, AcceptedAction action) {
+    BettingRound(GameState before, AcceptedAction action) {
         this.previous = before.getBettingProgress();
         this.action = action;
         ResolvedActionType type = action.getType();
@@ -32,12 +32,7 @@ final class BettingRound {
         }
     }
 
-    static BettingProgress after(GameState before, List<PlayerState> players,
-            AcceptedAction action) {
-        return new BettingRound(before, action).nextProgress(players);
-    }
-
-    private BettingProgress nextProgress(List<PlayerState> players) {
+    BettingProgress nextProgress(List<PlayerState> players) {
         List<PlayerState> active = players.stream().filter(PlayerState::canAct)
                 .collect(Collectors.toList());
         Map<String, Long> decisions = lastDecisionTargets(active);

@@ -6,14 +6,14 @@ Grouped assertions exercise the public getters at the stated boundary; no mutabl
 | ID | Public methods | State/input boundary | Expected result | Implemented |
 | --- | --- | --- | --- | --- |
 | GU-01 | GameSetup(); create | Default settings and two humans | Six seats; 6000 total; 30 pot; dealer within occupied seats | Yes |
-| GU-04 | create | -1 human players | IllegalArgumentException; no randomness consumed | Yes |
-| GU-05 | create | 0 human players | IllegalArgumentException; no randomness consumed | Yes |
-| GU-06 | create | 7 human players | IllegalArgumentException; no randomness consumed | Yes |
-| GU-07 | create | 2147483647 human players | IllegalArgumentException; no randomness consumed | Yes |
-| GU-08 | create | 1 humans at valid boundary | Humans occupy first seats; bots fill exactly six; unique IDs and seats | Yes |
-| GU-09 | create | 2 humans at valid boundary | Humans occupy first seats; bots fill exactly six; unique IDs and seats | Yes |
-| GU-10 | create | 5 humans at valid boundary | Humans occupy first seats; bots fill exactly six; unique IDs and seats | Yes |
-| GU-11 | create | 6 humans at valid boundary | Humans occupy first seats; bots fill exactly six; unique IDs and seats | Yes |
+| GU-04 | create | Selected physical seat -1 | IllegalArgumentException; no randomness consumed | Yes |
+| GU-05 | create | Empty set of human seats | IllegalArgumentException; no randomness consumed | Yes |
+| GU-06 | create | Seven selected human seats on a six-seat table | IllegalArgumentException; no randomness consumed | Yes |
+| GU-07 | create | Selected physical seat 2147483647 | IllegalArgumentException; no randomness consumed | Yes |
+| GU-08 | create | Seat 0 selected | Humans occupy the selected seats, bots fill the remaining seats, and all six IDs and seats are unique | Yes |
+| GU-09 | create | Seats 0 and 1 selected | Humans occupy the selected seats, bots fill the remaining seats, and all six IDs and seats are unique | Yes |
+| GU-10 | create | Seats 0 through 4 selected | Humans occupy the selected seats, bots fill the remaining seats, and all six IDs and seats are unique | Yes |
+| GU-11 | create | All six seats selected | Humans occupy the selected seats, bots fill the remaining seats, and all six IDs and seats are unique | Yes |
 | GU-12 | create | Exact shared example: six players; dealer 0; 1000 chips; blinds 10/20 | SB seat1=990; BB seat2=980; actor3; bet/raise20; pot30; total6000 | Yes |
 | GU-13 | create | Dealer source selects occupied-seat index 0 | One bounded draw over all six seats; correct wrapped roles | Yes |
 | GU-14 | create | Dealer source selects occupied-seat index 1 | One bounded draw over all six seats; correct wrapped roles | Yes |
@@ -43,13 +43,11 @@ inspection permissions and the opening public blind records. SeatOrder tests
 cover skipped seats and the heads-up button/small-blind exception.
 
 `GameSetupTest.rejectsSelectedSeatsImmediatelyOutsideTheTableBeforeChoosingADealer`
-passes seat -1 and seat 6 directly to the selected-seat overload. Both requests
+passes seat -1 and seat 6 directly to the `create(Set<Integer>)`. Both requests
 are rejected before the random dealer is drawn. The existing valid-seat cases
 cover the legal endpoints, seats 0 and 5.
 
-`GameSetupTest.firstSeatsAcceptsExactlyOneThroughSixHumans` exercises the
-direct count-to-seat operation at 0, 1, 6 and 7. At 1 and 6 the returned set
-contains exactly the chosen first seats. At 0 and 7 the operation fails before
-producing a seat set. `GU_07` still rejects the largest integer count.
-`selectedSeatOverloadRejectsAnAllBotTableBeforeDrawingTheDealer` covers an
-explicit empty selection and confirms the dealer draw never happens.
+`GU_05`, `GU_08`, `GU_11` and `GU_06` cover selections of 0, 1, 6 and 7 human seats.
+The empty and oversized selections fail before the dealer draw. The valid endpoints
+produce one human and five bots, or six humans. `GU_07` checks a set containing an
+out-of-range seat at `Integer.MAX_VALUE`.

@@ -150,7 +150,8 @@ public final class PlayStats {
         }
         validateCompletion(participation, contestedShowdownPayout, uncalledBetRefund);
         HandTally hand = summarizeHand(participation, contestedShowdownPayout);
-        commitCompletedHand(activeId, addToLifetimeTotals(hand));
+        long[] totalsAfterHand = addToLifetimeTotals(hand);
+        commitCompletedHand(activeId, totalsAfterHand);
     }
 
     private long[] addToLifetimeTotals(HandTally hand) {

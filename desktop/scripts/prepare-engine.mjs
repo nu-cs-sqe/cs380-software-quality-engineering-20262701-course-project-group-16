@@ -34,7 +34,7 @@ for (const file of readdirSync(lib)) {
 }
 for (const file of jars) cpSync(path.join(distribution, file), path.join(lib,file));
 
-const modules = 'java.base,java.sql,java.desktop,java.naming,java.management,jdk.crypto.ec,jdk.unsupported';
+const modules = 'java.base,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.unsupported';
 const runtime = path.join(stage, 'runtime');
 const stamp = path.join(stage, 'runtime-version');
 const version = readFileSync(path.join(runtimeJdk, 'release'), 'utf8') + modules;

@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
-/** Combines table setup and dealing into the first preflop state of a new match. */
+/** Supplies the seat setup and card dealer for a funded session. */
 public final class GameInitializer {
     private final Function<Set<Integer>, GameState> createTable;
     private final UnaryOperator<GameState> dealCards;
@@ -33,18 +33,11 @@ public final class GameInitializer {
         this.dealCards = dealCards;
     }
 
-    /**
-     * Starts a new six-seat match, dealing two rounds clockwise after the dealer.
-     * Returns a PREFLOP state with two cards per player.
-     * Each call starts a separate match, which does not reuse state from a previous call.
-     * @throws IllegalArgumentException unless humanCount is between one and six
-     */
-    public GameState start(int humanCount) {
-        return start(GameSetup.firstSeats(humanCount));
+    GameState prepareTable(Set<Integer> humanSeats) {
+        return createTable.apply(humanSeats);
     }
 
-    public GameState start(Set<Integer> humanSeats) {
-        GameState table = createTable.apply(humanSeats);
-        return dealCards.apply(table);
+    GameState deal(GameState fundedTable) {
+        return dealCards.apply(fundedTable);
     }
 }

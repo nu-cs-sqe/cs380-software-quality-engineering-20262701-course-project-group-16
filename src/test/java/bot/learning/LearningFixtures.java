@@ -5,10 +5,12 @@ import java.util.Set;
 
 final class LearningFixtures {
     static final StatsContext NONE = new StatsContext(PreflopRaiseType.NONE, false, false, false);
-    static DecisionContext context(BettingStreet street, boolean position, ResolvedActionType... choices) {
+    static DecisionContext context(BettingStreet street, boolean position,
+            ResolvedActionType... choices) {
         return new DecisionContext(street, Set.of(choices), position);
     }
-    static AcceptedAction action(String player, BettingStreet street, ResolvedActionType type, StatsContext stats) {
+    static AcceptedAction action(String player, BettingStreet street, ResolvedActionType type,
+            StatsContext stats) {
         long added = type == ResolvedActionType.CHECK || type == ResolvedActionType.FOLD ? 0 : 20;
         return new AcceptedAction("hand", player, street, type, added, added, false, stats);
     }

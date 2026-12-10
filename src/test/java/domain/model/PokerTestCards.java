@@ -12,8 +12,9 @@ final class PokerTestCards {
         String ranks = "23456789TJQKA";
         String suits = "CDHS";
         for (String token : text.split(" ")) {
-            result.add(new Card(Rank.values()[ranks.indexOf(token.charAt(0))],
-                    Suit.values()[suits.indexOf(token.charAt(1))]));
+            Rank rank = Rank.values()[ranks.indexOf(token.charAt(0))];
+            Suit suit = Suit.values()[suits.indexOf(token.charAt(1))];
+            result.add(new Card(rank, suit));
         }
         return result;
     }

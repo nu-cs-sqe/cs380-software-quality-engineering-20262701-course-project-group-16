@@ -164,7 +164,7 @@ public final class BettingEngine {
         int seat = actor.getPlayer().getSeat();
         List<PlayerState> players = new ArrayList<>(before.getPlayerStates());
         players.set(seat, actor.afterAction(accepted));
-        BettingProgress progress = BettingRound.after(before, players, accepted);
+        BettingProgress progress = new BettingRound(before, accepted).nextProgress(players);
         GameState after = GameState.create(before.getConfig(), before.getHandId(),
                 before.getPhase(), players, before.getPositions(),
                 nextActorAfter(before, players, progress, seat),

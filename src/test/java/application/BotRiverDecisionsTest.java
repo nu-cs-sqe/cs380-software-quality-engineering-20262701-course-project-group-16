@@ -4,6 +4,7 @@ import bot.BotEstimateValues;
 import bot.EquityPot;
 import bot.EquityRequest;
 import bot.policy.BotPersonality;
+import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingEngine;
 import domain.model.BettingProgress;
@@ -108,7 +109,7 @@ class BotRiverDecisionsTest {
         EquityRequest scenario = EquityRequest.fromView(captured.getView(), pots, 1);
         BotTurn turn = replaceScenario(captured, scenario, refund, captured.getPersonality());
         assertEquals(expected,
-                BotRiverDecision.actionForKnownOutcome(turn, Outcome.GUARANTEED_LOSS));
+                new BotRiverDecision(turn).actionForKnownOutcome(Outcome.GUARANTEED_LOSS));
     }
 
     private static void assertLockedDecision(BotTurn turn, ActionType expected, long seed) {
@@ -119,7 +120,7 @@ class BotRiverDecisionsTest {
                     draws.incrementAndGet();
                     return random.nextDouble();
                 });
-        var decision = bot.decide(turn, () -> false);
+        ActionRequest decision = bot.decide(turn, () -> false);
         assertEquals(HERO, decision.getPlayerId());
         assertEquals(expected, decision.getType());
         assertTrue(decision.getTargetAmount().isEmpty());

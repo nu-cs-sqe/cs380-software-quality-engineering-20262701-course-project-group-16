@@ -2,6 +2,7 @@ package application;
 
 import bot.MonteCarloEquityEstimator;
 import bot.UniformDealSampler;
+import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingProgress;
@@ -95,15 +96,14 @@ class BotRiverIntegrationTest {
         ActionRequest decision = bot.decide(turn, () -> false);
         assertEquals(ActionType.CALL, decision.getType());
         assertTrue(session.applyBotDecision(turn, decision));
-        var accepted = session.getAcceptedActions().get(session.getAcceptedActions().size() - 1);
+        AcceptedAction accepted =
+                session.getAcceptedActions().get(session.getAcceptedActions().size() - 1);
         assertEquals(cost, accepted.getChipsAdded());
         assertTrue(accepted.becameAllIn());
     }
 
     private static SetupSession facingRiverAllIn() {
-        GameInitializer initializer = new GameInitializer(seats -> firstDeal(), state -> state);
-        SetupSession session = new SetupSession(initializer);
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(firstDeal());
         foldWeakBotBeforeTheFlop(session);
         for (String caller : List.of(HUMAN, BOT_5, BOT_6, BOT_1)) {
             act(session, caller, ActionType.CALL);

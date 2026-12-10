@@ -1,5 +1,7 @@
 package domain.model;
 
+import static application.FundedTableFixture.dealtHand;
+
 import application.GameInitializer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -69,7 +71,8 @@ class StreetAdvancementTest {
         } else {
             assertEquals(1, after.getCurrentActorSeat().orElseThrow());
             assertEquals(FoundationFixtures.allIds(), after.getBettingProgress().getPlayersToAct());
-            assertEquals(FoundationFixtures.allIds(), after.getBettingProgress().getPlayersAllowedToRaise());
+            assertEquals(FoundationFixtures.allIds(),
+                    after.getBettingProgress().getPlayersAllowedToRaise());
         }
         assertEquals(original, snapshot(before));
     }
@@ -101,11 +104,13 @@ class StreetAdvancementTest {
         if (sufficient) {
             GameState after = engine.advanceStreet(before);
             assertEquals(available - consumed, after.getRemainingDeck().size(), caseId);
-            assertEquals(before.getRemainingDeck().subList(consumed, available), after.getRemainingDeck());
+            assertEquals(before.getRemainingDeck().subList(consumed, available),
+                    after.getRemainingDeck());
             assertFalse(after.getCommunityCards().contains(before.getRemainingDeck().get(0)));
             assertEquals(6000, after.getTotalChips());
         } else {
-            assertThrows(IllegalArgumentException.class, () -> engine.advanceStreet(before), caseId);
+            assertThrows(IllegalArgumentException.class, () -> engine.advanceStreet(before),
+                    caseId);
         }
         assertEquals(original, snapshot(before));
     }
@@ -114,7 +119,8 @@ class StreetAdvancementTest {
     @ValueSource(ints = {1, 6})
     void aPendingDecisionPreventsAdvancement(int pending) {
         Random dealer = new SeatZeroRandom();
-        GameState state = new GameInitializer(new GameConfig(), dealer, new Random(7)).start(2);
+        GameInitializer opening = new GameInitializer(new GameConfig(), dealer, new Random(7));
+        GameState state = dealtHand(opening, Set.of(0, 1));
         if (pending == 1) {
             for (int seat : new int[]{3, 4, 5, 0, 1}) {
                 state = engine.apply(state, new ActionRequest(state.getPlayers().get(seat).getId(),
@@ -189,10 +195,12 @@ class StreetAdvancementTest {
 
         assertEquals(4, after.getCurrentActorSeat().orElseThrow());
         assertEquals(Set.of("p0", "p4", "p5"), after.getBettingProgress().getPlayersToAct());
-        assertEquals(Set.of("p0", "p4", "p5"), after.getBettingProgress().getPlayersAllowedToRaise());
+        assertEquals(Set.of("p0", "p4", "p5"),
+                after.getBettingProgress().getPlayersAllowedToRaise());
         assertEquals(6, after.getPlayers().size());
         for (int seat = 0; seat < 6; seat++) {
-            assertEquals(before.getPlayerStates().get(seat).getStatus(), after.getPlayerStates().get(seat).getStatus());
+            assertEquals(before.getPlayerStates().get(seat).getStatus(),
+                    after.getPlayerStates().get(seat).getStatus());
             assertEquals(before.getCommittedChips(seat), after.getCommittedChips(seat));
             assertEquals(0, after.getPlayerStates().get(seat).getRoundContribution());
         }
@@ -242,7 +250,8 @@ class StreetAdvancementTest {
         assertTrue(after.getCurrentActorId().isEmpty());
         assertTrue(after.getBettingProgress().getPlayersToAct().isEmpty());
         assertTrue(after.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
-        assertEquals(6, after.getPlayerStates().stream().filter(PlayerState::isParticipating).count());
+        assertEquals(6, after.getPlayerStates().stream()
+                .filter(PlayerState::isParticipating).count());
         assertEquals(active, after.getPlayerStates().stream().filter(PlayerState::canAct).count());
         assertEquals(120, after.getPot());
         assertEquals(active == 0 ? 120 : 6000, after.getTotalChips());
@@ -302,11 +311,14 @@ class StreetAdvancementTest {
                 state.getConfig().getBigBlind(), state.getDealerSeat(), state.getSmallBlindSeat(),
                 state.getBigBlindSeat(), state.getCurrentActorId(), state.getCommunityCards(),
                 state.getRemainingDeck(), state.getCurrentBet(), state.getLastFullRaiseSize(),
-                state.getBettingProgress().getPlayersToAct(), state.getBettingProgress().getPlayersAllowedToRaise()));
+                state.getBettingProgress().getPlayersToAct(),
+                    state.getBettingProgress().getPlayersAllowedToRaise()));
         for (PlayerState player : state.getPlayerStates()) {
             values.add(List.of(player.getPlayer().getId(), player.getPlayer().getSeat(),
-                    player.getPlayer().getType(), player.getPlayer().getChipStack(), player.getStatus(),
-                    player.getHoleCards(), player.getRoundContribution(), player.getHandContribution()));
+                    player.getPlayer().getType(), player.getPlayer().getChipStack(),
+                        player.getStatus(),
+                    player.getHoleCards(), player.getRoundContribution(),
+                        player.getHandContribution()));
         }
         return values;
     }

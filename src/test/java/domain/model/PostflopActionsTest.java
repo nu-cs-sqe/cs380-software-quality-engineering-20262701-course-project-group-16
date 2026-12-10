@@ -24,7 +24,8 @@ class PostflopActionsTest {
     })
     void zeroCostActionsPreserveChipsAndReportTheActualStreet(String id, GamePhase phase,
             ActionType type, BettingStreet street, PlayerStatus status) {
-        GameState before = PostflopFixtures.build(PostflopFixtures.street(phase), new BettingHistory());
+        GameState before = PostflopFixtures.build(PostflopFixtures.street(phase),
+                new BettingHistory());
         List<Object> original = PostflopFixtures.snapshot(before);
 
         BettingResult result = act(before, 1, type);
@@ -48,9 +49,12 @@ class PostflopActionsTest {
             assertEquals(960, after.getPlayers().get(seat).getChipStack());
             assertEquals(0, after.getPlayerStates().get(seat).getRoundContribution());
             assertEquals(40, after.getCommittedChips(seat));
-            assertEquals(before.getPlayers().get(seat).getId(), after.getPlayers().get(seat).getId());
-            assertEquals(before.getPlayers().get(seat).getType(), after.getPlayers().get(seat).getType());
-            assertEquals(before.getPlayerStates().get(seat).getHoleCards(), after.getPlayerStates().get(seat).getHoleCards());
+            assertEquals(before.getPlayers().get(seat).getId(),
+                    after.getPlayers().get(seat).getId());
+            assertEquals(before.getPlayers().get(seat).getType(),
+                    after.getPlayers().get(seat).getType());
+            assertEquals(before.getPlayerStates().get(seat).getHoleCards(),
+                    after.getPlayerStates().get(seat).getHoleCards());
         }
         assertAction(result.getAcceptedAction(), before, street,
                 type == ActionType.CHECK ? ResolvedActionType.CHECK : ResolvedActionType.FOLD, 0);
@@ -64,7 +68,8 @@ class PostflopActionsTest {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(phase);
         PostflopFixtures.contribution(fixture, 0, 20);
         PostflopFixtures.contribution(fixture, 1, 20 - owed);
-        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState before = PostflopFixtures.build(fixture, new BettingHistory());
         List<Object> original = PostflopFixtures.snapshot(before);
 
@@ -79,7 +84,8 @@ class PostflopActionsTest {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(phase);
         PostflopFixtures.contribution(fixture, 0, 20);
         PostflopFixtures.contribution(fixture, 1, 10);
-        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState before = PostflopFixtures.build(fixture, new BettingHistory());
         List<Object> original = PostflopFixtures.snapshot(before);
 
@@ -102,7 +108,8 @@ class PostflopActionsTest {
     @ParameterizedTest(name = "BE-PF05-{0}-{1}: reject an out-of-turn action")
     @CsvSource({"FLOP,CHECK", "FLOP,FOLD", "TURN,CHECK", "TURN,FOLD", "RIVER,CHECK", "RIVER,FOLD"})
     void postflopActionsStillRequireTheCorrectTurn(GamePhase phase, ActionType type) {
-        GameState before = PostflopFixtures.build(PostflopFixtures.street(phase), new BettingHistory());
+        GameState before = PostflopFixtures.build(PostflopFixtures.street(phase),
+                new BettingHistory());
         List<Object> original = PostflopFixtures.snapshot(before);
 
         assertThrows(IllegalArgumentException.class, () -> act(before, 4, type));
@@ -144,7 +151,8 @@ class PostflopActionsTest {
         assertTrue(after.getCurrentActorId().isEmpty());
         assertTrue(after.getBettingProgress().getPlayersToAct().isEmpty());
         assertTrue(after.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
-        assertEquals(1, after.getPlayerStates().stream().filter(PlayerState::isParticipating).count());
+        assertEquals(1, after.getPlayerStates().stream()
+                .filter(PlayerState::isParticipating).count());
         assertEquals(240, after.getPot());
         assertEquals(960, after.getPlayers().get(0).getChipStack());
         assertEquals(6000, after.getTotalChips());
@@ -193,7 +201,8 @@ class PostflopActionsTest {
     @Test
     @DisplayName("BE-PF10: an unknown postflop player cannot act")
     void anUnknownPlayerCannotAct() {
-        GameState before = PostflopFixtures.build(PostflopFixtures.street(GamePhase.FLOP), new BettingHistory());
+        GameState before = PostflopFixtures.build(PostflopFixtures.street(GamePhase.FLOP),
+                new BettingHistory());
         List<Object> original = PostflopFixtures.snapshot(before);
         assertThrows(IllegalArgumentException.class,
                 () -> engine.apply(before, new ActionRequest("unknown", ActionType.FOLD)));
@@ -207,7 +216,8 @@ class PostflopActionsTest {
                 new BettingHistory("p1", 0));
         BettingResult result = act(before, 1, type);
         assertContext(result, true, false);
-        assertEquals("p1", result.getState().getBettingHistory().getFinalPreflopAggressorId().orElseThrow());
+        assertEquals("p1", result.getState().getBettingHistory().getFinalPreflopAggressorId()
+                .orElseThrow());
         assertTrue(result.getState().getBettingHistory().getFlopCBetAmount().isEmpty());
     }
 
@@ -223,7 +233,8 @@ class PostflopActionsTest {
     @DisplayName("BE-PC03: missing betting rights prevents c-bet opportunity")
     void anAggressorWithoutBettingRightsCannotOpen() {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(GamePhase.FLOP);
-        fixture.betting = new BettingProgress(0, 20, FoundationFixtures.allIds(), Set.of("p0", "p2", "p3", "p4", "p5"));
+        fixture.betting = new BettingProgress(0, 20, FoundationFixtures.allIds(),
+                Set.of("p0", "p2", "p3", "p4", "p5"));
         GameState before = PostflopFixtures.build(fixture, new BettingHistory("p1", 0));
         assertContext(act(before, 1, ActionType.CHECK), false, false);
     }
@@ -236,7 +247,8 @@ class PostflopActionsTest {
         BettingResult result = act(before, 1, ActionType.FOLD);
         assertContext(result, false, true);
         assertEquals(ResolvedActionType.FOLD, result.getAcceptedAction().getType());
-        assertEquals("p0", result.getState().getBettingHistory().getFinalPreflopAggressorId().orElseThrow());
+        assertEquals("p0", result.getState().getBettingHistory().getFinalPreflopAggressorId()
+                .orElseThrow());
         assertEquals(20, result.getState().getBettingHistory().getFlopCBetAmount().orElseThrow());
     }
 
@@ -277,7 +289,8 @@ class PostflopActionsTest {
     void anInterveningRaiseIsNotTheOriginalContinuationBet() {
         FoundationFixtures.Fixture fixture = facingBet(GamePhase.FLOP, 20);
         PostflopFixtures.contribution(fixture, 2, 60);
-        fixture.betting = new BettingProgress(60, 40, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(60, 40, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState before = PostflopFixtures.build(fixture, new BettingHistory("p0", 20));
         assertContext(act(before, 1, ActionType.FOLD), false, false);
     }
@@ -293,7 +306,8 @@ class PostflopActionsTest {
     @ParameterizedTest(name = "BE-PC08-{0}: a historical flop c-bet creates no later-street opportunity")
     @EnumSource(value = GamePhase.class, names = {"TURN", "RIVER"})
     void aPastCBetIsNotACurrentTurnOrRiverCBet(GamePhase phase) {
-        GameState before = PostflopFixtures.build(facingBet(phase, 20), new BettingHistory("p0", 20));
+        GameState before = PostflopFixtures.build(facingBet(phase, 20),
+                new BettingHistory("p0", 20));
         assertContext(act(before, 1, ActionType.FOLD), false, false);
     }
 
@@ -313,7 +327,8 @@ class PostflopActionsTest {
     private static FoundationFixtures.Fixture facingBet(GamePhase phase, long amount) {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(phase);
         PostflopFixtures.contribution(fixture, 0, amount);
-        fixture.betting = new BettingProgress(amount, 20, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(amount, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         return fixture;
     }
 

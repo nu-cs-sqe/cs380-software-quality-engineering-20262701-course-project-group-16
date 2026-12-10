@@ -1,5 +1,7 @@
 # GamePanel localization and privacy cases
 
+> Historical test evidence for the retired implementation. See the [current test index](README.md).
+
 GamePanel is a Swing view under the course view exemption. These component tests
 exercise real SetupSession and GameInitializer instances on the event thread.
 The existing setup/privacy tests remain; only the former English-only selector

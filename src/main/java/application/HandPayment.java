@@ -4,7 +4,6 @@ import domain.model.AcceptedAction;
 import domain.model.GameState;
 import domain.model.Settlement;
 import java.util.List;
-import java.util.Optional;
 
 /** Payout and statistics for a finished hand, before publishing any session changes. */
 final class HandPayment {
@@ -20,17 +19,10 @@ final class HandPayment {
         return table.completion(paid.getState(), statistics.completedSnapshots());
     }
 
-    PreparedSettlement prepare(MatchStatistics totals, Optional<AccountTable> accounts,
-            Optional<ProfileMatch> profiles, long nextRevision) {
-        if (accounts.isPresent()) {
-            AccountTable table = accounts.orElseThrow();
-            HandCompletion completion = completionFor(table);
-            AccountTable next = table.afterPayment(completion, paid);
-            return new PreparedSettlement(paid, totals.addHand(statistics), Optional.of(next),
-                    Optional.of(completion), () -> table.save(completion), nextRevision);
-        }
-        return new PreparedSettlement(paid, totals.addHand(statistics), Optional.empty(),
-                Optional.empty(), () -> profiles.ifPresent(profile -> profile.save(statistics)),
-                nextRevision);
+    PreparedSettlement prepare(MatchStatistics totals, AccountTable table, long nextRevision) {
+        HandCompletion completion = completionFor(table);
+        AccountTable paidTable = table.afterPayment(completion, paid);
+        return new PreparedSettlement(paid, totals.addHand(statistics), paidTable,
+                completion, nextRevision);
     }
 }

@@ -17,7 +17,8 @@ class EquityRequestTest {
     private static final List<Card> HOLE = List.of(card(Rank.ACE), card(Rank.KING));
     private static final List<Card> BOARD = List.of(card(Rank.TWO), card(Rank.THREE),
             card(Rank.FOUR), card(Rank.FIVE), card(Rank.SIX));
-    private static final List<EquityPot> POTS = List.of(new EquityPot("main", 100, Set.of("hero", "p1")));
+    private static final List<EquityPot> POTS =
+            List.of(new EquityPot("main", 100, Set.of("hero", "p1")));
 
     @ParameterizedTest
     @ValueSource(ints = {0, 3, 4, 5})
@@ -44,12 +45,15 @@ class EquityRequestTest {
     void erC03RequiresTwoUniqueHoleCardsAndNoKnownDuplicates() {
         for (List<Card> holes : List.of(List.<Card>of(), List.of(HOLE.get(0)), BOARD.subList(0, 3),
                 List.of(HOLE.get(0), HOLE.get(0)))) {
-            assertThrows(IllegalArgumentException.class, () -> request(holes, List.of(), List.of("p1"), POTS, 1));
+            assertThrows(IllegalArgumentException.class,
+                    () -> request(holes, List.of(), List.of("p1"), POTS, 1));
         }
         assertThrows(IllegalArgumentException.class,
-                () -> request(HOLE, List.of(HOLE.get(0), BOARD.get(0), BOARD.get(1)), List.of("p1"), POTS, 1));
+                () -> request(HOLE, List.of(HOLE.get(0), BOARD.get(0), BOARD.get(1)), List.of("p1"),
+                    POTS, 1));
         assertThrows(IllegalArgumentException.class,
-                () -> request(HOLE, List.of(BOARD.get(0), BOARD.get(0), BOARD.get(1)), List.of("p1"), POTS, 1));
+                () -> request(HOLE, List.of(BOARD.get(0), BOARD.get(0), BOARD.get(1)),
+                    List.of("p1"), POTS, 1));
     }
     @Test
     void erC05ValidatesParticipantIdentityAndSixSeatLimit() {
@@ -59,9 +63,11 @@ class EquityRequestTest {
         }
         for (List<String> ids : List.of(List.of("hero"), List.of("p1", "p1"), List.of(" "),
                 List.of("p1", "p2", "p3", "p4", "p5", "p6"))) {
-            assertThrows(IllegalArgumentException.class, () -> request(HOLE, List.of(), ids, POTS, 1));
+            assertThrows(IllegalArgumentException.class,
+                    () -> request(HOLE, List.of(), ids, POTS, 1));
         }
-        EquityRequest six = request(HOLE, List.of(), List.of("p1", "p2", "p3", "p4", "p5"), POTS, 1);
+        EquityRequest six = request(HOLE, List.of(), List.of("p1", "p2", "p3", "p4", "p5"),
+                POTS, 1);
         assertEquals(5, six.getOpponents().size());
         assertEquals(0, request(HOLE, List.of(), List.of(),
                 List.of(new EquityPot("only", 1, Set.of("hero"))), 1).getOpponents().size());
@@ -69,7 +75,8 @@ class EquityRequestTest {
     @ParameterizedTest
     @ValueSource(ints = {-1, 0, 10001})
     void erC06RejectsUnboundedOrEmptySimulationCounts(int count) {
-        assertThrows(IllegalArgumentException.class, () -> request(HOLE, List.of(), List.of("p1"), POTS, count));
+        assertThrows(IllegalArgumentException.class,
+                () -> request(HOLE, List.of(), List.of("p1"), POTS, count));
     }
     @Test
     void erC07AcceptsTheSimulationUpperBoundaryAndPreservesImmutableInputs() {
@@ -77,8 +84,12 @@ class EquityRequestTest {
         List<Card> board = new ArrayList<>(BOARD);
         List<String> opponents = new ArrayList<>(List.of("p1"));
         List<EquityPot> pots = new ArrayList<>(POTS);
-        EquityRequest request = request(holes, board, opponents, pots, EquityRequest.MAX_SIMULATIONS);
-        holes.clear(); board.clear(); opponents.clear(); pots.clear();
+        EquityRequest request = request(holes, board, opponents, pots,
+                EquityRequest.MAX_SIMULATIONS);
+        holes.clear();
+        board.clear();
+        opponents.clear();
+        pots.clear();
         assertEquals(10000, request.getSimulations());
         assertEquals(HOLE, request.getHoleCards());
         assertEquals(BOARD, request.getBoard());
@@ -91,11 +102,20 @@ class EquityRequestTest {
     }
     @Test
     void erC08ValidatesPotsAndCountsOnlyHeroEligibleAmounts() {
-        assertThrows(IllegalArgumentException.class, () -> request(HOLE, List.of(), List.of("p1"), List.of(), 1));
-        assertThrows(IllegalArgumentException.class, () -> request(HOLE, List.of(), List.of("p1"), Collections.nCopies(7, POTS.get(0)), 1));
-        assertThrows(IllegalArgumentException.class, () -> request(HOLE, List.of(), List.of("p1"), List.of(POTS.get(0), POTS.get(0)), 1));
-        assertThrows(IllegalArgumentException.class, () -> request(HOLE, List.of(), List.of("p1"), List.of(new EquityPot("x", 1, Set.of("unknown"))), 1));
-        assertThrows(IllegalArgumentException.class, () -> request(HOLE, List.of(), List.of("p1"), List.of(new EquityPot("x", 1, Set.of("p1"))), 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> request(HOLE, List.of(), List.of("p1"), List.of(), 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> request(HOLE, List.of(), List.of("p1"),
+                    Collections.nCopies(7, POTS.get(0)), 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> request(HOLE, List.of(), List.of("p1"),
+                    List.of(POTS.get(0), POTS.get(0)), 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> request(HOLE, List.of(), List.of("p1"),
+                    List.of(new EquityPot("x", 1, Set.of("unknown"))), 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> request(HOLE, List.of(), List.of("p1"),
+                    List.of(new EquityPot("x", 1, Set.of("p1"))), 1));
         EquityRequest side = request(HOLE, List.of(), List.of("p1", "p2"), List.of(POTS.get(0),
                 new EquityPot("side", 200, Set.of("p1", "p2"))), 1);
         assertEquals(100, side.getEligiblePotAmount());
@@ -108,8 +128,10 @@ class EquityRequestTest {
     void erC09IsolatesPotCountAndTotalOverflowBoundaries() {
         List<EquityPot> pots = new ArrayList<>();
         for (int i = 0; i < 7; i++) pots.add(new EquityPot("pot" + i, 1, Set.of("hero")));
-        assertEquals(6, request(HOLE, List.of(), List.of(), pots.subList(0, 6), 1).getTotalPotAmount());
-        assertThrows(IllegalArgumentException.class, () -> request(HOLE, List.of(), List.of(), pots, 1));
+        assertEquals(6, request(HOLE, List.of(), List.of(), pots.subList(0, 6),
+                1).getTotalPotAmount());
+        assertThrows(IllegalArgumentException.class,
+                () -> request(HOLE, List.of(), List.of(), pots, 1));
         assertThrows(ArithmeticException.class, () -> request(HOLE, List.of(), List.of("p1"),
                 List.of(new EquityPot("main", 1, Set.of("hero")),
                         new EquityPot("other", Long.MAX_VALUE, Set.of("p1"))), 1));
@@ -131,5 +153,7 @@ class EquityRequestTest {
             List<EquityPot> pots, int simulations) {
         return new EquityRequest("hero", holes, board, opponents, pots, simulations);
     }
-    private static Card card(Rank rank) { return new Card(rank, Suit.CLUBS); }
+    private static Card card(Rank rank) {
+        return new Card(rank, Suit.CLUBS);
+    }
 }

@@ -7,7 +7,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 /** Creates a new six-seat match. Deal cards before accepting actions in its first hand. */
 public final class GameSetup {
@@ -22,21 +21,6 @@ public final class GameSetup {
     public GameSetup(GameConfig config, Random random) {
         this.config = config;
         this.dealerRandom = random;
-    }
-
-    /**
-     * Humans take seats 0..humanCount-1; bots fill the rest. Every call starts a new match,
-     * with new participant IDs and a new first-hand ID. This method does not resume a match.
-     * @throws IllegalArgumentException unless humanCount is between one and six
-     */
-    public GameState create(int humanCount) {
-        return create(firstSeats(humanCount));
-    }
-
-    public static Set<Integer> firstSeats(int humanCount) {
-        requireHumanCount(humanCount);
-        return IntStream.range(0, humanCount)
-                .boxed().collect(Collectors.toSet());
     }
 
     /** Starts with a random button and one bot in each unselected physical seat. */

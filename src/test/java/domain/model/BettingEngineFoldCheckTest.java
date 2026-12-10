@@ -1,5 +1,7 @@
 package domain.model;
 
+import static application.FundedTableFixture.dealtHand;
+
 import application.GameInitializer;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,9 +32,11 @@ class BettingEngineFoldCheckTest {
         assertEquals(before.getPlayers().get(3).getId(), after.getPlayers().get(3).getId());
         assertEquals(before.getPlayers().get(3).getType(), after.getPlayers().get(3).getType());
         assertEquals(3, after.getPlayers().get(3).getSeat());
-        assertEquals(before.getPlayerStates().get(3).getHoleCards(), after.getPlayerStates().get(3).getHoleCards());
+        assertEquals(before.getPlayerStates().get(3).getHoleCards(),
+                after.getPlayerStates().get(3).getHoleCards());
         for (int seat = 0; seat < 6; seat++) {
-            assertEquals(before.getPlayers().get(seat).getChipStack(), after.getPlayers().get(seat).getChipStack());
+            assertEquals(before.getPlayers().get(seat).getChipStack(),
+                    after.getPlayers().get(seat).getChipStack());
             assertEquals(before.getCommittedChips(seat), after.getCommittedChips(seat));
             assertEquals(before.getPlayerStates().get(seat).getRoundContribution(),
                     after.getPlayerStates().get(seat).getRoundContribution());
@@ -41,8 +45,10 @@ class BettingEngineFoldCheckTest {
                         after.getPlayerStates().get(seat).getStatus());
             }
         }
-        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"), after.getBettingProgress().getPlayersToAct());
-        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"), after.getBettingProgress().getPlayersAllowedToRaise());
+        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"),
+                after.getBettingProgress().getPlayersToAct());
+        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"),
+                after.getBettingProgress().getPlayersAllowedToRaise());
         assertEquals(4, after.getCurrentActorSeat().orElseThrow());
         assertEquals(30, after.getPot());
         assertEquals(6000, after.getTotalChips());
@@ -214,7 +220,8 @@ class BettingEngineFoldCheckTest {
 
         GameState after = act(before, 0, ActionType.FOLD).getState();
 
-        assertEquals(1, after.getPlayerStates().stream().filter(PlayerState::isParticipating).count());
+        assertEquals(1, after.getPlayerStates().stream()
+                .filter(PlayerState::isParticipating).count());
         assertEquals(PlayerStatus.FOLDED, after.getPlayerStates().get(0).getStatus());
         assertEquals(2990, after.getPlayers().get(0).getChipStack());
         assertEquals(2980, after.getPlayers().get(5).getChipStack());
@@ -242,13 +249,17 @@ class BettingEngineFoldCheckTest {
 
         assertEquals(1, state.getCurrentActorSeat().orElseThrow());
         assertEquals(Set.of("p1"), state.getBettingProgress().getPlayersToAct());
-        assertEquals(2, state.getPlayerStates().stream().filter(PlayerState::isParticipating).count());
+        assertTrue(state.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
+        assertEquals(2, state.getPlayerStates().stream()
+                .filter(PlayerState::isParticipating).count());
         assertEquals(1, state.getPlayerStates().stream().filter(PlayerState::canAct).count());
         assertEquals(PlayerStatus.ALL_IN, state.getPlayerStates().get(2).getStatus());
 
         GameState afterCall = act(state, 1, ActionType.CALL).getState();
 
         assertTrue(afterCall.getCurrentActorId().isEmpty());
+        assertTrue(afterCall.getBettingProgress().getPlayersToAct().isEmpty());
+        assertTrue(afterCall.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
         assertEquals(40, afterCall.getPot());
         assertEquals(6000, afterCall.getTotalChips());
     }
@@ -278,7 +289,8 @@ class BettingEngineFoldCheckTest {
             assertThrows(IllegalArgumentException.class, () -> act(before, 3, type));
         } else {
             BettingResult result = act(before, 3, type);
-            assertEquals(type == ActionType.CALL ? 60 : 0, result.getAcceptedAction().getChipsAdded());
+            assertEquals(type == ActionType.CALL ? 60 : 0,
+                    result.getAcceptedAction().getChipsAdded());
             assertEquals(6000, result.getState().getTotalChips());
         }
         assertEquals(original, snapshot(before));
@@ -305,7 +317,8 @@ class BettingEngineFoldCheckTest {
     @DisplayName("BE-SEQUENCE01: real dealing plus call/fold/check preserves the big blind option")
     void controlledPreflopSequenceEndsAtPot100WithFiveLiveHands() {
         Random dealer = new SeatZeroRandom();
-        GameState initial = new GameInitializer(new GameConfig(), dealer, new Random(7)).start(2);
+        GameInitializer opening = new GameInitializer(new GameConfig(), dealer, new Random(7));
+        GameState initial = dealtHand(opening, Set.of(0, 1));
         List<Object> original = snapshot(initial);
         GameState state = initial;
         int[] seats = {3, 4, 5, 0, 1};
@@ -318,7 +331,8 @@ class BettingEngineFoldCheckTest {
         }
 
         assertEquals(2, state.getCurrentActorSeat().orElseThrow());
-        assertEquals(Set.of(state.getPlayers().get(2).getId()), state.getBettingProgress().getPlayersToAct());
+        assertEquals(Set.of(state.getPlayers().get(2).getId()),
+                state.getBettingProgress().getPlayersToAct());
         assertEquals(100, state.getPot());
 
         GameState after = act(state, 2, ActionType.CHECK).getState();
@@ -326,14 +340,16 @@ class BettingEngineFoldCheckTest {
         assertTrue(after.getCurrentActorId().isEmpty());
         assertTrue(after.getBettingProgress().getPlayersToAct().isEmpty());
         assertTrue(after.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
-        assertEquals(5, after.getPlayerStates().stream().filter(PlayerState::isParticipating).count());
+        assertEquals(5, after.getPlayerStates().stream()
+                .filter(PlayerState::isParticipating).count());
         assertEquals(PlayerStatus.FOLDED, after.getPlayerStates().get(4).getStatus());
         for (int seat = 0; seat < 6; seat++) {
             long expected = seat == 4 ? 0 : 20;
             assertEquals(expected, after.getPlayerStates().get(seat).getRoundContribution());
             assertEquals(expected, after.getCommittedChips(seat));
             assertEquals(1000 - expected, after.getPlayers().get(seat).getChipStack());
-            assertEquals(initial.getPlayerStates().get(seat).getHoleCards(), after.getPlayerStates().get(seat).getHoleCards());
+            assertEquals(initial.getPlayerStates().get(seat).getHoleCards(),
+                    after.getPlayerStates().get(seat).getHoleCards());
         }
         assertEquals(100, after.getPot());
         assertEquals(6000, after.getTotalChips());
@@ -360,7 +376,8 @@ class BettingEngineFoldCheckTest {
         fixture.deal();
         fixture.player(1, 990, PlayerStatus.ACTIVE, 10, 10);
         fixture.player(2, 980, PlayerStatus.ACTIVE, 20, 20);
-        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         return fixture;
     }
 
@@ -392,11 +409,14 @@ class BettingEngineFoldCheckTest {
                 state.getConfig().getBigBlind(), state.getDealerSeat(), state.getSmallBlindSeat(),
                 state.getBigBlindSeat(), state.getCurrentActorId(), state.getCommunityCards(),
                 state.getRemainingDeck(), state.getCurrentBet(), state.getLastFullRaiseSize(),
-                state.getBettingProgress().getPlayersToAct(), state.getBettingProgress().getPlayersAllowedToRaise()));
+                state.getBettingProgress().getPlayersToAct(),
+                    state.getBettingProgress().getPlayersAllowedToRaise()));
         for (PlayerState player : state.getPlayerStates()) {
             values.add(List.of(player.getPlayer().getId(), player.getPlayer().getSeat(),
-                    player.getPlayer().getType(), player.getPlayer().getChipStack(), player.getStatus(),
-                    player.getHoleCards(), player.getRoundContribution(), player.getHandContribution()));
+                    player.getPlayer().getType(), player.getPlayer().getChipStack(),
+                        player.getStatus(),
+                    player.getHoleCards(), player.getRoundContribution(),
+                        player.getHandContribution()));
         }
         return values;
     }

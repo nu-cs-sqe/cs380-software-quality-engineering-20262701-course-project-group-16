@@ -70,9 +70,10 @@ public final class ShowdownResolver {
     }
 
     private static void removeWithdrawnHands(List<PlayerState> eligible, Set<String> withdrawn) {
-        int liveHandCount = eligible.size();
+        int claimantsBeforeWithdrawal = eligible.size();
         eligible.removeIf(seat -> withdrawn.contains(seat.getPlayer().getId()));
-        if (liveHandCount - eligible.size() != withdrawn.size()) {
+        int removedClaimants = claimantsBeforeWithdrawal - eligible.size();
+        if (removedClaimants != withdrawn.size()) {
             throw new IllegalArgumentException("Only live hands can withdraw a claim.");
         }
     }

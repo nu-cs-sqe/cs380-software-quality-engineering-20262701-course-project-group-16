@@ -1,5 +1,9 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
+import java.util.Set;
+import static application.BotFixtures.playPassiveBots;
 import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
@@ -8,6 +12,7 @@ import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.PlayStats;
+import domain.model.Player;
 import domain.model.PokerHandEvaluator;
 import domain.model.ResolvedActionType;
 import domain.model.ShowdownResolver;
@@ -28,13 +33,13 @@ class SessionStatisticsIntegrationTest {
     void blindsQueriesAndViewerChangesDoNotRecordActions() {
         RecordingStatistics statistics = new RecordingStatistics();
         SetupSession session = session(new GameConfig(), new ShowdownResolver(), statistics);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         session.getAvailableActions();
         session.getAvailableActions();
         session.selectViewer(view(session).getPlayers().get(1).getId());
         session.revealCards();
         session.hideCards();
-        assertTrue(session.playBotTurns().isEmpty());
+        assertTrue(playPassiveBots(session).isEmpty());
         assertEquals(6, statistics.current().collectors.size());
         assertTrue(statistics.current().events.isEmpty());
         assertTrue(session.getAcceptedActions().isEmpty());
@@ -45,7 +50,7 @@ class SessionStatisticsIntegrationTest {
     void acceptedHumanActionIsDeliveredOnceWithoutAggregatingAPendingHand() {
         RecordingStatistics statistics = new RecordingStatistics();
         SetupSession session = session(new GameConfig(), new ShowdownResolver(), statistics);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         AcceptedAction action = act(session, ActionType.CALL);
         assertEquals(1, statistics.current().events.size());
         assertSame(action, statistics.current().events.get(0));
@@ -61,7 +66,7 @@ class SessionStatisticsIntegrationTest {
     void rejectedRequestsDoNotReachTheCollectors(String invalid) {
         RecordingStatistics statistics = new RecordingStatistics();
         SetupSession session = session(new GameConfig(), new ShowdownResolver(), statistics);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         act(session, ActionType.CALL);
         SetupView before = view(session);
         session.revealCards();
@@ -79,8 +84,9 @@ class SessionStatisticsIntegrationTest {
     @Test
     void allInRunoutRecordsOnlyTheFiveRealCallsAndRejectsFurtherActions() {
         RecordingStatistics statistics = new RecordingStatistics();
-        SetupSession session = session(new GameConfig(20, 10, 20), new ShowdownResolver(), statistics);
-        session.start(6);
+        SetupSession session = session(new GameConfig(20, 10, 20), new ShowdownResolver(),
+                statistics);
+        FundedTableFixture.open(session, 6);
         for (int i = 0; i < 5; i++) {
             assertTrue(act(session, ActionType.CALL).becameAllIn());
         }
@@ -93,7 +99,7 @@ class SessionStatisticsIntegrationTest {
         String player = view(session).getPlayers().get(0).getId();
         assertThrows(IllegalStateException.class,
                 () -> session.submitAction(new ActionRequest(player, ActionType.CALL)));
-        assertTrue(session.playBotTurns().isEmpty());
+        assertTrue(playPassiveBots(session).isEmpty());
         assertEquals(5, statistics.current().events.size());
         assertPending(statistics.current());
     }
@@ -102,7 +108,7 @@ class SessionStatisticsIntegrationTest {
     void uncontestedResultRecordsEachFoldOnceAndDoesNotCompleteStatistics() {
         RecordingStatistics statistics = new RecordingStatistics();
         SetupSession session = session(new GameConfig(), new ShowdownResolver(), statistics);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         for (int i = 0; i < 5; i++) {
             act(session, ActionType.FOLD);
         }
@@ -116,12 +122,12 @@ class SessionStatisticsIntegrationTest {
     void botsDeliverRealActionsOnceAndStopRecordingAtTheHuman() {
         RecordingStatistics statistics = new RecordingStatistics();
         SetupSession session = session(new GameConfig(), new ShowdownResolver(), statistics);
-        session.start(1);
-        List<AcceptedAction> played = session.playBotTurns();
+        FundedTableFixture.open(session, 1);
+        List<AcceptedAction> played = playPassiveBots(session);
         assertEquals(3, played.size());
         assertEquals(played, statistics.current().events);
         assertEquals(played, session.getAcceptedActions());
-        assertTrue(session.playBotTurns().isEmpty());
+        assertTrue(playPassiveBots(session).isEmpty());
         assertEquals(3, statistics.current().events.size());
         assertEquals(0, view(session).getCurrentActorSeat());
         assertPending(statistics.current());
@@ -140,7 +146,7 @@ class SessionStatisticsIntegrationTest {
         });
         RecordingStatistics statistics = new RecordingStatistics();
         SetupSession session = session(new GameConfig(), resolver, statistics);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         for (int i = 0; i < 5; i++) act(session, ActionType.CALL);
         act(session, ActionType.CHECK);
         for (int i = 0; i < 17; i++) act(session, ActionType.CHECK);
@@ -162,7 +168,7 @@ class SessionStatisticsIntegrationTest {
     void collectorFailureLeavesTheDecisionAvailableForASingleRetry() {
         RecordingStatistics statistics = new RecordingStatistics();
         SetupSession session = session(new GameConfig(), new ShowdownResolver(), statistics);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         SetupView before = view(session);
         session.revealCards();
         statistics.failRecord = true;
@@ -181,19 +187,19 @@ class SessionStatisticsIntegrationTest {
     void failedRestartKeepsTheCollectorAndSuccessfulRestartCreatesAFreshOne() {
         RecordingStatistics statistics = new RecordingStatistics();
         SetupSession session = session(new GameConfig(), new ShowdownResolver(), statistics);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         act(session, ActionType.CALL);
         RecordedHand first = statistics.current();
         SetupView before = view(session);
-        assertThrows(IllegalArgumentException.class, () -> session.start(7));
+        assertThrows(IllegalArgumentException.class, () -> FundedTableFixture.open(session, 7));
         assertSame(first, statistics.current());
         statistics.failStart = true;
-        assertThrows(IllegalStateException.class, () -> session.start(6));
+        assertThrows(IllegalStateException.class, () -> FundedTableFixture.open(session, 6));
         assertEquals(snapshot(before), snapshot(view(session)));
         assertSame(first, statistics.current());
         assertEquals(1, first.events.size());
         assertEquals(1, session.getAcceptedActions().size());
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         assertNotEquals(before.getHandId(), view(session).getHandId());
         assertNotSame(first, statistics.current());
         assertTrue(statistics.current().events.isEmpty());
@@ -208,11 +214,11 @@ class SessionStatisticsIntegrationTest {
         RecordingStatistics statistics = new RecordingStatistics();
         statistics.failStart = true;
         SetupSession session = session(new GameConfig(), new ShowdownResolver(), statistics);
-        assertThrows(IllegalStateException.class, () -> session.start(2));
+        assertThrows(IllegalStateException.class, () -> FundedTableFixture.open(session, 2));
         assertTrue(session.getView().isEmpty());
         assertTrue(session.getAcceptedActions().isEmpty());
         assertTrue(statistics.hands.isEmpty());
-        session.start(2);
+        FundedTableFixture.open(session, 2);
         assertTrue(session.getView().isPresent());
         assertPending(statistics.current());
     }
@@ -220,7 +226,8 @@ class SessionStatisticsIntegrationTest {
     private static ActionRequest invalidRequest(String kind, String actor, SetupView before) {
         switch (kind) {
             case "unknown": return new ActionRequest("unknown", ActionType.CALL);
-            case "outOfTurn": return new ActionRequest(before.getPlayers().get(0).getId(), ActionType.CALL);
+            case "outOfTurn": return new ActionRequest(before.getPlayers().get(0).getId(),
+                    ActionType.CALL);
             case "checkOwing": return new ActionRequest(actor, ActionType.CHECK);
             case "bet": return new ActionRequest(actor, ActionType.BET, 40);
             default: return new ActionRequest(actor, ActionType.RAISE, 39);
@@ -247,11 +254,20 @@ class SessionStatisticsIntegrationTest {
                 view.getPlayers().get(view.getCurrentActorSeat()).getId(), type));
     }
 
-    private static SetupView view(SetupSession session) { return session.getView().orElseThrow(); }
+    private static SetupView view(SetupSession session) {
+        return session.getView().orElseThrow();
+    }
 
     private static SetupSession session(GameConfig config, ShowdownResolver resolver,
             RecordingStatistics statistics) {
-        return new SetupSession(initializer(config), new BettingEngine(), resolver, statistics::start);
+        if (config.getStartingChips() < BuyInLimits.MINIMUM) {
+            GameState shortStackDeal = dealtHand(initializer(config), Set.of(0, 1, 2, 3, 4, 5));
+            GameInitializer table = new GameInitializer(seats -> shortStackDeal,
+                    fundedTable -> shortStackDeal);
+            return new SetupSession(table, new BettingEngine(), resolver, statistics::start);
+        }
+        return new SetupSession(initializer(config), new BettingEngine(), resolver,
+                statistics::start);
     }
 
     private static GameInitializer initializer(GameConfig config) {
@@ -274,7 +290,7 @@ class SessionStatisticsIntegrationTest {
                 throw new IllegalStateException("Collector initialization failure");
             }
             RecordedHand hand = new RecordedHand();
-            for (var player : state.getPlayers()) {
+            for (Player player : state.getPlayers()) {
                 PlayStats stats = new PlayStats();
                 stats.beginHand(state.getHandId(), true);
                 hand.collectors.put(player.getId(), stats);
@@ -291,16 +307,22 @@ class SessionStatisticsIntegrationTest {
             };
         }
 
-        private RecordedHand current() { return hands.get(hands.size() - 1); }
+        private RecordedHand current() {
+            return hands.get(hands.size() - 1);
+        }
     }
 
     private static final class FirstSeatRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return 0; }
+        @Override public int nextInt(int bound) {
+            return 0;
+        }
     }
 
     private static final class LastChoiceRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return bound - 1; }
+        @Override public int nextInt(int bound) {
+            return bound - 1;
+        }
     }
 }

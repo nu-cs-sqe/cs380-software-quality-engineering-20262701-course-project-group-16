@@ -41,7 +41,10 @@ class BotComputerTest {
             estimates.incrementAndGet();
             cancelled.set(true);
             return BotEstimateValues.fixed(request, 0.9);
-        }, () -> { draws.incrementAndGet(); return 0.5; });
+        }, () -> {
+            draws.incrementAndGet();
+            return 0.5;
+        });
         assertThrows(CancellationException.class, () -> computer.decide(turn, cancelled::get));
         assertEquals(0, estimates.get());
         cancelled.set(false);

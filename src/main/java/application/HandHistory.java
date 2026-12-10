@@ -8,6 +8,7 @@ import domain.model.GameState;
 import domain.model.PlayerState;
 import domain.model.Settlement;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,14 @@ import java.util.stream.Collectors;
 
 /** Append-only public facts. A reveal contains exactly the cards made public at that event. */
 final class HandHistory {
+    private static final int HEADS_UP = 2;
+    private static final List<List<String>> POSITIONS_BY_PLAYER_COUNT = List.of(
+            List.of("BTN/SB", "BB"),
+            List.of("BTN", "SB", "BB"),
+            List.of("BTN", "SB", "BB", "CO"),
+            List.of("BTN", "SB", "BB", "HJ", "CO"),
+            List.of("BTN", "SB", "BB", "UTG", "HJ", "CO"));
+
     private final List<Map<String, Object>> events = new ArrayList<>();
     private GamePhase street = GamePhase.PREFLOP;
     private int boardSize;
@@ -37,17 +46,40 @@ final class HandHistory {
             }
         }
         append("OPEN", Map.of("stacks", Map.copyOf(stacks), "dealer", opening.getDealerSeat(),
-                "dealt", List.copyOf(dealt)));
+                "dealt", List.copyOf(dealt), "positions", positionLabels(opening)));
+    }
+
+    private static Map<String, String> positionLabels(GameState opening) {
+        int dealer = opening.getDealerSeat();
+        List<PlayerState> occupied = opening.getPlayerStates().stream()
+                .filter(PlayerState::isDealtSeat)
+                .sorted(Comparator.comparingInt(seat -> distanceFromDealer(seat, dealer)))
+                .collect(Collectors.toList());
+        if (occupied.size() < HEADS_UP) {
+            return Map.of();
+        }
+        List<String> labels = POSITIONS_BY_PLAYER_COUNT.get(occupied.size() - HEADS_UP);
+        Map<String, String> positions = new LinkedHashMap<>();
+        for (int index = 0; index < occupied.size(); index++) {
+            String id = occupied.get(index).getPlayer().getId();
+            positions.put(id, labels.get(index));
+        }
+        return Map.copyOf(positions);
+    }
+
+    private static int distanceFromDealer(PlayerState player, int dealer) {
+        int seat = player.getPlayer().getSeat();
+        return Math.floorMod(seat - dealer, GameConfig.SEAT_COUNT);
     }
 
     private void blind(PlayerState seat, String kind) {
-        append(kind, Map.of("id", seat.getPlayer().getId(),
+        append(kind, Map.of("playerId", seat.getPlayer().getId(),
                 "amount", Long.toString(seat.getHandContribution()),
                 "allIn", seat.getPlayer().getChipStack() == 0));
     }
 
     void action(AcceptedAction action) {
-        append(action.getType().name(), Map.of("id", action.getPlayerId(),
+        append(action.getType().name(), Map.of("playerId", action.getPlayerId(),
                 "target", Long.toString(action.getRoundContributionAfter()),
                 "amount", Long.toString(action.getChipsAdded()), "allIn", action.becameAllIn()));
     }
@@ -81,22 +113,26 @@ final class HandHistory {
     }
 
     void muck(String id) {
-        append("MUCKED", Map.of("id", id));
+        append("MUCKED", Map.of("playerId", id));
     }
 
     void show(String id, String kind, List<Card> cards, Optional<String> category) {
         Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("id", id);
+        fields.put("playerId", id);
         fields.put("cards", cards);
         category.ifPresent(name -> fields.put("category", name));
         append(kind, fields);
     }
 
     void award(Settlement paid, Map<String, String> categories) {
-        append("AWARD", Map.of("payouts", amounts(paid.getPayouts()),
-                "refunds", amounts(paid.getRefunds()), "categories", categories,
-                "pots", paid.getPots().stream().map(HandHistory::amounts)
-                        .collect(Collectors.toUnmodifiableList())));
+        Map<String, String> payouts = amounts(paid.getPayouts());
+        Map<String, String> refunds = amounts(paid.getRefunds());
+        List<Map<String, String>> potDistributions = paid.getPots().stream()
+                .map(HandHistory::amounts)
+                .collect(Collectors.toUnmodifiableList());
+
+        append("AWARD", Map.of("payouts", payouts, "refunds", refunds,
+                "categories", categories, "pots", potDistributions));
     }
 
     private static Map<String, String> amounts(Map<String, Long> values) {

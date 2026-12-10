@@ -83,13 +83,13 @@ final class ReviewCards {
         }
     }
 
-    void requireDisclosureChoice(String id, boolean forfeited) {
-        requireDealtHuman(id);
-        Visibility state = visibility.get(id);
-        boolean optionalMuck = state == Visibility.MUCKED && !forfeited;
-        if (state != Visibility.HIDDEN && !optionalMuck) {
-            throw new IllegalArgumentException("This seat cannot make a disclosure decision.");
+    boolean mayChangeDisclosure(String id, Set<String> forfeited) {
+        if (bots.contains(id) || !pockets.containsKey(id)) {
+            return false;
         }
+        Visibility current = visibility.get(id);
+        return current == Visibility.HIDDEN
+                || (current == Visibility.MUCKED && !forfeited.contains(id));
     }
 
     void exposeHiddenBots() {

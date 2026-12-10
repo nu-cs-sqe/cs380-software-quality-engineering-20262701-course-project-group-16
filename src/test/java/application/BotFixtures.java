@@ -3,10 +3,12 @@ package application;
 import bot.MonteCarloEquityEstimator;
 import bot.UniformDealSampler;
 import domain.model.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
-final class BotFixtures {
+public final class BotFixtures {
     private static final int HAND_ACTION_LIMIT = 200;
     private static final int TRIALS_PER_DECISION = 32;
 
@@ -14,14 +16,20 @@ final class BotFixtures {
 
     static GameInitializer initializer() {
         Random dealer = new Random(1) {
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         return new GameInitializer(new GameConfig(), dealer, new Random(380));
     }
 
+    public static SetupSession seededTableSession() {
+        return new SetupSession(initializer());
+    }
+
     static SetupSession started(int humans) {
-        SetupSession session = new SetupSession(initializer());
-        session.start(humans);
+        SetupSession session = seededTableSession();
+        FundedTableFixture.open(session, humans);
         return session;
     }
 
@@ -36,6 +44,18 @@ final class BotFixtures {
                         ? ActionType.CHECK : ActionType.CALL);
     }
 
+    static List<AcceptedAction> playPassiveBots(SetupSession session) {
+        List<AcceptedAction> decisions = new ArrayList<>();
+        for (int index = 0; index < HAND_ACTION_LIMIT; index++) {
+            if (session.getBotTurn(1).isEmpty()) {
+                session.refreshPrivateHandoff();
+                return List.copyOf(decisions);
+            }
+            decisions.add(session.submitAction(passive(session)));
+        }
+        throw new AssertionError("Passive bots did not finish within the action limit.");
+    }
+
     static void playAdaptiveHandToResult(SetupSession session) {
         BotComputer computer = seededBotComputer();
         long openingChipTotal = chipTotal(session);
@@ -43,8 +63,10 @@ final class BotFixtures {
                 playedActions < HAND_ACTION_LIMIT && session.getResult().isEmpty();
                 playedActions++) {
             session.getBotTurn(TRIALS_PER_DECISION).ifPresentOrElse(
-                    turn -> assertTrue(session.applyBotDecision(
-                            turn, computer.decide(turn, () -> false))),
+                    turn -> {
+                        ActionRequest decision = computer.decide(turn, () -> false);
+                        assertTrue(session.applyBotDecision(turn, decision));
+                    },
                     () -> session.submitAction(passive(session)));
             assertEquals(openingChipTotal, chipTotal(session));
         }

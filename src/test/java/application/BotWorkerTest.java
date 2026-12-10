@@ -107,8 +107,12 @@ class BotWorkerTest {
     void bw05CalculationAndSchedulingFailuresAreDeliveredToTheOwner() {
         Harness harness = new Harness(10);
         for (Runnable failure : List.<Runnable>of(
-                () -> { throw new IllegalStateException("failed"); },
-                () -> { throw new CancellationException("unexpected cancellation"); })) {
+                () -> {
+                    throw new IllegalStateException("failed");
+                },
+                () -> {
+                    throw new CancellationException("unexpected cancellation");
+                })) {
             harness.problem = Optional.of(failure);
             harness.start();
             harness.runJob();
@@ -149,6 +153,25 @@ class BotWorkerTest {
         one.runJob();
         one.runOwner();
         assertEquals(1, one.actions.size());
+    }
+
+    @Test
+    void bw09ClosedOwnerDropsLateCallbacksWithoutTreatingAnActiveRejectionAsSuccess() {
+        List<Runnable> jobs = new ArrayList<>();
+        BotWorker worker = new BotWorker((turn, stop) -> action(turn), jobs::add, () -> { },
+                command -> { throw new RejectedExecutionException("Owner stopped"); },
+                () -> 0, 10);
+        BotTurn turn = turn();
+        worker.start(turn, ignored -> fail("No action was published"),
+                ignored -> fail("No failure was published"));
+        Runnable active = jobs.remove(0);
+        assertThrows(RejectedExecutionException.class, active::run);
+
+        worker.start(turn, ignored -> fail("No action was published"),
+                ignored -> fail("No failure was published"));
+        worker.close();
+        Runnable late = jobs.remove(0);
+        assertDoesNotThrow(late::run);
     }
 
     @Test
@@ -204,8 +227,14 @@ class BotWorkerTest {
             return action(turn);
         }
 
-        void start() { worker.start(turn(), actions::add, errors::add); }
-        void runJob() { jobs.remove(0).run(); }
-        void runOwner() { owner.remove(0).run(); }
+        void start() {
+            worker.start(turn(), actions::add, errors::add);
+        }
+        void runJob() {
+            jobs.remove(0).run();
+        }
+        void runOwner() {
+            owner.remove(0).run();
+        }
     }
 }

@@ -35,7 +35,10 @@ class Engine {
 
   fail(message) {
     this.failure ??= new Error(message);
-    for (const next of this.pending.splice(0)) next.reject(this.failure);
+    const requestsToReject = this.pending.splice(0);
+    for (const request of requestsToReject) {
+      request.reject(this.failure);
+    }
   }
 
   request(command) {

@@ -112,7 +112,8 @@ class PlayStatsTest {
     void rejectsActionWithoutAnActiveHand() {
         PlayStats stats = new PlayStats();
 
-        assertThrows(IllegalStateException.class, () -> stats.recordAction(pre(ResolvedActionType.CHECK, 0)));
+        assertThrows(IllegalStateException.class,
+                () -> stats.recordAction(pre(ResolvedActionType.CHECK, 0)));
 
         assertEquals(0L, stats.getHandsPlayed());
     }

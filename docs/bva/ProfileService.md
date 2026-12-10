@@ -82,7 +82,7 @@ cases. The password-account increment ran 84 expected RED failures, then the sam
 84 cases GREEN. Later provider-rejection, passwordless-registration and damaged-
 credential checks are regression hardening, not additional claimed feature RED
 cycles. No separate RED/GREEN Git commits were made. See
-[quality results](../quality.md#local-password-accounts--november-9-2026).
+[quality results](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#local-password-accounts--november-9-2026).
 
 ## Main integration repair — November 16, 2026
 

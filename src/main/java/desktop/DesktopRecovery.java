@@ -1,49 +1,29 @@
 package desktop;
 
-import application.AuthenticatedProfile;
-import application.RecoveryChallenge;
-import application.RecoveryOutcome;
-import application.RecoveryQuestion;
-import application.RecoveryService;
+import application.*;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Collectors;
-import localization.Localizations;
+import java.util.*;
+import java.util.stream.*;
 
-/** Keeps translated prompts tied to the same account and server-side answer key. */
+/** Projects a challenge for its account and keeps the answer key in the engine. */
 final class DesktopRecovery {
+    private static final List<Integer> CHOICE_IDS = IntStream.range(0, RecoveryQuestion.CHOICES)
+            .boxed().collect(Collectors.toUnmodifiableList());
     private final RecoveryService service;
-    private final Localizations messages = Localizations.load();
     private final Map<String, RecoveryChallenge> challenges = new HashMap<>();
 
     DesktopRecovery(RecoveryService service) {
         this.service = service;
     }
 
-    Map<String, Object> begin(AuthenticatedProfile account, String locale) {
-        String language = locale.equals("zh") ? "zh-CN" : locale;
-        if (!messages.languages().contains(language)) {
-            throw new IllegalArgumentException("Choose a supported language.");
-        }
+    Map<String, Object> begin(AuthenticatedProfile account) {
         String id = account.getProfile().getProfileId();
         RecoveryChallenge challenge = challenges.computeIfAbsent(id, ignored -> service.begin());
-        List<Map<String, Object>> prompts = challenge.getQuestions().stream()
-                .map(question -> question(language, question)).collect(Collectors.toList());
-        return Map.of("challengeId", challenge.getId(), "questions", prompts);
-    }
-
-    private Map<String, Object> question(String language, RecoveryQuestion question) {
-        String prefix = "recovery.question." + question.getId();
-        List<String> choices = new ArrayList<>();
-        for (int i = 0; i < RecoveryQuestion.CHOICES; i++) {
-            choices.add(messages.text(language, prefix + "." + i));
-        }
-        return Map.of("id", question.getId(), "prompt", messages.text(language, prefix),
-                "choices", choices);
+        List<Map<String, Object>> questions = challenge.getQuestions().stream()
+                .<Map<String, Object>>map(question -> Map.of(
+                        "id", question.getId(), "choiceIds", CHOICE_IDS))
+                .collect(Collectors.toUnmodifiableList());
+        return Map.of("challengeId", challenge.getId(), "questions", questions);
     }
 
     RecoveryOutcome claim(AuthenticatedProfile account, DesktopRequest request) throws IOException {

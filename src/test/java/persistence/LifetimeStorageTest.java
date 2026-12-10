@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-
 import static domain.model.HandParticipation.FLOP_WITHOUT_SHOWDOWN;
 import static domain.model.HandParticipation.NO_FLOP;
 import static domain.model.HandParticipation.SHOWDOWN;
@@ -37,7 +36,8 @@ class LifetimeStorageTest {
         assertEquals(stats.completedSnapshot().getCounts(), reopened.getStatistics().getCounts());
         assertEquals(stats.completedSnapshot().getCompletedHandIds(),
                 reopened.getStatistics().getCompletedHandIds());
-        assertFalse(Files.readString(directory.resolve("profiles.properties")).contains("unfinished"));
+        assertFalse(Files.readString(directory.resolve("profiles.properties"))
+                .contains("unfinished"));
         assertEquals(HASH, reopened.getPasswordHash().getHashBase64());
     }
 
@@ -48,7 +48,7 @@ class LifetimeStorageTest {
                 + "profile.0.name=Player\nprofile.0.salt=" + SALT + "\nprofile.0.hash=" + HASH + "\n";
         Files.writeString(file, old);
         FileProfileRepository repo = new FileProfileRepository(directory);
-        var loaded = repo.load();
+        List<StoredProfile> loaded = repo.load();
         assertEquals(0L, loaded.get(0).getStatistics().getCounts().get(Statistic.HANDS));
         assertEquals(old, Files.readString(file));
         repo.save(loaded);
@@ -80,12 +80,15 @@ class LifetimeStorageTest {
         PlayStats stats = new PlayStats();
         StatsContext none = new StatsContext(PreflopRaiseType.NONE, false, false, false);
         stats.beginHand("one", true);
-        stats.recordAction(new StatsAction(true, BettingStreet.PREFLOP, ResolvedActionType.RAISE, 40,
+        stats.recordAction(new StatsAction(true, BettingStreet.PREFLOP,
+                ResolvedActionType.RAISE, 40,
                 new StatsContext(PreflopRaiseType.THREE_BET, true, false, false)));
         stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.BET, 20,
                 new StatsContext(PreflopRaiseType.NONE, false, true, false)));
-        stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.RAISE, 40, none));
-        stats.recordAction(new StatsAction(true, BettingStreet.TURN, ResolvedActionType.CALL, 20, none));
+        stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.RAISE, 40,
+                none));
+        stats.recordAction(new StatsAction(true, BettingStreet.TURN, ResolvedActionType.CALL, 20,
+                none));
         stats.completeHand("one", SHOWDOWN, 60, 10);
         stats.beginHand("two", true);
         stats.recordAction(new StatsAction(true, BettingStreet.PREFLOP, ResolvedActionType.CALL, 20,
@@ -96,7 +99,8 @@ class LifetimeStorageTest {
         FileProfileRepository repo = new FileProfileRepository(directory);
         repo.save(List.of(new StoredProfile(new PlayerProfile("id", "Player"),
                 new PasswordHash(SALT, HASH), stats.completedSnapshot())));
-        assertEquals(stats.completedSnapshot().getCounts(), repo.load().get(0).getStatistics().getCounts());
+        assertEquals(stats.completedSnapshot().getCounts(),
+                repo.load().get(0).getStatistics().getCounts());
         PlayStats restored = PlayStats.fromCompleted(repo.load().get(0).getStatistics());
         assertEquals(50, restored.getPfrPercent().orElseThrow());
         assertEquals(50, restored.getThreeBetPercent().orElseThrow());
@@ -108,7 +112,8 @@ class LifetimeStorageTest {
         properties.load(new java.io.StringReader(valid));
         String first = properties.getProperty("profile.0.completed.0");
         String second = properties.getProperty("profile.0.completed.1");
-        for (String corrupted : List.of(valid.replace("completed.1=" + second, "completed.1=" + first),
+        for (String corrupted : List.of(valid.replace("completed.1=" + second,
+                "completed.1=" + first),
                 valid.replace("profile.0.completed.1=", "profile.0.wrong.1="),
                 valid.replace("completedCount=2", "completedCount=-1"),
                 valid.replace("stats.PFR=1", "wrong.PFR=1"))) {

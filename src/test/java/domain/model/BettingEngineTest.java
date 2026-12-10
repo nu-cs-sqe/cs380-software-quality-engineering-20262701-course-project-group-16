@@ -1,5 +1,8 @@
 package domain.model;
 
+import static application.FundedTableFixture.dealtHand;
+
+import java.util.Set;
 import application.GameInitializer;
 import java.util.Random;
 import org.junit.jupiter.api.DisplayName;
@@ -48,8 +51,10 @@ class BettingEngineTest {
         assertEquals(6000, after.getTotalChips());
         assertEquals(4, after.getCurrentActorSeat().orElseThrow());
         assertEquals(after.getPlayers().get(4).getId(), after.getCurrentActorId().orElseThrow());
-        assertFalse(after.getBettingProgress().getPlayersToAct().contains(before.getPlayers().get(3).getId()));
-        assertTrue(after.getBettingProgress().getPlayersToAct().contains(before.getPlayers().get(4).getId()));
+        assertFalse(after.getBettingProgress().getPlayersToAct()
+                .contains(before.getPlayers().get(3).getId()));
+        assertTrue(after.getBettingProgress().getPlayersToAct()
+                .contains(before.getPlayers().get(4).getId()));
         assertEquals(5, after.getBettingProgress().getPlayersToAct().size());
         assertEquals(20, after.getCurrentBet());
         assertEquals(20, after.getLastFullRaiseSize());
@@ -113,9 +118,12 @@ class BettingEngineTest {
 
     private static GameState initialState() {
         Random dealer = new Random() {
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
-        return new GameInitializer(new GameConfig(), dealer, new Random(7)).start(2);
+        return dealtHand(
+                new GameInitializer(new GameConfig(), dealer, new Random(7)), Set.of(0, 1));
     }
 
     private static ActionRequest callFromSeat(GameState state, int seat) {

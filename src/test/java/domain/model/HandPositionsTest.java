@@ -49,19 +49,25 @@ class HandPositionsTest {
     @Test
     void HP_09() {
         HandPositions p = new HandPositions(0, 1, 2);
-        assertEquals(0, p.getDealerSeat()); assertEquals(1, p.getSmallBlindSeat()); assertEquals(2, p.getBigBlindSeat());
+        assertEquals(0, p.getDealerSeat());
+        assertEquals(1, p.getSmallBlindSeat());
+        assertEquals(2, p.getBigBlindSeat());
     }
 
     @Test
     void HP_10() {
         HandPositions p = new HandPositions(5, 0, 1);
-        assertEquals(5, p.getDealerSeat()); assertEquals(0, p.getSmallBlindSeat()); assertEquals(1, p.getBigBlindSeat());
+        assertEquals(5, p.getDealerSeat());
+        assertEquals(0, p.getSmallBlindSeat());
+        assertEquals(1, p.getBigBlindSeat());
     }
 
     @Test
     void HP_11() {
         HandPositions p = new HandPositions(0, 0, 5);
-        assertEquals(0, p.getDealerSeat()); assertEquals(0, p.getSmallBlindSeat()); assertEquals(5, p.getBigBlindSeat());
+        assertEquals(0, p.getDealerSeat());
+        assertEquals(0, p.getSmallBlindSeat());
+        assertEquals(5, p.getBigBlindSeat());
     }
 
 }

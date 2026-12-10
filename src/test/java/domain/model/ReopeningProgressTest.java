@@ -18,15 +18,18 @@ class ReopeningProgressTest {
         BettingProgress progress = new BettingProgress(0, 20, Set.of("p1"), Set.of(), input);
         input.put("p1", 40L);
         assertEquals(Map.of("p1", 0L), progress.getLastDecisionTargets());
-        assertThrows(UnsupportedOperationException.class, () -> progress.getLastDecisionTargets().put("p2", 0L));
-        assertTrue(new BettingProgress(0, 20, Set.of(), Set.of()).getLastDecisionTargets().isEmpty());
+        assertThrows(UnsupportedOperationException.class,
+                () -> progress.getLastDecisionTargets().put("p2", 0L));
+        assertTrue(new BettingProgress(0, 20, Set.of(),
+                Set.of()).getLastDecisionTargets().isEmpty());
     }
 
     @ParameterizedTest
     @CsvSource({"-1,false", "0,true", "19,true", "20,true", "21,false"})
     void decisionLevelsMustFitWithinTheRoundTarget(long level, boolean valid) {
         if (valid) {
-            BettingProgress progress = new BettingProgress(20, 20, Set.of("p1"), Set.of(), Map.of("p1", level));
+            BettingProgress progress = new BettingProgress(20, 20, Set.of("p1"), Set.of(),
+                    Map.of("p1", level));
             assertEquals(level, progress.getLastDecisionTargets().get("p1"));
         } else {
             assertThrows(IllegalArgumentException.class,
@@ -47,7 +50,8 @@ class ReopeningProgressTest {
     @Test
     void gameStateRejectsDecisionHistoryForAnUnknownOrInactivePlayer() {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(GamePhase.FLOP);
-        fixture.betting = new BettingProgress(0, 20, FoundationFixtures.allIds(), Set.of(), Map.of("unknown", 0L));
+        fixture.betting = new BettingProgress(0, 20, FoundationFixtures.allIds(), Set.of(),
+                Map.of("unknown", 0L));
         assertThrows(IllegalArgumentException.class, fixture::build);
         fixture.player(4, 960, PlayerStatus.FOLDED, 0, 40);
         fixture.betting = new BettingProgress(0, 20, Set.of("p1"), Set.of(), Map.of("p4", 0L));
@@ -58,12 +62,14 @@ class ReopeningProgressTest {
     void anAcceptedDecisionIsRetainedUntilTheNextStreetAndDoesNotAlterItsInput() {
         GameState state = PostflopFixtures.street(GamePhase.FLOP).build();
         BettingEngine engine = new BettingEngine();
-        GameState checked = engine.apply(state, new ActionRequest("p1", ActionType.CHECK)).getState();
+        GameState checked = engine.apply(state,
+                new ActionRequest("p1", ActionType.CHECK)).getState();
         assertEquals(Map.of("p1", 0L), checked.getBettingProgress().getLastDecisionTargets());
         assertTrue(state.getBettingProgress().getLastDecisionTargets().isEmpty());
         for (int count = 0; count < 5 && checked.getCurrentActorId().isPresent(); count++) {
             checked = engine.apply(checked,
-                    new ActionRequest(checked.getCurrentActorId().orElseThrow(), ActionType.CHECK)).getState();
+                    new ActionRequest(checked.getCurrentActorId().orElseThrow(),
+                        ActionType.CHECK)).getState();
         }
         assertTrue(checked.getCurrentActorId().isEmpty());
         assertEquals(6, checked.getBettingProgress().getLastDecisionTargets().size());

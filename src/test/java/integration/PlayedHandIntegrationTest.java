@@ -1,6 +1,6 @@
 package integration;
 
-import application.GameInitializer;
+import application.FundedTableFixture;
 import application.SetupSession;
 import application.SetupView;
 import domain.model.ActionRequest;
@@ -24,9 +24,9 @@ class PlayedHandIntegrationTest {
     @ParameterizedTest(name = "SS-INT-{0}: real played hand, unique winner = {0}")
     @ValueSource(booleans = {false, true})
     void actionsAndStreetProgressionReachTheRealEvaluator(boolean uniqueWinner) {
-        SetupSession session = new SetupSession(new GameInitializer(new GameConfig(),
-                new FirstSeatRandom(), new ScriptedDeckRandom(uniqueWinner)));
-        session.start(2);
+        SetupSession session = FundedTableFixture.session(new GameConfig(),
+                new FirstSeatRandom(), new ScriptedDeckRandom(uniqueWinner));
+        FundedTableFixture.open(session, 2);
         SetupView opening = session.getView().orElseThrow();
         assertEquals(3, opening.getCurrentActorSeat());
         assertEquals(40, opening.getRemainingCardCount());
@@ -60,7 +60,8 @@ class PlayedHandIntegrationTest {
         assertEquals(5, finalView.getCommunityCards().size());
         assertEquals(32, finalView.getRemainingCardCount());
         assertEquals(100, finalView.getPot());
-        assertEquals(5900, finalView.getPlayers().stream().mapToLong(player -> player.getChipStack()).sum());
+        assertEquals(5900, finalView.getPlayers().stream()
+                .mapToLong(player -> player.getChipStack()).sum());
         assertEquals(21, session.getAcceptedActions().size());
         assertEquals(PlayerStatus.FOLDED, finalView.getStatuses().get(4));
         assertEquals(1000, finalView.getPlayers().get(4).getChipStack());
@@ -73,14 +74,18 @@ class PlayedHandIntegrationTest {
 
     private static void act(SetupSession session, ActionType type) {
         SetupView before = session.getView().orElseThrow();
-        session.submitAction(new ActionRequest(before.getPlayers().get(before.getCurrentActorSeat()).getId(), type));
+        session.submitAction(new ActionRequest(before.getPlayers().get(before.getCurrentActorSeat())
+                .getId(), type));
         SetupView after = session.getView().orElseThrow();
-        assertEquals(6000, after.getPot() + after.getPlayers().stream().mapToLong(player -> player.getChipStack()).sum());
+        assertEquals(6000, after.getPot()
+                + after.getPlayers().stream().mapToLong(player -> player.getChipStack()).sum());
     }
 
     private static final class FirstSeatRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return 0; }
+        @Override public int nextInt(int bound) {
+            return 0;
+        }
     }
 
     /** Controls real Fisher-Yates shuffle choices; no game component is replaced. */

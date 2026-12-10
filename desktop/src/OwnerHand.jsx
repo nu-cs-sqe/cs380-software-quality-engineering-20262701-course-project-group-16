@@ -5,19 +5,19 @@ import {CardBacks, PlayingCard} from './TableSurface.jsx';
 // live only in this component, never in a public snapshot or the action journal.
 export default function OwnerHand({game, player, copy, request, execute, busy, solo, close}) {
   const [visible, setVisible] = useState(solo && document.hasFocus() && !document.hidden);
-  const [holding, setHolding] = useState();
+  const [inspection, setHolding] = useState();
   const [needsLogin, setNeedsLogin] = useState(false);
   const [error, setError] = useState('');
   const credential = useRef();
   const generation = useRef(0);
   const account = player.accountId;
   const authorized = account === game.privateOwner && !needsLogin;
-  const fields = {handId:game.handId, revision:game.revision, id:account};
-  const visibility = game.visibility[player.id];
-  const folded = game.folded.includes(player.id);
-  const optional = folded || (game.result?.uncontested && game.result.winners.includes(player.id));
-  const showdown = game.showActor === player.id;
-  const canChoose = showdown || (optional && ['HIDDEN','MUCKED'].includes(visibility));
+  const fields = {handId:game.handId, revision:game.revision, accountId:account};
+  const visibility = game.visibility[player.playerId];
+  const seatOptions = game.seatOptions[player.playerId];
+  const choice = seatOptions?.disclosure;
+  const holding = inspection?.engineId === game.engineId && inspection.handId === game.handId
+    && inspection.revision === game.revision && inspection.account === account ? inspection : undefined;
 
   function hide() {
     generation.current++;
@@ -38,13 +38,18 @@ export default function OwnerHand({game, player, copy, request, execute, busy, s
     };
   }, []);
   useEffect(() => {
-    if (!visible || !authorized || !visibility) return;
+    if (!visible || !authorized || !seatOptions?.canInspect) return;
     const ticket = ++generation.current;
+    const requestedAt = performance.now();
     let timer;
     request('inspect', fields).then(data => {
       if (ticket !== generation.current || document.hidden || !document.hasFocus()) return;
-      setHolding(data);
-      timer = setTimeout(hide, data.validForMillis);
+      if (data.engineId !== game.engineId || data.handId !== fields.handId
+          || data.revision !== fields.revision) return;
+      const remaining = data.validForMillis - (performance.now() - requestedAt);
+      if (remaining <= 0) return;
+      setHolding({ ...data, account });
+      timer = setTimeout(hide, remaining);
     }).catch(err => {
       if (ticket !== generation.current) return;
       setHolding(undefined);
@@ -52,11 +57,11 @@ export default function OwnerHand({game, player, copy, request, execute, busy, s
       else setError(copy.cardAccessError);
     });
     return () => { generation.current++; clearTimeout(timer); };
-  }, [visible, authorized, visibility, game.handId, game.revision, account, request]);
+  }, [visible, authorized, seatOptions?.canInspect, game.engineId, game.handId, game.revision, account, request]);
 
   async function unlock(event) {
     event.preventDefault();
-    const fields = {id:account, password:credential.current.value};
+    const fields = {accountId:account, password:credential.current.value};
     credential.current.value = '';
     if (await execute('switchOwner', fields)) {
       setNeedsLogin(false);
@@ -65,7 +70,7 @@ export default function OwnerHand({game, player, copy, request, execute, busy, s
     } else setError(copy.cardAccessError);
   }
   async function choose(choice) {
-    if (await execute('disclose', {id:account, choice})) {
+    if (await execute('disclose', {accountId:account, choice})) {
       setError('');
       close?.();
     } else setError(copy.cardAccessError);
@@ -83,11 +88,10 @@ export default function OwnerHand({game, player, copy, request, execute, busy, s
       </div>
       <button type="button" className="rr-link" onClick={() => visible ? hide() : setVisible(true)}>
         {visible ? copy.hide : copy.inspect}</button>
-      {canChoose && <div className="rr-owner-choices">
-        <small>{showdown ? copy.claimNote : holding?.deferred ? copy.queued : copy.privateDefault}</small>
+      {choice && <div className="rr-owner-choices">
+        <small>{choice === 'REQUIRED' ? copy.claimNote : holding?.deferred ? copy.queued : copy.privateDefault}</small>
         <button className="rr-secondary" type="button" disabled={busy}
-          onClick={() => choose('SHOW')}>{folded && !game.immediateFold && !game.result
-            ? copy.deferShow : copy.showCards}</button>
+          onClick={() => choose('SHOW')}>{choice === 'DEFERRED' ? copy.deferShow : copy.showCards}</button>
         <button className="rr-link" type="button" disabled={busy}
           onClick={() => choose('MUCK')}>{copy.muck}</button>
       </div>}

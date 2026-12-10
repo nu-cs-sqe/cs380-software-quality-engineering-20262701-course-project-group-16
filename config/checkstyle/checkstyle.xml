@@ -26,7 +26,9 @@
             <property name="message" value="Use non-null contracts and explicit absence; do not add null guards or sentinels."/>
         </module>
         <module name="OuterTypeFilename"/>
-        <module name="AvoidStarImport"/>
+        <module name="AvoidStarImport">
+            <property name="allowClassImports" value="true"/>
+        </module>
         <module name="RedundantImport"/>
         <module name="UnusedImports"/>
         <module name="TypeName"/>
