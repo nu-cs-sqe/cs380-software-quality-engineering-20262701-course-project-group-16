@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -99,7 +101,7 @@ class SqliteLedgerCleanupTest {
     private static HandCompletion hand() {
         PlayStats statistics = new PlayStats();
         statistics.beginHand(HAND, true);
-        statistics.completeHand(HAND, false, false, 0, 0);
+        statistics.completeHand(HAND, NO_FLOP, 0, 0);
         return HandCompletionFixture.hand(HAND, "session", Map.of("account",
                 HandCompletionFixture.change("account", 1000, 0, statistics.completedSnapshot())));
     }

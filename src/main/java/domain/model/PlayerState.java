@@ -1,7 +1,7 @@
 package domain.model;
 
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
 
 /** Immutable per-hand state; hand contribution includes the current round contribution. */
 public final class PlayerState {
@@ -32,7 +32,7 @@ public final class PlayerState {
 
     private static void validateHoleCards(List<Card> cards) {
         boolean incompleteHolding =
-                cards.size() != 0 && cards.size() != GameConfig.HOLE_CARDS_PER_PLAYER;
+                !cards.isEmpty() && cards.size() != GameConfig.HOLE_CARDS_PER_PLAYER;
         if (incompleteHolding
                 || new HashSet<>(cards).size() != cards.size()) {
             throw new IllegalArgumentException("Hole cards must be empty or two distinct cards.");
@@ -55,6 +55,44 @@ public final class PlayerState {
             throw new IllegalArgumentException(
                 "An eliminated seat has no chips, commitments or cards.");
         }
+    }
+
+    static PlayerState postingBlind(Player player, long blind) {
+        long posted = Math.min(player.getChipStack(), blind);
+        long remaining = player.getChipStack() - posted;
+        PlayerStatus status = remaining == 0 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE;
+        return new PlayerState(player.withChipStack(remaining), status, List.of(), posted, posted);
+    }
+
+    PlayerState afterAction(AcceptedAction action) {
+        long added = action.getChipsAdded();
+        Player updated = player.withChipStack(player.getChipStack() - added);
+        return new PlayerState(updated, statusAfter(action), holeCards,
+                action.getRoundContributionAfter(), handContribution + added);
+    }
+
+    private PlayerStatus statusAfter(AcceptedAction action) {
+        if (action.getType() == ResolvedActionType.FOLD) {
+            return PlayerStatus.FOLDED;
+        }
+        return action.becameAllIn() ? PlayerStatus.ALL_IN : status;
+    }
+
+    PlayerState forNextStreet() {
+        return new PlayerState(player, status, holeCards, 0, handContribution);
+    }
+
+    PlayerState afterSettlement(long credited) {
+        long chips = Math.addExact(player.getChipStack(), credited);
+        return new PlayerState(player.withChipStack(chips), statusAfterSettlement(chips),
+                chips == 0 ? List.of() : holeCards, 0, 0);
+    }
+
+    private PlayerStatus statusAfterSettlement(long chips) {
+        if (status == PlayerStatus.DEPARTED) {
+            return PlayerStatus.DEPARTED;
+        }
+        return chips == 0 ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE;
     }
 
     public Player getPlayer() { return player; }

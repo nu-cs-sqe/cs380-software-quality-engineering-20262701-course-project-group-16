@@ -16,10 +16,7 @@ public final class Deck {
         this(new Random());
     }
 
-    /**
-     * Creates an unshuffled deck with a source used by later shuffle calls.
-     *
-     */
+    /** Creates an unshuffled deck with a source used by later shuffle calls. */
     public Deck(Random random) {
         this.random = random;
         this.cards = standardCards();
@@ -54,8 +51,9 @@ public final class Deck {
             throw new IllegalArgumentException(
                 "Cannot deal " + count + " cards from " + cards.size() + " remaining");
         }
-        List<Card> hand = List.copyOf(cards.subList(0, count));
-        cards.subList(0, count).clear();
+        List<Card> nextCards = cards.subList(0, count);
+        List<Card> hand = List.copyOf(nextCards);
+        nextCards.clear();
         return hand;
     }
 }

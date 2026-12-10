@@ -18,6 +18,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import persistence.SqliteProfileRepository;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SqliteTableIntegrationTest {
@@ -224,7 +226,7 @@ class SqliteTableIntegrationTest {
     private static HandCompletion.AccountChange change(String id, long balance, String handId) {
         PlayStats stats = new PlayStats();
         stats.beginHand(handId, true);
-        stats.completeHand(handId, false, false, 0, 0);
+        stats.completeHand(handId, NO_FLOP, 0, 0);
         CompletedStatistics result = stats.completedSnapshot();
         return new HandCompletion.AccountChange(id, balance, 0, 0, result);
     }

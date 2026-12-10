@@ -73,10 +73,18 @@ public final class CompletedStatistics {
         requireSubset(counts, Statistic.FOLD_TO_CBET, Statistic.FACED_CBET);
         requireSubset(counts, Statistic.FLOP_CBET, Statistic.POSTFLOP_BETS);
         requireSubset(counts, Statistic.FOLD_TO_CBET, Statistic.POSTFLOP_FOLDS);
+        requireDistinctCBetHands(counts);
+        requireFlopForPostflopActions(counts);
+    }
+
+    private static void requireDistinctCBetHands(Map<Statistic, Long> counts) {
         if (counts.get(Statistic.FLOP_CBET_OPPORTUNITY)
                 > counts.get(Statistic.SAW_FLOP) - counts.get(Statistic.FACED_CBET)) {
             throw new IllegalArgumentException("Opening and facing c-bets require distinct hands.");
         }
+    }
+
+    private static void requireFlopForPostflopActions(Map<Statistic, Long> counts) {
         for (Statistic counter : Set.of(Statistic.POSTFLOP_BETS, Statistic.POSTFLOP_RAISES,
                 Statistic.POSTFLOP_CALLS, Statistic.POSTFLOP_FOLDS)) {
             if (counts.get(counter) > 0 && counts.get(Statistic.SAW_FLOP) == 0) {
@@ -97,19 +105,31 @@ public final class CompletedStatistics {
 
     /** Adds one authoritative completed hand; repeated delivery has no effect. */
     public CompletedStatistics addHand(CompletedStatistics hand) {
-        if (hand.completedHandIds.size() != 1) {
-            throw new IllegalArgumentException("Supply exactly one completed hand.");
-        }
-        String id = hand.completedHandIds.iterator().next();
+        String id = hand.singleCompletedHandId();
         if (completedHandIds.contains(id)) {
             return this;
         }
+        return new CompletedStatistics(countsIncluding(hand), idsIncluding(id));
+    }
+
+    private String singleCompletedHandId() {
+        if (completedHandIds.size() != 1) {
+            throw new IllegalArgumentException("Supply exactly one completed hand.");
+        }
+        return completedHandIds.iterator().next();
+    }
+
+    private Map<Statistic, Long> countsIncluding(CompletedStatistics hand) {
         Map<Statistic, Long> next = new EnumMap<>(Statistic.class);
         for (Statistic counter : Statistic.values()) {
             next.put(counter, Math.addExact(counts.get(counter), hand.counts.get(counter)));
         }
+        return next;
+    }
+
+    private Set<String> idsIncluding(String id) {
         Set<String> ids = new HashSet<>(completedHandIds);
         ids.add(id);
-        return new CompletedStatistics(next, ids);
+        return ids;
     }
 }

@@ -28,6 +28,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import security.Pbkdf2PasswordHasher;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SqliteHandSettlementTest {
@@ -349,7 +351,7 @@ class SqliteHandSettlementTest {
     private static CompletedStatistics completed(String handId) {
         PlayStats stats = new PlayStats();
         stats.beginHand(handId, true);
-        stats.completeHand(handId, false, false, 0, 0);
+        stats.completeHand(handId, NO_FLOP, 0, 0);
         return stats.completedSnapshot();
     }
 

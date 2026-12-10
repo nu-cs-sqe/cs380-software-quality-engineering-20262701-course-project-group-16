@@ -8,16 +8,12 @@ import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.PlayerState;
 import domain.model.PlayerStatus;
-import domain.model.PlayerType;
-import domain.model.PokerHandEvaluator;
 import domain.model.ResolvedActionType;
 import domain.model.Settlement;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -28,23 +24,17 @@ import java.util.stream.Collectors;
 /** Owns disclosure and the public journal for one deal. The undealt deck never enters the log. */
 public final class ReviewedHand {
     public enum Visibility { HIDDEN, VOLUNTARILY_SHOWN, SHOWDOWN_REVEALED, MUCKED }
-    private final Map<String, List<Card>> pockets = new LinkedHashMap<>();
-    private final Map<String, Visibility> visibility = new LinkedHashMap<>();
-    private final Set<String> bots = new HashSet<>();
+    private final ReviewCards cards;
     private final Set<String> folded = new HashSet<>();
     private final Set<String> forfeited = new HashSet<>();
     private final Set<String> deferred = new LinkedHashSet<>();
-    private final Set<String> winners = new HashSet<>();
     private final Deque<String> pending = new ArrayDeque<>();
     private final HandHistory history;
     private final boolean immediate;
     private final boolean showBots;
     private final boolean tableLiveHands;
-    private final PokerHandEvaluator evaluator = new PokerHandEvaluator();
-    private List<Card> board = List.of();
     private Optional<String> riverAggressor = Optional.empty();
     private boolean finishedBetting;
-    private Map<String, Object> runout = Map.of();
 
     ReviewedHand(GameState opening, boolean immediate, boolean showBots) {
         this(opening, immediate, showBots, false);
@@ -55,21 +45,8 @@ public final class ReviewedHand {
         this.immediate = immediate;
         this.showBots = showBots;
         history = new HandHistory(opening);
-        registerDealtSeats(opening.getPlayerStates());
+        cards = new ReviewCards(opening.getPlayerStates(), history);
         advance(opening, opening.getPhase() == GamePhase.SHOWDOWN);
-    }
-
-    private void registerDealtSeats(List<PlayerState> seats) {
-        for (PlayerState seat : seats) {
-            String id = seat.getPlayer().getId();
-            if (seat.isDealtSeat()) {
-                pockets.put(id, seat.getHoleCards());
-                visibility.put(id, Visibility.HIDDEN);
-            }
-            if (seat.getPlayer().getType() == PlayerType.BOT) {
-                bots.add(id);
-            }
-        }
     }
 
     void accepted(AcceptedAction action, GameState next, boolean terminal, boolean showFold) {
@@ -83,7 +60,7 @@ public final class ReviewedHand {
         String id = action.getPlayerId();
         if (action.getType() == ResolvedActionType.FOLD) {
             folded.add(id);
-            if (showFold || (bots.contains(id) && showBots)) {
+            if (showFold || (cards.isBot(id) && showBots)) {
                 optional(id, true);
             }
         }
@@ -101,10 +78,9 @@ public final class ReviewedHand {
                 .filter(PlayerState::isParticipating).collect(Collectors.toList());
         boolean revealAllIn = terminal && isContestedAllIn(live);
         if (revealAllIn) {
-            exposeForRunout(live, next.getCommunityCards().size());
+            cards.exposeForRunout(live, next.getCommunityCards().size());
         }
-        board = next.getCommunityCards();
-        history.deal(board);
+        cards.deal(next.getCommunityCards());
         if (terminal) {
             startShowdown(next, live, revealAllIn);
         }
@@ -113,15 +89,6 @@ public final class ReviewedHand {
     private static boolean isContestedAllIn(List<PlayerState> live) {
         return live.size() > 1 && live.stream()
                 .anyMatch(seat -> seat.getStatus() == PlayerStatus.ALL_IN);
-    }
-
-    private void exposeForRunout(List<PlayerState> live, int finalBoardSize) {
-        for (PlayerState seat : live) {
-            expose(seat.getPlayer().getId(), Visibility.SHOWDOWN_REVEALED);
-        }
-        if (board.size() < finalBoardSize) {
-            runout = Map.of("from", board.size(), "shown", shown());
-        }
     }
 
     private void startShowdown(GameState state, List<PlayerState> live, boolean exposedAllIn) {
@@ -142,7 +109,7 @@ public final class ReviewedHand {
         for (PlayerState seat : live) {
             String id = seat.getPlayer().getId();
             if (tableLiveHands) {
-                expose(id, Visibility.SHOWDOWN_REVEALED);
+                cards.table(id);
             } else {
                 pending.addLast(id);
             }
@@ -153,41 +120,18 @@ public final class ReviewedHand {
         return pending.isEmpty() ? Optional.empty() : Optional.of(pending.getFirst());
     }
 
-    public Map<String, Visibility> visibility() { return Map.copyOf(visibility); }
-
-    public Map<String, List<Card>> shown() {
-        Map<String, List<Card>> publicCards = new LinkedHashMap<>();
-        visibility.forEach((id, state) -> {
-            if (state == Visibility.VOLUNTARILY_SHOWN || state == Visibility.SHOWDOWN_REVEALED) {
-                publicCards.put(id, pockets.get(id));
-            }
-        });
-        return Map.copyOf(publicCards);
-    }
-
+    public Map<String, Visibility> visibility() { return cards.visibility(); }
+    public Map<String, List<Card>> shown() { return cards.shown(); }
     public List<Map<String, Object>> events() { return history.events(); }
     public Set<String> folded() { return Set.copyOf(folded); }
     public boolean immediate() { return immediate; }
-    public Map<String, Object> runout() { return runout; }
+    public Map<String, Object> runout() { return cards.runout(); }
 
     /** The desktop adapter authorizes the active seat owner before this private read. */
-    public List<Card> ownerCards(String id) {
-        requireDealtHuman(id);
-        return pockets.get(id);
-    }
-
-    private void requireDealtHuman(String id) {
-        if (bots.contains(id) || !pockets.containsKey(id)) {
-            throw new IllegalArgumentException("Choose a dealt human seat.");
-        }
-    }
+    public List<Card> ownerCards(String id) { return cards.ownerCards(id); }
 
     void decide(String id, boolean show) {
-        requireDealtHuman(id);
-        boolean optionalMuck = visibility.get(id) == Visibility.MUCKED && !forfeited.contains(id);
-        if (visibility.get(id) != Visibility.HIDDEN && !optionalMuck) {
-            throw new IllegalArgumentException("This seat cannot make a disclosure decision.");
-        }
+        cards.requireDisclosureChoice(id, forfeited.contains(id));
         if (nextToShow().filter(id::equals).isPresent()) {
             recordShowdownChoice(pending.removeFirst(), show);
             finishChoices();
@@ -201,11 +145,9 @@ public final class ReviewedHand {
     private void optional(String id, boolean show) {
         if (!show) {
             deferred.remove(id);
-            if (visibility.get(id) != Visibility.MUCKED) {
-                muck(id);
-            }
+            cards.muck(id);
         } else if (immediate || showdownChoicesComplete()) {
-            expose(id, Visibility.VOLUNTARILY_SHOWN);
+            cards.showVoluntarily(id);
         } else {
             deferred.add(id);
         }
@@ -225,69 +167,34 @@ public final class ReviewedHand {
     private void resolveBotChoices() {
         while (!pending.isEmpty()) {
             String id = pending.getFirst();
-            if (pending.size() == 1 && !anyTabled()) {
+            if (pending.size() == 1 && !cards.anyTabled()) {
                 // The sole claimant keeps the pot and can still choose to show later.
                 pending.removeFirst();
                 return;
             }
-            if (!bots.contains(id)) {
+            if (!cards.isBot(id)) {
                 return;
             }
-            boolean show = showBots || canBeatTabled(id);
+            boolean show = showBots || cards.canBeatTabled(id);
             recordShowdownChoice(pending.removeFirst(), show);
         }
     }
 
     private void publishOptionalShows() {
-        deferred.forEach(id -> expose(id, Visibility.VOLUNTARILY_SHOWN));
+        deferred.forEach(cards::showVoluntarily);
         deferred.clear();
         if (showBots) {
-            visibility.forEach((id, state) -> {
-                if (bots.contains(id) && state == Visibility.HIDDEN) {
-                    expose(id, Visibility.VOLUNTARILY_SHOWN);
-                }
-            });
+            cards.exposeHiddenBots();
         }
-    }
-
-    private boolean anyTabled() { return visibility.containsValue(Visibility.SHOWDOWN_REVEALED); }
-
-    private boolean canBeatTabled(String id) {
-        return visibility.entrySet().stream()
-                .filter(entry -> entry.getValue() == Visibility.SHOWDOWN_REVEALED)
-                .allMatch(entry -> evaluator.compare(holding(id), holding(entry.getKey())) >= 0);
-    }
-
-    private List<Card> holding(String id) {
-        List<Card> cards = new ArrayList<>(board);
-        cards.addAll(pockets.get(id));
-        return cards;
     }
 
     private void recordShowdownChoice(String id, boolean show) {
         if (show) {
-            expose(id, Visibility.SHOWDOWN_REVEALED);
+            cards.table(id);
         } else {
             forfeited.add(id);
-            muck(id);
+            cards.muck(id);
         }
-    }
-
-    private void muck(String id) {
-        visibility.put(id, Visibility.MUCKED);
-        history.muck(id);
-    }
-
-    private void expose(String id, Visibility state) {
-        visibility.put(id, state);
-        Optional<String> ranking = winners.contains(id) ? category(id) : Optional.empty();
-        history.show(id, state.name(), pockets.get(id), ranking);
-    }
-
-    private Optional<String> category(String id) {
-        List<Card> cards = holding(id);
-        return cards.size() >= PokerHandEvaluator.HAND_SIZE
-                ? Optional.of(evaluator.category(cards)) : Optional.empty();
     }
 
     Set<String> withdrawnClaims() {
@@ -298,29 +205,16 @@ public final class ReviewedHand {
     }
 
     void paid(Settlement settlement) {
-        settlement.getPayouts().forEach((id, amount) -> {
-            if (amount > 0) {
-                winners.add(id);
-            }
-        });
+        cards.recordWinners(settlement.getPayouts());
         history.award(settlement, categories());
     }
 
-    public Map<String, List<Card>> winningCards() {
-        Map<String, List<Card>> best = new LinkedHashMap<>();
-        categories().keySet().forEach(id -> best.put(id, evaluator.winningCards(holding(id))));
-        return Map.copyOf(best);
-    }
+    public Map<String, List<Card>> winningCards() { return cards.winningCards(); }
 
     public boolean showAfterHand(String id) {
-        requireDealtHuman(id);
+        cards.requireDealtHuman(id);
         return deferred.contains(id);
     }
 
-    public Map<String, String> categories() {
-        Map<String, String> categories = new LinkedHashMap<>();
-        shown().keySet().stream().filter(winners::contains).forEach(id ->
-                category(id).ifPresent(name -> categories.put(id, name)));
-        return Map.copyOf(categories);
-    }
+    public Map<String, String> categories() { return cards.categories(); }
 }

@@ -1,4 +1,5 @@
 package domain.model;
+
 /** Immutable match settings. Seats, antes and blind progression are fixed in this version. */
 public final class GameConfig {
     public static final int SEAT_COUNT = 6;
@@ -32,9 +33,7 @@ public final class GameConfig {
     }
 
     private GameConfig(GameConfig stakes, long tableTotal) {
-        if (tableTotal <= 0) {
-            throw new IllegalArgumentException("The table requires positive funded chips.");
-        }
+        requireFundedTable(tableTotal);
         this.startingChips = stakes.startingChips;
         this.smallBlind = stakes.smallBlind;
         this.bigBlind = stakes.bigBlind;
@@ -47,10 +46,18 @@ public final class GameConfig {
     }
 
     private static void validateSettings(long startingChips, long smallBlind, long bigBlind) {
-        if (startingChips <= 0 || startingChips > Long.MAX_VALUE / SEAT_COUNT
-                || smallBlind <= 0 || smallBlind >= bigBlind || bigBlind > startingChips) {
+        boolean blindsFitStack = smallBlind > 0 && smallBlind < bigBlind
+                && bigBlind <= startingChips;
+        boolean totalFitsLong = startingChips <= Long.MAX_VALUE / SEAT_COUNT;
+        if (!blindsFitStack || !totalFitsLong) {
             throw new IllegalArgumentException(
                 "Require positive blinds below the starting stack and a safe total.");
+        }
+    }
+
+    private static void requireFundedTable(long tableTotal) {
+        if (tableTotal <= 0) {
+            throw new IllegalArgumentException("The table requires positive funded chips.");
         }
     }
 

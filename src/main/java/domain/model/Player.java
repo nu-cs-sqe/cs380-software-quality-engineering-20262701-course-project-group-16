@@ -1,7 +1,5 @@
 package domain.model;
 
-import static domain.model.GameConfig.SEAT_COUNT;
-
 /** Immutable player identity, seat, control type, and chip stack. */
 public final class Player {
 
@@ -10,15 +8,7 @@ public final class Player {
     private final PlayerType type;
     private final long chipStack;
 
-    /**
-     * Creates a player. Uniqueness of IDs across a table is a setup responsibility.
-     *
-     * @param id non-null, nonblank identifier, retained without normalization
-     * @param seat zero-based seat in the six-seat table
-     * @param type human or bot control type
-     * @param chipStack nonnegative count of virtual chips; zero is allowed
-     * @throws IllegalArgumentException if any argument violates these constraints
-     */
+    /** The ID is retained verbatim. Table setup enforces uniqueness across players. */
     public Player(String id, int seat, PlayerType type, long chipStack) {
         requireIdentity(id, seat);
         requireNonnegativeStack(chipStack);
@@ -32,7 +22,7 @@ public final class Player {
         if (id.isBlank()) {
             throw new IllegalArgumentException("Player ID must not be blank.");
         }
-        if (seat < 0 || seat >= SEAT_COUNT) {
+        if (!SeatOrder.isValidSeat(seat)) {
             throw new IllegalArgumentException("Seat must be between 0 and 5.");
         }
     }
@@ -43,22 +33,22 @@ public final class Player {
         }
     }
 
-    /** @return the player ID as supplied to the constructor */
+    Player withChipStack(long chips) {
+        return new Player(id, seat, type, chips);
+    }
+
     public String getId() {
         return id;
     }
 
-    /** @return the seat number, from 0 through 5 */
     public int getSeat() {
         return seat;
     }
 
-    /** @return whether this player is controlled by a human or a bot */
     public PlayerType getType() {
         return type;
     }
 
-    /** @return the nonnegative chip stack recorded for this player */
     public long getChipStack() {
         return chipStack;
     }

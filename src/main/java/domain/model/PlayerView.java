@@ -1,6 +1,5 @@
 package domain.model;
 
-
 import java.util.List;
 
 /** Public seat information plus hole cards only for the view owner's seat. */
@@ -11,12 +10,12 @@ public final class PlayerView {
     private final long handContribution;
     private final List<Card> holeCards;
 
-    PlayerView(PlayerState state, boolean ownCards) {
+    PlayerView(PlayerState state, String viewerId) {
         this.player = state.getPlayer();
         this.status = state.getStatus();
         this.roundContribution = state.getRoundContribution();
         this.handContribution = state.getHandContribution();
-        this.holeCards = ownCards ? state.getHoleCards() : List.of();
+        this.holeCards = player.getId().equals(viewerId) ? state.getHoleCards() : List.of();
     }
 
     public String getId() { return player.getId(); }

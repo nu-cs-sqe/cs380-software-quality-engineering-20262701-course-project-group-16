@@ -20,6 +20,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import persistence.FileProfileRepository;
 import persistence.SqliteProfileRepository;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProfiledMatchIntegrationTest {
@@ -105,7 +107,7 @@ class ProfiledMatchIntegrationTest {
     private static CompletedStatistics completedHand(String handId) {
         PlayStats statistics = new PlayStats();
         statistics.beginHand(handId, true);
-        statistics.completeHand(handId, false, false, 0, 0);
+        statistics.completeHand(handId, NO_FLOP, 0, 0);
         return statistics.completedSnapshot();
     }
 

@@ -51,6 +51,28 @@ class NextHandTest {
     }
 
     @Test
+    void reorderedRosterPostsBlindsAndSelectsActorByPhysicalSeat() {
+        GameState before = completed(1000, 10, 19, 1000, 1000, 2971);
+        List<Player> roster = new ArrayList<>(before.getPlayers());
+        java.util.Collections.reverse(roster);
+
+        GameState next = new NextHand(new Random(1)).reseat(before, roster, false);
+
+        PlayerState small = next.getPlayerStates().get(1);
+        PlayerState big = next.getPlayerStates().get(2);
+        assertEquals("p1", small.getPlayer().getId());
+        assertEquals("p2", big.getPlayer().getId());
+        assertEquals(10, small.getRoundContribution());
+        assertEquals(19, big.getHandContribution());
+        assertEquals(PlayerStatus.ALL_IN, small.getStatus());
+        assertEquals(PlayerStatus.ALL_IN, big.getStatus());
+        assertEquals("p3", next.getCurrentActorId().orElseThrow());
+        assertEquals(20, next.getCurrentBet());
+        assertEquals(29, next.getPot());
+        assertEquals(6000, next.getTotalChips());
+    }
+
+    @Test
     void headsUpShortSmallBlindRunsOutWithoutInventingAnAction() {
         GameState next = new NextHand(new Random(1)).start(completed(5995, 0, 0, 5, 0, 0));
         assertEquals(3, next.getDealerSeat());

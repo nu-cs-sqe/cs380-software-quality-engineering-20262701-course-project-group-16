@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -83,6 +84,23 @@ class CompletedStatisticsIntegrationTest {
         assertThrows(UnsupportedOperationException.class, () -> first.clear());
         session.start(6);
         assertTrue(session.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 0));
+    }
+
+    @Test
+    void showdownRequiresFlopParticipationBeforeRecordingAnyTotals() {
+        GameState beforeFlop = headsUpHand();
+        SetupSession session = new SetupSession(new GameInitializer(count -> beforeFlop,
+                java.util.function.UnaryOperator.identity()));
+        session.start(1);
+        act(session, ActionType.CHECK);
+        Settlement paid = session.settleHand();
+
+        MatchStatistics totals = MatchStatistics.start(beforeFlop);
+        Supplier<MatchStatistics> completeBeforeFlop =
+                () -> totals.complete(beforeFlop, paid, List.of());
+        assertThrows(IllegalArgumentException.class, completeBeforeFlop::get);
+        assertTrue(totals.snapshot().values().stream()
+                .allMatch(stats -> stats.getHandsPlayed() == 0));
     }
 
     @Test

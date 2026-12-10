@@ -13,6 +13,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import static domain.model.HandParticipation.FLOP_WITHOUT_SHOWDOWN;
+import static domain.model.HandParticipation.NO_FLOP;
+import static domain.model.HandParticipation.SHOWDOWN;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LifetimeStorageTest {
@@ -24,7 +28,7 @@ class LifetimeStorageTest {
     void stC01RoundTripsRawCountersAndOpaqueIdsWithNoPendingHand() throws IOException {
         PlayStats stats = new PlayStats();
         stats.beginHand(" completed=玩家\n ", true);
-        stats.completeHand(" completed=玩家\n ", false, false, 0, 0);
+        stats.completeHand(" completed=玩家\n ", NO_FLOP, 0, 0);
         stats.beginHand("unfinished", true);
         FileProfileRepository repo = new FileProfileRepository(directory);
         repo.save(List.of(new StoredProfile(new PlayerProfile("profile", "玩家"),
@@ -82,13 +86,13 @@ class LifetimeStorageTest {
                 new StatsContext(PreflopRaiseType.NONE, false, true, false)));
         stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.RAISE, 40, none));
         stats.recordAction(new StatsAction(true, BettingStreet.TURN, ResolvedActionType.CALL, 20, none));
-        stats.completeHand("one", true, true, 60, 10);
+        stats.completeHand("one", SHOWDOWN, 60, 10);
         stats.beginHand("two", true);
         stats.recordAction(new StatsAction(true, BettingStreet.PREFLOP, ResolvedActionType.CALL, 20,
                 new StatsContext(PreflopRaiseType.NONE, true, false, false)));
         stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.FOLD, 0,
                 new StatsContext(PreflopRaiseType.NONE, false, false, true)));
-        stats.completeHand("two", true, false, 0, 0);
+        stats.completeHand("two", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         FileProfileRepository repo = new FileProfileRepository(directory);
         repo.save(List.of(new StoredProfile(new PlayerProfile("id", "Player"),
                 new PasswordHash(SALT, HASH), stats.completedSnapshot())));
@@ -119,7 +123,7 @@ class LifetimeStorageTest {
     void missingRequiredFieldsAreStorageErrorsAndPreserveCatalog(String field) throws IOException {
         PlayStats stats = new PlayStats();
         stats.beginHand("completed", true);
-        stats.completeHand("completed", false, false, 0, 0);
+        stats.completeHand("completed", NO_FLOP, 0, 0);
         FileProfileRepository repository = new FileProfileRepository(directory);
         repository.save(List.of(new StoredProfile(new PlayerProfile("id", "Player"),
                 new PasswordHash(SALT, HASH), stats.completedSnapshot())));

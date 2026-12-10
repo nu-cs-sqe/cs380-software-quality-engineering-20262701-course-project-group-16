@@ -10,6 +10,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import static domain.model.HandParticipation.FLOP_WITHOUT_SHOWDOWN;
+import static domain.model.HandParticipation.NO_FLOP;
+import static domain.model.HandParticipation.SHOWDOWN;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -61,7 +64,7 @@ class PlayStatsTest {
         PlayStats stats = new PlayStats();
         stats.beginHand("match-1/hand-1", true);
 
-        stats.completeHand("match-1/hand-1", false, false, 0L, 0L);
+        stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L);
 
         assertEquals(1L, stats.getHandsPlayed());
     }
@@ -73,7 +76,7 @@ class PlayStatsTest {
         List<Object> before = snapshot(stats);
         stats.beginHand("match-1/hand-1", false);
 
-        stats.completeHand("match-1/hand-1", false, false, 0L, 0L);
+        stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L);
 
         assertEquals(before, snapshot(stats));
     }
@@ -89,7 +92,7 @@ class PlayStatsTest {
                 () -> stats.beginHand("match-1/hand-2", true));
 
         assertEquals(before, snapshot(stats));
-        stats.completeHand("match-1/hand-1", false, false, 0L, 0L);
+        stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L);
         assertEquals(1L, stats.getHandsPlayed());
     }
 
@@ -99,7 +102,7 @@ class PlayStatsTest {
         PlayStats stats = new PlayStats();
 
         assertThrows(IllegalStateException.class,
-                () -> stats.completeHand("match-1/hand-1", false, false, 0L, 0L));
+                () -> stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L));
 
         assertEquals(0L, stats.getHandsPlayed());
     }
@@ -122,10 +125,10 @@ class PlayStatsTest {
         List<Object> before = snapshot(stats);
 
         assertThrows(IllegalArgumentException.class,
-                () -> stats.completeHand("match-1/hand-2", false, false, 0L, 0L));
+                () -> stats.completeHand("match-1/hand-2", NO_FLOP, 0L, 0L));
 
         assertEquals(before, snapshot(stats));
-        stats.completeHand("match-1/hand-1", false, false, 0L, 0L);
+        stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L);
         assertEquals(1L, stats.getHandsPlayed());
     }
 
@@ -134,11 +137,11 @@ class PlayStatsTest {
     void rejectsDoubleCompletion() {
         PlayStats stats = new PlayStats();
         stats.beginHand("match-1/hand-1", true);
-        stats.completeHand("match-1/hand-1", false, false, 0L, 0L);
+        stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L);
         List<Object> before = snapshot(stats);
 
         assertThrows(IllegalStateException.class,
-                () -> stats.completeHand("match-1/hand-1", false, false, 0L, 0L));
+                () -> stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L));
 
         assertEquals(before, snapshot(stats));
     }
@@ -148,7 +151,7 @@ class PlayStatsTest {
     void rejectsAReusedHandId() {
         PlayStats stats = new PlayStats();
         stats.beginHand("match-1/hand-1", true);
-        stats.completeHand("match-1/hand-1", false, false, 0L, 0L);
+        stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L);
         List<Object> before = snapshot(stats);
 
         assertThrows(IllegalStateException.class,
@@ -181,9 +184,9 @@ class PlayStatsTest {
     void countsSeparateCompletedHands() {
         PlayStats stats = new PlayStats();
         stats.beginHand("match-1/hand-1", true);
-        stats.completeHand("match-1/hand-1", false, false, 0L, 0L);
+        stats.completeHand("match-1/hand-1", NO_FLOP, 0L, 0L);
         stats.beginHand("match-2/hand-1", true);
-        stats.completeHand("match-2/hand-1", false, false, 0L, 0L);
+        stats.completeHand("match-2/hand-1", NO_FLOP, 0L, 0L);
 
         assertEquals(2L, stats.getHandsPlayed());
     }
@@ -326,7 +329,7 @@ class PlayStatsTest {
                 () -> stats.recordAction(pre(ResolvedActionType.CALL, 20)));
         assertEquals(before, snapshot(stats));
         stats.recordAction(rejectedRaise());
-        stats.completeHand("1", false, false, 0, 0);
+        stats.completeHand("1", NO_FLOP, 0, 0);
         assertAvailable(0.0, stats.getVpipPercent());
     }
 
@@ -338,7 +341,7 @@ class PlayStatsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> stats.recordAction(pre(ResolvedActionType.CALL, 20)));
         stats.recordAction(rejectedRaise());
-        stats.completeHand("1", false, false, 0, 0);
+        stats.completeHand("1", NO_FLOP, 0, 0);
         assertEquals(0L, stats.getHandsPlayed());
         assertFalse(stats.getVpipPercent().isPresent());
     }
@@ -353,7 +356,7 @@ class PlayStatsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> stats.recordAction(pre(ResolvedActionType.CALL, 20)));
         assertEquals(before, snapshot(stats));
-        stats.completeHand("1", true, false, 0, 0);
+        stats.completeHand("1", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertAvailable(0.0, stats.getVpipPercent());
     }
 
@@ -364,7 +367,7 @@ class PlayStatsTest {
         stats.beginHand("1", true);
         stats.recordAction(post(BettingStreet.TURN, ResolvedActionType.CALL, 20));
         stats.recordAction(rejectedRaise());
-        stats.completeHand("1", true, false, 0, 0);
+        stats.completeHand("1", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertAvailable(0.0, stats.getVpipPercent());
     }
 
@@ -612,14 +615,14 @@ class PlayStatsTest {
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("showdownCases")
     void separatesFlopParticipationShowdownAndPayout(String id, String description,
-            StatsAction[] actions, boolean sawFlop, boolean showdown, long payout,
+            StatsAction[] actions, HandParticipation participation, long payout,
             long refund, OptionalDouble wtsd, OptionalDouble wonAtShowdown) {
         PlayStats stats = new PlayStats();
         stats.beginHand(id, true);
         for (StatsAction action : actions) {
             stats.recordAction(action);
         }
-        stats.completeHand(id, sawFlop, showdown, payout, refund);
+        stats.completeHand(id, participation, payout, refund);
         assertEquals(1L, stats.getHandsPlayed());
         assertOptional(wtsd, stats.getWtsdPercent());
         assertOptional(wonAtShowdown, stats.getWonAtShowdownPercent());
@@ -635,8 +638,7 @@ class PlayStatsTest {
                     "PS-S01",
                     "folding after seeing the flop is not showdown",
                     actions(post(BettingStreet.FLOP, ResolvedActionType.FOLD, 0)),
-                    true,
-                    false,
+                    FLOP_WITHOUT_SHOWDOWN,
                     0L,
                     0L,
                     OptionalDouble.of(0.0),
@@ -645,8 +647,7 @@ class PlayStatsTest {
                     "PS-S02",
                     "showdown without payout",
                     actions(check),
-                    true,
-                    true,
+                    SHOWDOWN,
                     0L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -655,8 +656,7 @@ class PlayStatsTest {
                     "PS-S03",
                     "positive contested showdown payout",
                     actions(check),
-                    true,
-                    true,
+                    SHOWDOWN,
                     1L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -665,8 +665,7 @@ class PlayStatsTest {
                     "PS-S04",
                     "split-pot payout qualifies",
                     actions(post(BettingStreet.FLOP, ResolvedActionType.CALL, 10)),
-                    true,
-                    true,
+                    SHOWDOWN,
                     5L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -675,8 +674,7 @@ class PlayStatsTest {
                     "PS-S05",
                     "side-pot payout qualifies",
                     actions(post(BettingStreet.TURN, ResolvedActionType.CALL, 10)),
-                    true,
-                    true,
+                    SHOWDOWN,
                     7L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -685,8 +683,7 @@ class PlayStatsTest {
                     "PS-S06",
                     "positive payout with negative net result qualifies",
                     actions(pre(ResolvedActionType.CALL, 100)),
-                    true,
-                    true,
+                    SHOWDOWN,
                     10L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -695,8 +692,7 @@ class PlayStatsTest {
                     "PS-S07",
                     "combined payouts from multiple pots qualify once",
                     actions(check),
-                    true,
-                    true,
+                    SHOWDOWN,
                     30L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -705,8 +701,7 @@ class PlayStatsTest {
                     "PS-S08",
                     "uncalled-bet refund alone is not a showdown payout",
                     actions(check),
-                    true,
-                    true,
+                    SHOWDOWN,
                     0L,
                     100L,
                     OptionalDouble.of(100.0),
@@ -715,8 +710,7 @@ class PlayStatsTest {
                     "PS-S09",
                     "winning when others fold is not showdown",
                     actions(check),
-                    true,
-                    false,
+                    FLOP_WITHOUT_SHOWDOWN,
                     0L,
                     10L,
                     OptionalDouble.of(0.0),
@@ -725,8 +719,7 @@ class PlayStatsTest {
                     "PS-S10",
                     "an all-in participant sees the flop",
                     actions(pre(ResolvedActionType.CALL, 100)),
-                    true,
-                    true,
+                    SHOWDOWN,
                     0L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -735,8 +728,7 @@ class PlayStatsTest {
                     "PS-S11",
                     "a preflop fold never saw the flop",
                     actions(pre(ResolvedActionType.FOLD, 0)),
-                    false,
-                    false,
+                    NO_FLOP,
                     0L,
                     0L,
                     OptionalDouble.empty(),
@@ -745,8 +737,7 @@ class PlayStatsTest {
                     "PS-S15",
                     "an all-in forced blind still participates in showdown",
                     actions(pre(ResolvedActionType.FORCED_POST, 20)),
-                    true,
-                    true,
+                    SHOWDOWN,
                     0L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -755,8 +746,7 @@ class PlayStatsTest {
                     "PS-S16",
                     "a rejected fold does not end showdown participation",
                     actions(pre(ResolvedActionType.CALL, 100), rejectedFold),
-                    true,
-                    true,
+                    SHOWDOWN,
                     5L,
                     0L,
                     OptionalDouble.of(100.0),
@@ -765,8 +755,7 @@ class PlayStatsTest {
                     "PS-S17",
                     "largest positive payout counts as one payout hand",
                     actions(check),
-                    true,
-                    true,
+                    SHOWDOWN,
                     Long.MAX_VALUE,
                     0L,
                     OptionalDouble.of(100.0),
@@ -775,8 +764,7 @@ class PlayStatsTest {
                     "PS-S18",
                     "largest refund alone still does not qualify",
                     actions(check),
-                    true,
-                    true,
+                    SHOWDOWN,
                     0L,
                     Long.MAX_VALUE,
                     OptionalDouble.of(100.0),
@@ -789,7 +777,7 @@ class PlayStatsTest {
         PlayStats stats = seededStats();
         List<Object> before = snapshot(stats);
         stats.beginHand("eliminated-hand", false);
-        stats.completeHand("eliminated-hand", false, false, 0, 0);
+        stats.completeHand("eliminated-hand", NO_FLOP, 0, 0);
         assertEquals(before, snapshot(stats));
     }
 
@@ -801,9 +789,9 @@ class PlayStatsTest {
         playPostflop(stats, "2", post(BettingStreet.FLOP, ResolvedActionType.FOLD, 0));
         playPostflop(stats, "3", post(BettingStreet.FLOP, ResolvedActionType.CHECK, 0));
         stats.beginHand("4", true);
-        stats.completeHand("4", true, true, 0, 0);
+        stats.completeHand("4", SHOWDOWN, 0, 0);
         stats.beginHand("5", true);
-        stats.completeHand("5", true, true, 30, 0);
+        stats.completeHand("5", SHOWDOWN, 30, 0);
         assertEquals(5L, stats.getHandsPlayed());
         assertAvailable(50.0, stats.getWtsdPercent());
         assertAvailable(50.0, stats.getWonAtShowdownPercent());
@@ -816,7 +804,7 @@ class PlayStatsTest {
         for (int hand = 0; hand < 3; hand++) {
             String id = "showdown-" + hand;
             stats.beginHand(id, true);
-            stats.completeHand(id, true, true, hand == 0 ? 1 : 0, 0);
+            stats.completeHand(id, SHOWDOWN, hand == 0 ? 1 : 0, 0);
         }
         playPostflop(stats, "no-showdown", post(BettingStreet.FLOP, ResolvedActionType.CHECK, 0));
         assertAvailable(75.0, stats.getWtsdPercent());
@@ -826,7 +814,7 @@ class PlayStatsTest {
     @ParameterizedTest(name = "{0}: rejects inconsistent completion atomically")
     @MethodSource("invalidCompletions")
     void rejectsInvalidCompletionsWithoutChangingExistingTotals(String id,
-            boolean dealtIn, StatsAction[] actions, boolean sawFlop, boolean showdown,
+            boolean dealtIn, StatsAction[] actions, HandParticipation participation,
             long payout, long refund) {
         PlayStats stats = seededStats();
         stats.beginHand(id, dealtIn);
@@ -836,33 +824,36 @@ class PlayStatsTest {
         List<Object> before = snapshot(stats);
 
         assertThrows(IllegalArgumentException.class,
-                () -> stats.completeHand(id, sawFlop, showdown, payout, refund), id);
+                () -> stats.completeHand(id, participation, payout, refund), id);
 
         assertEquals(before, snapshot(stats), id);
         boolean actualSawFlop = false;
         for (StatsAction action : actions) {
             actualSawFlop |= action.isAccepted() && action.getStreet() != BettingStreet.PREFLOP;
         }
-        stats.completeHand(id, actualSawFlop, false, 0, 0);
+        HandParticipation corrected = actualSawFlop ? FLOP_WITHOUT_SHOWDOWN : NO_FLOP;
+        stats.completeHand(id, corrected, 0, 0);
         assertEquals(dealtIn ? 3L : 2L, stats.getHandsPlayed(), id);
     }
 
     static Stream<Arguments> invalidCompletions() {
         return Stream.of(
-                Arguments.of("PS-I01", true, actions(), false, false, -1L, 0L),
-                Arguments.of("PS-I02", true, actions(), false, false, Long.MIN_VALUE, 0L),
-                Arguments.of("PS-I03", true, actions(), false, false, 0L, -1L),
-                Arguments.of("PS-I04", true, actions(), false, false, 0L, Long.MIN_VALUE),
-                Arguments.of("PS-I05", true, actions(), false, true, 0L, 0L),
-                Arguments.of("PS-I06", true, actions(), true, false, 1L, 0L),
-                Arguments.of("PS-I07", true, actions(), false, false, 1L, 0L),
-                Arguments.of("PS-I08", false, actions(), true, false, 0L, 0L),
-                Arguments.of("PS-I09", false, actions(), true, true, 0L, 0L),
-                Arguments.of("PS-I10", false, actions(), true, true, 1L, 0L),
-                Arguments.of("PS-I11", false, actions(), false, false, 0L, 1L),
-                Arguments.of("PS-I12", true, actions(post(BettingStreet.FLOP, ResolvedActionType.CHECK, 0)), false, false, 0L, 0L),
-                Arguments.of("PS-I13", true, actions(pre(ResolvedActionType.FOLD, 0)), true, false, 0L, 0L),
-                Arguments.of("PS-I14", true, actions(post(BettingStreet.FLOP, ResolvedActionType.FOLD, 0)), true, true, 0L, 0L));
+                Arguments.of("PS-I01", true, actions(), NO_FLOP, -1L, 0L),
+                Arguments.of("PS-I02", true, actions(), NO_FLOP, Long.MIN_VALUE, 0L),
+                Arguments.of("PS-I03", true, actions(), NO_FLOP, 0L, -1L),
+                Arguments.of("PS-I04", true, actions(), NO_FLOP, 0L, Long.MIN_VALUE),
+                Arguments.of("PS-I06", true, actions(), FLOP_WITHOUT_SHOWDOWN, 1L, 0L),
+                Arguments.of("PS-I07", true, actions(), NO_FLOP, 1L, 0L),
+                Arguments.of("PS-I08", false, actions(), FLOP_WITHOUT_SHOWDOWN, 0L, 0L),
+                Arguments.of("PS-I09", false, actions(), SHOWDOWN, 0L, 0L),
+                Arguments.of("PS-I10", false, actions(), SHOWDOWN, 1L, 0L),
+                Arguments.of("PS-I11", false, actions(), NO_FLOP, 0L, 1L),
+                Arguments.of("PS-I12", true, actions(post(BettingStreet.FLOP, ResolvedActionType.CHECK, 0)),
+                        NO_FLOP, 0L, 0L),
+                Arguments.of("PS-I13", true, actions(pre(ResolvedActionType.FOLD, 0)),
+                        FLOP_WITHOUT_SHOWDOWN, 0L, 0L),
+                Arguments.of("PS-I14", true, actions(post(BettingStreet.FLOP, ResolvedActionType.FOLD, 0)),
+                        SHOWDOWN, 0L, 0L));
     }
 
     @ParameterizedTest(name = "{0}: invalid completion IDs leave a populated instance unchanged")
@@ -872,9 +863,9 @@ class PlayStatsTest {
         stats.beginHand("active", true);
         List<Object> before = snapshot(stats);
         assertThrows(IllegalArgumentException.class,
-                () -> stats.completeHand(badId, false, false, 0, 0), id);
+                () -> stats.completeHand(badId, NO_FLOP, 0, 0), id);
         assertEquals(before, snapshot(stats), id);
-        stats.completeHand("active", false, false, 0, 0);
+        stats.completeHand("active", NO_FLOP, 0, 0);
         assertEquals(3L, stats.getHandsPlayed());
     }
 
@@ -892,7 +883,7 @@ class PlayStatsTest {
         stats.recordAction(cBetDecision(ResolvedActionType.BET, 20));
         assertThrows(IllegalArgumentException.class,
                 () -> stats.recordAction(facedCBetDecision(ResolvedActionType.CALL, 20)));
-        stats.completeHand("1", true, false, 0, 0);
+        stats.completeHand("1", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertAvailable(100.0, stats.getFlopCBetPercent());
         assertFalse(stats.getFoldToFlopCBetPercent().isPresent());
         assertFalse(stats.getAggressionFactor().isPresent());
@@ -906,7 +897,7 @@ class PlayStatsTest {
         stats.recordAction(facedCBetDecision(ResolvedActionType.CALL, 20));
         assertThrows(IllegalArgumentException.class,
                 () -> stats.recordAction(cBetDecision(ResolvedActionType.BET, 20)));
-        stats.completeHand("1", true, false, 0, 0);
+        stats.completeHand("1", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertFalse(stats.getFlopCBetPercent().isPresent());
         assertAvailable(0.0, stats.getFoldToFlopCBetPercent());
         assertAvailable(0.0, stats.getAggressionFactor());
@@ -940,7 +931,7 @@ class PlayStatsTest {
     void rejectsReplayingANonparticipantHand() {
         PlayStats stats = new PlayStats();
         stats.beginHand("1", false);
-        stats.completeHand("1", false, false, 0, 0);
+        stats.completeHand("1", NO_FLOP, 0, 0);
         assertThrows(IllegalStateException.class, () -> stats.beginHand("1", true));
         assertEquals(0L, stats.getHandsPlayed());
     }
@@ -954,7 +945,7 @@ class PlayStatsTest {
         stats.recordAction(raise(PreflopRaiseType.THREE_BET, 100));
         stats.recordAction(cBetDecision(ResolvedActionType.BET, 20));
         assertEquals(before, snapshot(stats));
-        stats.completeHand("pending", true, false, 0, 0);
+        stats.completeHand("pending", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertEquals(3L, stats.getHandsPlayed());
     }
 
@@ -974,7 +965,7 @@ class PlayStatsTest {
         StatsAction latePreflopCall = pre(ResolvedActionType.CALL, 20);
         assertThrows(IllegalArgumentException.class, () -> stats.recordAction(latePreflopCall));
         stats.recordAction(post(BettingStreet.FLOP, ResolvedActionType.CALL, 20));
-        stats.completeHand("pending", true, false, 0, 0);
+        stats.completeHand("pending", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertEquals(3L, stats.getHandsPlayed());
         assertAvailable(100.0 / 3, stats.getPfrPercent());
         assertAvailable(1.0 / 3, stats.getAggressionFactor());
@@ -986,10 +977,10 @@ class PlayStatsTest {
         stats.recordAction(raise(PreflopRaiseType.THREE_BET, 60));
         stats.recordAction(cBetDecision(ResolvedActionType.BET, 20));
         stats.recordAction(post(BettingStreet.FLOP, ResolvedActionType.CALL, 20));
-        stats.completeHand("seed-1", true, true, 10, 0);
+        stats.completeHand("seed-1", SHOWDOWN, 10, 0);
         stats.beginHand("seed-2", true);
         stats.recordAction(facedCBetDecision(ResolvedActionType.CALL, 20));
-        stats.completeHand("seed-2", true, true, 0, 0);
+        stats.completeHand("seed-2", SHOWDOWN, 0, 0);
         return stats;
     }
 
@@ -1008,7 +999,7 @@ class PlayStatsTest {
         for (StatsAction action : actions) {
             stats.recordAction(action);
         }
-        stats.completeHand(id, true, false, 0, 0);
+        stats.completeHand(id, FLOP_WITHOUT_SHOWDOWN, 0, 0);
     }
 
     private static void assertOptional(OptionalDouble expected, OptionalDouble actual) {
@@ -1057,7 +1048,7 @@ class PlayStatsTest {
         for (StatsAction action : actions) {
             stats.recordAction(action);
         }
-        stats.completeHand(id, false, false, 0, 0);
+        stats.completeHand(id, NO_FLOP, 0, 0);
     }
 
     private static void assertAvailable(double expected, OptionalDouble actual) {

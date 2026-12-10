@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LifetimeStatisticsTest {
@@ -131,7 +133,7 @@ class LifetimeStatisticsTest {
     private static CompletedStatistics hand(String id) {
         PlayStats stats = new PlayStats();
         stats.beginHand(id, true);
-        stats.completeHand(id, false, false, 0, 0);
+        stats.completeHand(id, NO_FLOP, 0, 0);
         return stats.completedSnapshot();
     }
 

@@ -18,7 +18,6 @@ public final class StatsContext {
      */
     public StatsContext(PreflopRaiseType preflopRaiseType, boolean threeBetOpportunity,
             boolean flopCBetOpportunity, boolean facedFlopCBetOpportunity) {
-
         requireExclusiveFlopRole(flopCBetOpportunity, facedFlopCBetOpportunity);
         requireSingleStreetContext(preflopRaiseType, threeBetOpportunity,
                 flopCBetOpportunity || facedFlopCBetOpportunity);
@@ -27,6 +26,22 @@ public final class StatsContext {
         this.threeBetOpportunity = threeBetOpportunity;
         this.flopCBetOpportunity = flopCBetOpportunity;
         this.facedFlopCBetOpportunity = facedFlopCBetOpportunity;
+    }
+
+    static StatsContext none() {
+        return new StatsContext(PreflopRaiseType.NONE, false, false, false);
+    }
+
+    static StatsContext preflop(PreflopRaiseType raiseType, boolean threeBetOpportunity) {
+        return new StatsContext(raiseType, threeBetOpportunity, false, false);
+    }
+
+    static StatsContext flopCBetOpportunity() {
+        return new StatsContext(PreflopRaiseType.NONE, false, true, false);
+    }
+
+    static StatsContext facingFlopCBet() {
+        return new StatsContext(PreflopRaiseType.NONE, false, false, true);
     }
 
     private static void requireExclusiveFlopRole(boolean opening, boolean facing) {

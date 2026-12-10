@@ -49,6 +49,16 @@ public final class BettingHistory {
 
     public long getPreflopRaiseCount() { return preflopRaiseCount; }
 
+    PreflopRaiseType nextRaiseType() {
+        if (preflopRaiseCount == 0) {
+            return PreflopRaiseType.OPENING_RAISE;
+        }
+        if (preflopRaiseCount == 1) {
+            return PreflopRaiseType.THREE_BET;
+        }
+        return preflopRaiseCount == 2 ? PreflopRaiseType.FOUR_BET : PreflopRaiseType.LATER_RAISE;
+    }
+
     BettingHistory after(AcceptedAction action) {
         if (action.getStreet() == BettingStreet.PREFLOP
                 && action.getType() == ResolvedActionType.RAISE) {

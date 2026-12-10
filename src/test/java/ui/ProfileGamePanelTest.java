@@ -1,5 +1,6 @@
 package ui;
 
+import static domain.model.HandParticipation.NO_FLOP;
 import static ui.UiComponents.find;
 import static ui.UiComponents.selectLanguage;
 
@@ -191,7 +192,7 @@ class ProfileGamePanelTest {
         PlayerProfile player = profiles.create("Player", PASSWORD.toCharArray());
         PlayStats stats = new PlayStats();
         stats.beginHand("paid-hand", true);
-        stats.completeHand("paid-hand", false, false, 0, 0);
+        stats.completeHand("paid-hand", NO_FLOP, 0, 0);
         repository.save(HandCompletionFixture.hand("paid-hand", "match",
                 java.util.Map.of(player.getProfileId(),
                         HandCompletionFixture.change(player.getProfileId(), 2_000, 40,

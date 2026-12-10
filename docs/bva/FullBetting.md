@@ -5,6 +5,10 @@ amounts, stack limits, pending decisions and immutable rejection. The original K
 bets/raises and passive responses. [K02](ShortAllInBetting.md) now extends this to
 short all-ins and cumulative reopening; see [K05](LegalActions.md) for shared legal-limit presentation.
 
+For a single turn, `BettingDecision` calculates both the legal options and the
+accepted chip deduction. `PlayerState.afterAction` applies that deduction to the
+actor, and `BettingRound` determines who still owes a decision.
+
 | ID | Methods | System state / inputs | Expected output | Test / status |
 | --- | --- | --- | --- | --- |
 | K01-B | BettingEngine.apply | FLOP/TURN/RIVER, unopened, stack960; targets19/20/21/960/961 | Reject below20/above960; legal target moves that many chips, sets full increment and all-in when exact stack | FullBettingTest.openingBetsRespectMinimumAndStackBoundaries; passing; 15 cases |

@@ -1,7 +1,7 @@
 # BotTable BVA
 
-Match-scoped owner-thread registry; this internal class creates filtered worker
-snapshots and prepares independent learning successors. Tests using the real
+BotTable tracks bot identities and opponent learning for the match. BotTurnCapture
+builds filtered snapshots for worker threads. Tests using the real
 engine, estimator or model are integration tests, not isolated unit tests.
 
 | ID | Methods | Input/state | Expected output | Implemented |
@@ -26,10 +26,6 @@ real played hand; SB12 covers passive progression after immediate departure. SB1
 failure to check that prepared model successors are not published on failure and
 that the same captured turn remains retryable. BP01/BP02 exercise live-policy
 payment/continuation and capped all-in side-pot scenarios with real components.
-
-Style follow-up: start delegates the model-construction loop to createOpponentModelsForBots,
-keeping the entry point at one level of abstraction. Existing SB/BP integration
-cases retain the same behavior and expected outputs.
 
 I03 follow-up (November 16): afterDeparture uses PublicDecision's automatic-event
 overload. It prepares model successors without constructing another actor's legal

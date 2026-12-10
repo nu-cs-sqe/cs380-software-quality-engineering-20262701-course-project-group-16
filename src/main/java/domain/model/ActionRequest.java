@@ -1,4 +1,5 @@
 package domain.model;
+
 import java.util.OptionalLong;
 
 /** Immutable intent. BET/RAISE amounts mean the target total for this betting round. */

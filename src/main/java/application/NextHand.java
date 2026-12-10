@@ -3,6 +3,7 @@ package application;
 import domain.model.BettingProgress;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
+import domain.model.GameSetup;
 import domain.model.GameState;
 import domain.model.HandPositions;
 import domain.model.Player;
@@ -34,10 +35,7 @@ final class NextHand {
         List<PlayerState> players = emptyHands(previous, departed);
         SeatOrder seats = new SeatOrder(players);
         int dealer = seats.nextDealerAfter(previous.getDealerSeat()).orElseThrow();
-        HandPositions positions = seats.positionsFor(dealer);
-        postBlind(players, positions.getSmallBlindSeat(), previous.getConfig().getSmallBlind());
-        postBlind(players, positions.getBigBlindSeat(), previous.getConfig().getBigBlind());
-        return dealing.deal(table(previous, players, positions));
+        return deal(previous, seats, dealer);
     }
 
     /** Deals a funded account roster, with seat identities retained or replaced explicitly. */
@@ -47,11 +45,13 @@ final class NextHand {
         int dealer = rotate
                 ? seats.nextDealerAfter(previous.getDealerSeat()).orElseThrow()
                 : previous.getDealerSeat();
-        GameState funded = fundedTable(previous, players);
+        return deal(fundedTable(previous, players), seats, dealer);
+    }
+
+    private GameState deal(GameState previous, SeatOrder seats, int dealer) {
         HandPositions positions = seats.positionsFor(dealer);
-        postBlind(players, positions.getSmallBlindSeat(), funded.getConfig().getSmallBlind());
-        postBlind(players, positions.getBigBlindSeat(), funded.getConfig().getBigBlind());
-        return dealing.deal(table(funded, players, positions));
+        List<PlayerState> players = GameSetup.postBlinds(seats, positions, previous.getConfig());
+        return dealing.deal(table(previous, players, positions));
     }
 
     private static List<PlayerState> fundedSeats(List<Player> roster) {
@@ -82,15 +82,6 @@ final class NextHand {
             players.add(new PlayerState(player.getPlayer(), status, List.of(), 0, 0));
         }
         return players;
-    }
-
-    private static void postBlind(List<PlayerState> players, int seat, long blind) {
-        Player old = players.get(seat).getPlayer();
-        long amount = Math.min(old.getChipStack(), blind);
-        long chips = old.getChipStack() - amount;
-        Player player = new Player(old.getId(), seat, old.getType(), chips);
-        players.set(seat, new PlayerState(player, chips == 0 ? PlayerStatus.ALL_IN
-                : PlayerStatus.ACTIVE, List.of(), amount, amount));
     }
 
     private static GameState table(GameState previous, List<PlayerState> players,

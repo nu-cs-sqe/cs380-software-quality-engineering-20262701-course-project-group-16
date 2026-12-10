@@ -17,6 +17,7 @@ completed totals consume the accepted ledger once per paid hand.
 | NH02 | NextHand.start; InitialDeal.deal | Heads-up; dealer3 has5, BB0 has5995 | Cap SB5 all-in, BB20; no unnecessary decision;48 remaining cards; four eliminated seats retain IDs and get no cards | Yes; NextHandTest.headsUpShortSmallBlindRunsOutWithoutInventingAnAction |
 | NH03 | NextHand.start | Heads-up; SB3 has5985, BB0 has15 | BB all-in15; lone active SB must respond to5 owed | Yes; NextHandTest.loneActiveSmallBlindStillRespondsToShortAllInBigBlind |
 | NH04 | NextHand.start | Unfinished state or paid state with only one funded seat | Reject continuation without replacing players | Yes; NextHandTest.refusesUnfinishedHandAndFinishedMatch |
+| NH05 | NextHand.reseat | Reversed roster, dealer 0, SB1 has 10 and BB2 has 19 | Original IDs post 10 and 19 all-in, actor is p3, target remains 20, pot is 29 and table total is 6000 | NextHandTest.reorderedRosterPostsBlindsAndSelectsActorByPhysicalSeat |
 
 TDD: all four initial completed-statistics/copy cases failed at the missing
 boundary; all four continuation cases also failed before implementation.

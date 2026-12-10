@@ -17,6 +17,8 @@ import java.sql.Statement;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SqliteProfileRepositoryTest {
@@ -199,7 +201,7 @@ class SqliteProfileRepositoryTest {
     private static CompletedStatistics completed(String id) {
         PlayStats stats = new PlayStats();
         stats.beginHand(id, true);
-        stats.completeHand(id, false, false, 0, 0);
+        stats.completeHand(id, NO_FLOP, 0, 0);
         return stats.completedSnapshot();
     }
 }

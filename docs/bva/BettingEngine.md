@@ -346,6 +346,7 @@ checks. These are separate from the session and Swing integration cases.
 | DB06 | Undealt SETUP state | Reject unsupported phase |
 | DB07 | Sole remaining participant in an already-uncontested hand | Reject fold that would leave no eligible player |
 | DB08 | Round closed, actor explicitly absent, quitter previously called | Retain actor absence and other decision levels; remove quitter's level; keep the 120-chip pot |
+| DB09 | The only raiser leaves after raising to 80. The sole remaining player posted the 20-chip big blind. | Keep the pot and the recorded 80-chip wager. Close action with no pending player or raise rights. |
 
 Fourteen invocations preceded production implementation and first failed to
 compile against the missing API. The three public-session DEP-08/09/10 cases

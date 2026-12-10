@@ -91,9 +91,10 @@ thread. The class deliberately does not expose mutable counters or collections.
 2. `recordAction(StatsAction)` supplies immutable observations once per engine
    action. Rejected observations are ignored; all observations must still be
    structurally valid. Only accepted actions enter the pending hand.
-3. `completeHand(handId, sawFlop, reachedShowdown, contestedShowdownPayout,
+3. `completeHand(handId, participation, contestedShowdownPayout,
    uncalledBetRefund)` is called only after the engine has actually completed the
-   hand. Payout and refund amounts are separate nonnegative values. Completion
+   hand. Participation is NO_FLOP, FLOP_WITHOUT_SHOWDOWN, or SHOWDOWN and
+   includes all-in runouts. Payout and refund amounts are separate nonnegative values. Completion
    atomically applies all counters and marks the ID complete.
 
 `StatsAction` uses `ResolvedActionType`: FORCED_POST, CHECK, CALL, BET, RAISE,

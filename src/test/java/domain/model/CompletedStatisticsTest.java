@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CompletedStatisticsTest {
@@ -113,7 +115,7 @@ class CompletedStatisticsTest {
     void csC27RestorationRetainsHistoryAndNeverExportsUnfinishedObservations() {
         PlayStats original = new PlayStats();
         original.beginHand("done", true);
-        original.completeHand("done", false, false, 0, 0);
+        original.completeHand("done", NO_FLOP, 0, 0);
         original.beginHand("unfinished", true);
         CompletedStatistics snapshot = original.completedSnapshot();
         PlayStats restored = PlayStats.fromCompleted(snapshot);
@@ -121,7 +123,7 @@ class CompletedStatisticsTest {
         assertEquals(Set.of("done"), snapshot.getCompletedHandIds());
         assertThrows(IllegalStateException.class, () -> restored.beginHand("done", true));
         restored.beginHand("unfinished", true);
-        restored.completeHand("unfinished", false, false, 0, 0);
+        restored.completeHand("unfinished", NO_FLOP, 0, 0);
         assertEquals(2, restored.getHandsPlayed());
         assertEquals(1, original.getHandsPlayed());
     }
@@ -130,7 +132,7 @@ class CompletedStatisticsTest {
     void csC28NonparticipatingCompletedHandsRetainDeduplicationWithoutInflatingHands() {
         PlayStats stats = new PlayStats();
         stats.beginHand("eliminated", false);
-        stats.completeHand("eliminated", false, false, 0, 0);
+        stats.completeHand("eliminated", NO_FLOP, 0, 0);
         assertEquals(0L, stats.completedSnapshot().getCounts().get(Statistic.HANDS));
         assertEquals(Set.of("eliminated"), stats.completedSnapshot().getCompletedHandIds());
     }

@@ -117,6 +117,27 @@ class DepartureBettingTest {
         assertEquals(PlayerStatus.FOLDED, after.getPlayerStates().get(0).getStatus());
     }
 
+    @Test
+    void loneBigBlindOwesNothingWhenTheOnlyRaiserLeaves() {
+        GameState before = opening(new GameConfig());
+        String raiser = before.getCurrentActorId().orElseThrow();
+        GameState hand = engine.apply(before, new ActionRequest(raiser, ActionType.RAISE, 80))
+                .getState();
+        String bigBlind = hand.getPlayers().get(hand.getBigBlindSeat()).getId();
+        while (!hand.getCurrentActorId().orElseThrow().equals(bigBlind)) {
+            String actor = hand.getCurrentActorId().orElseThrow();
+            hand = engine.apply(hand, new ActionRequest(actor, ActionType.FOLD)).getState();
+        }
+
+        GameState after = engine.foldDepartingPlayer(hand, raiser).getState();
+
+        assertEquals(80, after.getCurrentBet());
+        assertEquals(hand.getPot(), after.getPot());
+        assertTrue(after.getCurrentActorId().isEmpty());
+        assertTrue(after.getBettingProgress().getPlayersToAct().isEmpty());
+        assertTrue(after.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
+    }
+
     private static void assertPlayerOwnership(GameState before, GameState after) {
         for (int seat = 0; seat < before.getPlayers().size(); seat++) {
             Player original = before.getPlayers().get(seat);

@@ -15,6 +15,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import static domain.model.HandParticipation.FLOP_WITHOUT_SHOWDOWN;
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HandStatisticsTest {
@@ -30,8 +33,8 @@ class HandStatisticsTest {
         assertTrue(first.getVpipPercent().isEmpty());
 
         // Model-only completion facts expose the recorded observation; the session never does this.
-        first.completeHand(HAND, false, false, 0, 0);
-        second.completeHand(HAND, false, false, 0, 0);
+        first.completeHand(HAND, NO_FLOP, 0, 0);
+        second.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(100, first.getVpipPercent().orElseThrow());
         assertEquals(0, first.getPfrPercent().orElseThrow());
         assertEquals(0, second.getVpipPercent().orElseThrow());
@@ -44,7 +47,7 @@ class HandStatisticsTest {
         statistics.record(new AcceptedAction(HAND, "p1", BettingStreet.PREFLOP,
                 ResolvedActionType.RAISE, 60, 60, false,
                 new StatsContext(PreflopRaiseType.THREE_BET, true, false, false)));
-        stats.completeHand(HAND, false, false, 0, 0);
+        stats.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(100, stats.getVpipPercent().orElseThrow());
         assertEquals(100, stats.getPfrPercent().orElseThrow());
         assertEquals(100, stats.getThreeBetPercent().orElseThrow());
@@ -58,7 +61,7 @@ class HandStatisticsTest {
         statistics.record(action(HAND, "p1", BettingStreet.FLOP, ResolvedActionType.CALL, 10));
         statistics.record(action(HAND, "p1", BettingStreet.TURN, ResolvedActionType.RAISE, 20));
         statistics.record(action(HAND, "p1", BettingStreet.RIVER, ResolvedActionType.FOLD, 0));
-        stats.completeHand(HAND, true, false, 0, 0);
+        stats.completeHand(HAND, FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertEquals(2, stats.getAggressionFactor().orElseThrow());
         assertEquals(50, stats.getAggressionFrequencyPercent().orElseThrow());
     }
@@ -70,7 +73,7 @@ class HandStatisticsTest {
         HandStatistics statistics = new HandStatistics(HAND, Map.of("p1", stats));
         statistics.record(action(HAND, "p1", BettingStreet.PREFLOP, type,
                 type == ResolvedActionType.FORCED_POST ? 10 : 0));
-        stats.completeHand(HAND, false, false, 0, 0);
+        stats.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(1, stats.getHandsPlayed());
         assertEquals(0, stats.getVpipPercent().orElseThrow());
         assertEquals(0, stats.getPfrPercent().orElseThrow());
@@ -85,7 +88,7 @@ class HandStatisticsTest {
                 foreign.equals("player") ? "other" : "p1",
                 BettingStreet.PREFLOP, ResolvedActionType.CALL, 20);
         assertThrows(IllegalArgumentException.class, () -> statistics.record(observation));
-        stats.completeHand(HAND, false, false, 0, 0);
+        stats.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(0, stats.getVpipPercent().orElseThrow());
     }
 
@@ -104,7 +107,7 @@ class HandStatisticsTest {
         HandStatistics statistics = new HandStatistics(HAND, registry);
         registry.clear();
         statistics.record(action(HAND, "p1", BettingStreet.PREFLOP, ResolvedActionType.CALL, 20));
-        stats.completeHand(HAND, false, false, 0, 0);
+        stats.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(100, stats.getVpipPercent().orElseThrow());
     }
 

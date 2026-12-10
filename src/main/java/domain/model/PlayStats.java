@@ -1,8 +1,10 @@
 package domain.model;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -36,7 +38,7 @@ public final class PlayStats {
 
     /** Exports completed data only, even while observations for another hand are pending. */
     public CompletedStatistics completedSnapshot() {
-        java.util.Map<Statistic, Long> counts = new java.util.EnumMap<>(Statistic.class);
+        Map<Statistic, Long> counts = new EnumMap<>(Statistic.class);
         for (Statistic counter : Statistic.values()) {
             counts.put(counter, count(counter));
         }
@@ -133,29 +135,28 @@ public final class PlayStats {
      * and existing totals intact so the engine can supply corrected facts.
      *
      * @param handId ID of the active hand
-     * @param sawFlop player remained in the hand when the flop was dealt, including all-in
-     * @param reachedShowdown player remained in the hand through showdown
+     * @param participation furthest stage reached by this player, including an all-in runout
      * @param contestedShowdownPayout sum of payouts from contested showdown pots only
      * @param uncalledBetRefund separate refund amount, never counted as W$SD success
      * @throws IllegalStateException if no hand is active
      * @throws IllegalArgumentException if the ID or completion facts are inconsistent
      * @throws ArithmeticException if lifetime counters would overflow; nothing is committed
      */
-    public void completeHand(String handId, boolean sawFlop, boolean reachedShowdown,
+    public void completeHand(String handId, HandParticipation participation,
             long contestedShowdownPayout, long uncalledBetRefund) {
         String activeId = requireActiveHand();
         if (!activeId.equals(handId)) {
             throw new IllegalArgumentException("Completion ID does not match the active hand.");
         }
-        validateCompletion(sawFlop, reachedShowdown, contestedShowdownPayout, uncalledBetRefund);
-        long[] delta = summarizeHand(sawFlop, reachedShowdown, contestedShowdownPayout);
-        commitCompletedHand(activeId, addToLifetimeTotals(delta));
+        validateCompletion(participation, contestedShowdownPayout, uncalledBetRefund);
+        HandTally hand = summarizeHand(participation, contestedShowdownPayout);
+        commitCompletedHand(activeId, addToLifetimeTotals(hand));
     }
 
-    private long[] addToLifetimeTotals(long[] delta) {
+    private long[] addToLifetimeTotals(HandTally hand) {
         long[] nextTotals = totals.clone();
-        for (int index = 0; index < nextTotals.length; index++) {
-            nextTotals[index] = Math.addExact(nextTotals[index], delta[index]);
+        for (Statistic counter : Statistic.values()) {
+            nextTotals[counter.ordinal()] = Math.addExact(count(counter), hand.count(counter));
         }
         return nextTotals;
     }
@@ -228,13 +229,12 @@ public final class PlayStats {
         return percentage(count(Statistic.SHOWDOWN_PAYOUT), count(Statistic.SHOWDOWN));
     }
 
-    private void validateCompletion(boolean sawFlop, boolean reachedShowdown,
+    private void validateCompletion(HandParticipation participation,
             long contestedShowdownPayout, long uncalledBetRefund) {
         requireNonnegativeAwards(contestedShowdownPayout, uncalledBetRefund);
-        requireParticipantOutcome(sawFlop, reachedShowdown, contestedShowdownPayout,
-                uncalledBetRefund);
-        requireShowdownOutcome(sawFlop, reachedShowdown, contestedShowdownPayout);
-        requireActionsMatchOutcome(sawFlop, reachedShowdown);
+        requireParticipantOutcome(participation, contestedShowdownPayout, uncalledBetRefund);
+        requireShowdownForPayout(participation, contestedShowdownPayout);
+        requireActionsMatchOutcome(participation);
     }
 
     private static void requireNonnegativeAwards(long payout, long refund) {
@@ -243,111 +243,41 @@ public final class PlayStats {
         }
     }
 
-    private void requireParticipantOutcome(boolean sawFlop, boolean showdown,
-            long payout, long refund) {
-        if (!dealtIn && (sawFlop || showdown || payout != 0 || refund != 0)) {
+    private void requireParticipantOutcome(HandParticipation participation, long payout,
+            long refund) {
+        if (!dealtIn && (participation.sawFlop() || payout != 0 || refund != 0)) {
             throw new IllegalArgumentException("A nonparticipant cannot have hand outcomes.");
         }
     }
 
-    private static void requireShowdownOutcome(boolean sawFlop, boolean showdown, long payout) {
-        if (showdown && !sawFlop) {
-            throw new IllegalArgumentException("Showdown requires flop participation.");
-        }
-        if (payout > 0 && !showdown) {
+    private static void requireShowdownForPayout(HandParticipation participation, long payout) {
+        if (payout > 0 && participation != HandParticipation.SHOWDOWN) {
             throw new IllegalArgumentException("A contested showdown payout requires showdown.");
         }
     }
 
-    private void requireActionsMatchOutcome(boolean sawFlop, boolean showdown) {
+    private void requireActionsMatchOutcome(HandParticipation participation) {
         for (StatsAction action : pendingActions) {
             boolean preflop = action.getStreet() == BettingStreet.PREFLOP;
-            if (!preflop && !sawFlop) {
+            if (!preflop && !participation.sawFlop()) {
                 throw new IllegalArgumentException("Postflop actions require seeing the flop.");
             }
-            if (action.getType() == ResolvedActionType.FOLD && (showdown || (preflop && sawFlop))) {
+            boolean playedAfterFold = participation == HandParticipation.SHOWDOWN
+                    || (preflop && participation.sawFlop());
+            if (action.getType() == ResolvedActionType.FOLD && playedAfterFold) {
                 throw new IllegalArgumentException("Folded-hand facts contradict participation.");
             }
         }
     }
 
-    private long[] summarizeHand(boolean sawFlop, boolean reachedShowdown,
+    private HandTally summarizeHand(HandParticipation participation,
             long contestedShowdownPayout) {
-        long[] delta = new long[Statistic.values().length];
-        if (!dealtIn) {
-            return delta;
+        HandTally tally = new HandTally();
+        if (dealtIn) {
+            tally.recordDealtHandOutcome(participation, contestedShowdownPayout);
+            pendingActions.forEach(tally::recordAction);
         }
-        delta[Statistic.HANDS.ordinal()] = 1L;
-        delta[Statistic.SAW_FLOP.ordinal()] = sawFlop ? 1L : 0L;
-        delta[Statistic.SHOWDOWN.ordinal()] = reachedShowdown ? 1L : 0L;
-        delta[Statistic.SHOWDOWN_PAYOUT.ordinal()] = contestedShowdownPayout > 0 ? 1L : 0L;
-        for (StatsAction action : pendingActions) {
-            if (action.getStreet() == BettingStreet.PREFLOP) {
-                summarizePreflopAction(action, delta);
-            } else {
-                summarizePostflopAction(action, delta);
-            }
-        }
-        return delta;
-    }
-
-    private static void summarizePreflopAction(StatsAction action, long[] delta) {
-        if (action.getType() == ResolvedActionType.CALL
-                || action.getType() == ResolvedActionType.RAISE) {
-            delta[Statistic.VPIP.ordinal()] = 1L;
-        }
-        if (action.getType() == ResolvedActionType.RAISE) {
-            delta[Statistic.PFR.ordinal()] = 1L;
-        }
-        if (action.getContext().hasThreeBetOpportunity()) {
-            delta[Statistic.THREE_BET_OPPORTUNITY.ordinal()] = 1L;
-        }
-        if (action.getContext().getPreflopRaiseType() == PreflopRaiseType.THREE_BET) {
-            delta[Statistic.THREE_BET.ordinal()] = 1L;
-        }
-    }
-
-    private static void summarizePostflopAction(StatsAction action, long[] delta) {
-        countPostflopAction(action.getType(), delta);
-        markFlopCBetOpportunity(action, delta);
-        markFacedFlopCBet(action, delta);
-    }
-
-    private static void countPostflopAction(ResolvedActionType type, long[] delta) {
-        switch (type) {
-            case BET:
-                delta[Statistic.POSTFLOP_BETS.ordinal()]++;
-                break;
-            case RAISE:
-                delta[Statistic.POSTFLOP_RAISES.ordinal()]++;
-                break;
-            case CALL:
-                delta[Statistic.POSTFLOP_CALLS.ordinal()]++;
-                break;
-            case FOLD:
-                delta[Statistic.POSTFLOP_FOLDS.ordinal()]++;
-                break;
-            default:
-                break;
-        }
-    }
-
-    private static void markFlopCBetOpportunity(StatsAction action, long[] delta) {
-        if (action.getContext().hasFlopCBetOpportunity()) {
-            delta[Statistic.FLOP_CBET_OPPORTUNITY.ordinal()] = 1L;
-            if (action.getType() == ResolvedActionType.BET) {
-                delta[Statistic.FLOP_CBET.ordinal()] = 1L;
-            }
-        }
-    }
-
-    private static void markFacedFlopCBet(StatsAction action, long[] delta) {
-        if (action.getContext().hasFacedFlopCBetOpportunity()) {
-            delta[Statistic.FACED_CBET.ordinal()] = 1L;
-            if (action.getType() == ResolvedActionType.FOLD) {
-                delta[Statistic.FOLD_TO_CBET.ordinal()] = 1L;
-            }
-        }
+        return tally;
     }
 
     private double aggressiveActions() {

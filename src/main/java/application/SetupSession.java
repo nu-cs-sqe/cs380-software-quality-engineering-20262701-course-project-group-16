@@ -1,37 +1,38 @@
 package application;
 
-import domain.model.GameState;
-import domain.model.GameSetup;
-import java.util.TreeMap;
-import bot.EquityRequest;
 import bot.learning.OpponentBeliefs;
-import domain.model.GamePhase;
-import domain.model.LegalActions;
-import domain.model.Player;
-import domain.model.PlayerState;
-import domain.model.PlayerType;
 import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingEngine;
 import domain.model.BettingResult;
+import domain.model.GamePhase;
+import domain.model.GameSetup;
+import domain.model.GameState;
+import domain.model.LegalActions;
+import domain.model.Player;
+import domain.model.PlayerState;
+import domain.model.PlayerType;
+import domain.model.PotSettlement;
+import domain.model.Settlement;
 import domain.model.ShowdownResolver;
 import domain.model.ShowdownResult;
-import domain.model.Settlement;
-import domain.model.PotSettlement;
-import java.util.List;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.Set;
-import java.util.Map;
-import java.util.Random;
+import java.util.stream.Collectors;
 
-/** Owns one played hand and explicit private-card handoffs. Use on the UI thread. */
+/** Coordinates play, handoffs and settlement for one table. Use on the session owner thread. */
 public final class SetupSession implements BotSession {
     private final GameInitializer initializer;
     private final BettingEngine engine;
@@ -53,8 +54,7 @@ public final class SetupSession implements BotSession {
     private Optional<AccountTable> accountTable = Optional.empty();
     private boolean tableStopped;
     private long revision;
-    private int viewerSeat;
-    private boolean cardsRevealed;
+    private final PrivateCardHandoff handoff = new PrivateCardHandoff(departed::contains);
     private Optional<ReviewedHand> review = Optional.empty();
 
     /** Enables ordered disclosure for this newly dealt hand in River Room. */
@@ -185,7 +185,7 @@ public final class SetupSession implements BotSession {
         state = Optional.of(candidate);
         result = comparison;
         acceptedActions.add(action);
-        selectActingHuman();
+        handoff.followActor(requireMatch());
     }
 
     /**
@@ -205,7 +205,7 @@ public final class SetupSession implements BotSession {
             played.add(submitAction(new ActionRequest(actor.getId(), passiveBotAction())));
             match = requireMatch();
         }
-        selectActingHuman();
+        handoff.followActor(requireMatch());
         return List.copyOf(played);
     }
 
@@ -249,7 +249,7 @@ public final class SetupSession implements BotSession {
         }
         departed.add(playerId);
         revision = nextRevision;
-        selectActingHuman();
+        handoff.followActor(requireMatch());
     }
 
     private PlayerState requireRemainingHuman(GameState match, String playerId) {
@@ -314,7 +314,7 @@ public final class SetupSession implements BotSession {
     }
 
     /** Fresh persisted lifetime totals, separate from getStatistics's match-only totals. */
-    public Map<String, StatisticsView> getLifetimeStatistics() throws java.io.IOException {
+    public Map<String, StatisticsView> getLifetimeStatistics() throws IOException {
         return profileMatch.isPresent() ? profileMatch.orElseThrow().snapshot() : Map.of();
     }
 
@@ -325,7 +325,7 @@ public final class SetupSession implements BotSession {
         settlement = Optional.empty();
         acceptedActions.clear();
         review = Optional.empty();
-        viewerSeat = 0; // Setup assigns at least one human, starting at seat zero.
+        handoff.beginHand();
     }
 
     /**
@@ -334,32 +334,22 @@ public final class SetupSession implements BotSession {
      * @throws IllegalArgumentException if the ID does not identify a human in this match
      */
     public void selectViewer(String playerId) {
-        hideCards();
-        GameState match = requireMatch();
-        Player viewer = match.getPlayers().stream()
-                .filter(player -> player.getId().equals(playerId)
-                        && canView(player))
-                .findFirst().orElseThrow(() ->
-                        new IllegalArgumentException("Select a human in this match."));
-        viewerSeat = viewer.getSeat();
+        handoff.select(requireMatch(), playerId);
     }
 
     /** @throws IllegalStateException if no match exists */
     public void revealCards() {
-        if (!canView(requireMatch().getPlayers().get(viewerSeat))) {
-            throw new IllegalStateException("Select a remaining human player.");
-        }
-        cardsRevealed = true;
+        handoff.reveal(requireMatch());
     }
 
     /** Conceals private cards; also safe before the first match. */
     public void hideCards() {
-        cardsRevealed = false;
+        handoff.hide();
     }
 
     /** Returns immutable display data; empty until a match has been started. */
     public Optional<SetupView> getView() {
-        return state.map(match -> new SetupView(match, viewerSeat, cardsRevealed));
+        return state.map(handoff::view);
     }
 
     private GameState advanceClosedRounds(GameState candidate) {
@@ -376,29 +366,6 @@ public final class SetupSession implements BotSession {
 
     private static long participantCount(GameState candidate) {
         return candidate.getPlayerStates().stream().filter(PlayerState::isParticipating).count();
-    }
-
-    private void selectActingHuman() {
-        GameState match = requireMatch();
-        List<Player> players = match.getPlayers();
-        int actor = match.getCurrentActorSeat().orElse(-1);
-        if (actor >= 0 && canView(players.get(actor))) {
-            changeViewer(actor);
-        } else if (!canView(players.get(viewerSeat))) {
-            players.stream().filter(this::canView).findFirst()
-                    .ifPresent(player -> changeViewer(player.getSeat()));
-        }
-    }
-
-    private boolean canView(Player player) {
-        return player.getType() == PlayerType.HUMAN && !hasDeparted(player.getId());
-    }
-
-    private void changeViewer(int seat) {
-        if (seat != viewerSeat) {
-            hideCards();
-            viewerSeat = seat;
-        }
     }
 
     private Optional<ShowdownResult> compareIfFinished(GameState candidate) {
@@ -472,7 +439,7 @@ public final class SetupSession implements BotSession {
         bots = Optional.of(nextBots);
         result = comparison;
         revision = nextRevision;
-        selectActingHuman();
+        handoff.followActor(requireMatch());
     }
 
     public Optional<Settlement> getSettlement() { return settlement; }
@@ -502,21 +469,15 @@ public final class SetupSession implements BotSession {
     private List<Player> fundedPlayers() {
         return requireMatch().getPlayers().stream()
                 .filter(player -> player.getChipStack() > 0 && !hasDeparted(player.getId()))
-                .collect(java.util.stream.Collectors.toList());
+                .collect(Collectors.toList());
     }
 
     /** Captures only immutable public data and this bot's own cards, without changing play. */
     public Optional<BotTurn> getBotTurn(int trials) {
-        requireTrials(trials);
+        BotTurnCapture.requireTrials(trials);
         return state.filter(this::hasActingBot)
-                .map(hand -> bots.orElseThrow().capture(hand, engine.getLegalActions(hand),
-                        revision, trials));
-    }
-
-    private static void requireTrials(int trials) {
-        if (trials < 1 || trials > EquityRequest.MAX_SIMULATIONS) {
-            throw new IllegalArgumentException("Use a bounded positive simulation count.");
-        }
+                .map(hand -> BotTurnCapture.capture(hand, engine.getLegalActions(hand),
+                        revision, trials, bots.orElseThrow()));
     }
 
     private boolean hasActingBot(GameState hand) {
@@ -558,7 +519,7 @@ public final class SetupSession implements BotSession {
     /** Refreshes the private handoff; quit already commits departure folds immediately. */
     public List<AcceptedAction> playDepartureTurns() {
         if (state.isPresent()) {
-            selectActingHuman();
+            handoff.followActor(requireMatch());
         }
         return List.of();
     }
@@ -566,7 +527,7 @@ public final class SetupSession implements BotSession {
     private static boolean decisionPosition(GameState hand) {
         Set<Integer> active = hand.getPlayerStates().stream().filter(PlayerState::canAct)
                 .map(player -> player.getPlayer().getSeat())
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(Collectors.toSet());
         return hand.getPositions().isInPosition(hand.getCurrentActorSeat().orElseThrow(), active,
                 hand.getPhase() == GamePhase.PREFLOP);
     }
@@ -645,7 +606,7 @@ public final class SetupSession implements BotSession {
         startMatch(started, Optional.of(binding));
         accountTable = Optional.of(startedTable);
         result = comparison;
-        selectActingHuman();
+        handoff.followActor(requireMatch());
     }
 
     /** Immutable totals and reserved funds, keyed by persistent account ID. */
@@ -668,31 +629,15 @@ public final class SetupSession implements BotSession {
         }
         GameState hand = requireMatch();
         long nextRevision = Math.incrementExact(revision);
-        Settlement paid = payoutService.settle(hand, withdrawnClaims());
-        MatchStatistics delta = completedStatistics(hand, paid);
-        Optional<HandCompletion> completion = accountTable.map(table ->
-                table.completion(paid.getState(), delta.completedSnapshots()));
-        Optional<AccountTable> next = accountTable.map(table ->
-                table.afterPayment(completion.orElseThrow(), paid));
-        PreparedSettlement prepared = new PreparedSettlement(paid,
-                totals.orElseThrow().addHand(delta), next, completion,
-                settlementWriter(delta, completion), nextRevision);
+        PreparedSettlement prepared = paymentFor(hand).prepare(totals.orElseThrow(), accountTable,
+                profileMatch, nextRevision);
         pendingSettlement = Optional.of(prepared);
         return prepared;
     }
 
-    private MatchStatistics completedStatistics(GameState hand, Settlement paid) {
-        return MatchStatistics.start(hand).complete(hand, paid, acceptedActions);
-    }
-
-    private Runnable settlementWriter(MatchStatistics delta, Optional<HandCompletion> completion) {
-        if (accountTable.isPresent()) {
-            AccountTable table = accountTable.orElseThrow();
-            HandCompletion hand = completion.orElseThrow();
-            return () -> table.save(hand);
-        }
-        Optional<ProfileMatch> binding = profileMatch;
-        return () -> binding.ifPresent(profile -> profile.save(delta));
+    private HandPayment paymentFor(GameState hand) {
+        Settlement paid = payoutService.settle(hand, withdrawnClaims());
+        return new HandPayment(hand, paid, acceptedActions);
     }
 
     /** Publishes a successfully saved token on this session's owner thread; performs no I/O. */
@@ -718,10 +663,7 @@ public final class SetupSession implements BotSession {
         if (pendingSettlement.isPresent()) {
             return pendingSettlement.orElseThrow().getHandCompletion().orElseThrow();
         }
-        GameState hand = requireMatch();
-        Settlement paid = payoutService.settle(hand, withdrawnClaims());
-        MatchStatistics delta = completedStatistics(hand, paid);
-        return table.completion(paid.getState(), delta.completedSnapshots());
+        return paymentFor(requireMatch()).completionFor(table);
     }
 
     /** Reserves existing account funds for the next hand, after payment. */

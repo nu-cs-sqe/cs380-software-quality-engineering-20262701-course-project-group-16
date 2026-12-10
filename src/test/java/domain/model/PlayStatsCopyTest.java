@@ -1,6 +1,9 @@
 package domain.model;
 
 import org.junit.jupiter.api.Test;
+
+import static domain.model.HandParticipation.NO_FLOP;
+import static domain.model.HandParticipation.SHOWDOWN;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayStatsCopyTest {
@@ -8,22 +11,22 @@ class PlayStatsCopyTest {
     void copyKeepsTotalsPendingActionsAndCompletedIdsIndependent() {
         PlayStats original = new PlayStats();
         original.beginHand("first", true);
-        original.completeHand("first", false, false, 0, 0);
+        original.completeHand("first", NO_FLOP, 0, 0);
         original.beginHand("second", true);
         original.recordAction(new StatsAction(true, BettingStreet.PREFLOP,
                 ResolvedActionType.CALL, 20, new StatsContext(PreflopRaiseType.NONE,
                 false, false, false)));
         PlayStats copy = original.copy();
-        copy.completeHand("second", false, false, 0, 0);
+        copy.completeHand("second", NO_FLOP, 0, 0);
         assertEquals(2, copy.getHandsPlayed());
         assertEquals(50, copy.getVpipPercent().orElseThrow());
         assertEquals(1, original.getHandsPlayed());
         assertThrows(IllegalStateException.class, () -> copy.beginHand("first", true));
         copy.beginHand("third", true);
-        copy.completeHand("third", false, false, 0, 0);
-        original.completeHand("second", false, false, 0, 0);
+        copy.completeHand("third", NO_FLOP, 0, 0);
+        original.completeHand("second", NO_FLOP, 0, 0);
         original.beginHand("third", false);
-        original.completeHand("third", false, false, 0, 0);
+        original.completeHand("third", NO_FLOP, 0, 0);
         assertEquals(2, original.getHandsPlayed());
         assertEquals(3, copy.getHandsPlayed());
     }
@@ -38,19 +41,21 @@ class PlayStatsCopyTest {
                 new StatsContext(PreflopRaiseType.NONE, false, true, false))));
         stats.recordAction(new StatsAction(true, BettingStreet.RIVER, ResolvedActionType.CHECK, 0,
                 new StatsContext(PreflopRaiseType.NONE, false, false, false)));
-        stats.completeHand("context", true, true, 0, 0);
+        stats.completeHand("context", SHOWDOWN, 0, 0);
         assertEquals(0, stats.getFoldToFlopCBetPercent().orElseThrow());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1, 2, 3})
-    void rejectsEveryOutcomeForAnUndealtSeatWithoutChangingTotals(int fact) {
+    @org.junit.jupiter.params.provider.CsvSource({
+        "FLOP_WITHOUT_SHOWDOWN, 0, 0", "SHOWDOWN, 0, 0", "NO_FLOP, 1, 0", "NO_FLOP, 0, 1"
+    })
+    void rejectsEveryOutcomeForAnUndealtSeatWithoutChangingTotals(
+            HandParticipation participation, long payout, long refund) {
         PlayStats stats = new PlayStats();
         stats.beginHand("not-dealt", false);
-        assertThrows(IllegalArgumentException.class, () -> stats.completeHand("not-dealt",
-                fact == 0, fact == 1, fact == 2 ? 1 : 0, fact == 3 ? 1 : 0));
-        stats.completeHand("not-dealt", false, false, 0, 0);
+        assertThrows(IllegalArgumentException.class,
+                () -> stats.completeHand("not-dealt", participation, payout, refund));
+        stats.completeHand("not-dealt", NO_FLOP, 0, 0);
         assertEquals(0, stats.getHandsPlayed());
     }
-
 }

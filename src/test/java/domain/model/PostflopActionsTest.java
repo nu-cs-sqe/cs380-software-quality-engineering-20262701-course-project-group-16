@@ -260,7 +260,7 @@ class PostflopActionsTest {
         PlayerState actor = before.getPlayerStates().get(1);
 
         assertThrows(IllegalArgumentException.class,
-                () -> BettingAmounts.chipsAdded(before, actor, new ActionRequest("p1",
+                () -> new BettingDecision(before, actor).accept(new ActionRequest("p1",
                         ActionType.CALL)));
     }
 

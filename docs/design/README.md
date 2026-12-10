@@ -632,7 +632,7 @@ opponent hole cards, mutable registry or session crosses into the worker.
 
 ### Public scenario and accepted learning
 
-BotTable captures a pure prospective CALL using the engine. PotLayout supplies
+BotTurnCapture projects a prospective CALL using the engine. PotLayout supplies
 contribution layers, live eligibility and unique-contributor refunds to both the
 preview and real PotSettlement. It does not retain any cards or internal state.
 The estimate assumes immediate settlement after that CALL, with no further

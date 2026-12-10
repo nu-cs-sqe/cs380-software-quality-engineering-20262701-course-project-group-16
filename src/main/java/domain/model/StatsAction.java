@@ -40,11 +40,14 @@ public final class StatsAction {
                 "Action fields must be present and chips nonnegative.");
         }
 
-        boolean addsChips = type == ResolvedActionType.CALL || type == ResolvedActionType.BET
-                || type == ResolvedActionType.RAISE || type == ResolvedActionType.FORCED_POST;
-        if ((addsChips && chipsAdded == 0) || (!addsChips && chipsAdded != 0)) {
+        if (requiresChips(type) != (chipsAdded > 0)) {
             throw new IllegalArgumentException("Chip amount does not match the resolved action.");
         }
+    }
+
+    private static boolean requiresChips(ResolvedActionType type) {
+        return type == ResolvedActionType.CALL || type == ResolvedActionType.BET
+                || type == ResolvedActionType.RAISE || type == ResolvedActionType.FORCED_POST;
     }
 
     boolean isAccepted() {
@@ -89,8 +92,9 @@ public final class StatsAction {
 
     private static void requireMatchingRaiseClassification(BettingStreet street,
             ResolvedActionType type, StatsContext context) {
-        boolean raise = street == BettingStreet.PREFLOP && type == ResolvedActionType.RAISE;
-        if (raise != (context.getPreflopRaiseType() != PreflopRaiseType.NONE)) {
+        boolean preflopRaise = street == BettingStreet.PREFLOP && type == ResolvedActionType.RAISE;
+        boolean hasRaiseClassification = context.getPreflopRaiseType() != PreflopRaiseType.NONE;
+        if (preflopRaise != hasRaiseClassification) {
             throw new IllegalArgumentException("Preflop raise context must match the action.");
         }
     }
@@ -98,10 +102,14 @@ public final class StatsAction {
     private static void requireEligibleThreeBetDecision(BettingStreet street,
             ResolvedActionType type, StatsContext context) {
         if (context.hasThreeBetOpportunity() && (street != BettingStreet.PREFLOP
-                || (type != ResolvedActionType.CALL && type != ResolvedActionType.FOLD
-                && type != ResolvedActionType.RAISE))) {
+                || !isResponseToWager(type))) {
             throw new IllegalArgumentException("Invalid three-bet opportunity context.");
         }
+    }
+
+    private static boolean isResponseToWager(ResolvedActionType type) {
+        return type == ResolvedActionType.CALL || type == ResolvedActionType.FOLD
+                || type == ResolvedActionType.RAISE;
     }
 
     private static void requireFlopOpportunityStreet(BettingStreet street, StatsContext context) {
@@ -119,8 +127,7 @@ public final class StatsAction {
     }
 
     private static void requireCBetResponseDecision(ResolvedActionType type, StatsContext context) {
-        if (context.hasFacedFlopCBetOpportunity() && type != ResolvedActionType.CALL
-                && type != ResolvedActionType.RAISE && type != ResolvedActionType.FOLD) {
+        if (context.hasFacedFlopCBetOpportunity() && !isResponseToWager(type)) {
             throw new IllegalArgumentException("Facing a c-bet requires a response decision.");
         }
     }
