@@ -90,7 +90,8 @@ class PotSettlementTest {
     @Test
     void rejectsUnfinishedAndAlreadyCompletedHands() {
         PotSettlement service = new PotSettlement();
-        assertThrows(IllegalStateException.class, () -> service.settle(new GameSetup().create(2)));
+        GameState opening = new GameSetup().create(Set.of(0, 1));
+        assertThrows(IllegalStateException.class, () -> service.settle(opening));
         GameState completed = service.settle(table(new long[6], Set.of(0, 1))).getState();
         assertThrows(IllegalStateException.class, () -> service.settle(completed));
     }

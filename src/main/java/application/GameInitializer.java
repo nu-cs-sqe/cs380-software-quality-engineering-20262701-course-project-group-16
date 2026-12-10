@@ -33,16 +33,6 @@ public final class GameInitializer {
         this.dealCards = dealCards;
     }
 
-    /**
-     * Starts a new six-seat match, dealing two rounds clockwise after the dealer.
-     * Returns a PREFLOP state with two cards per player.
-     * Each call starts a separate match, which does not reuse state from a previous call.
-     * @throws IllegalArgumentException unless humanCount is between one and six
-     */
-    public GameState start(int humanCount) {
-        return start(GameSetup.firstSeats(humanCount));
-    }
-
     public GameState start(Set<Integer> humanSeats) {
         GameState table = createTable.apply(humanSeats);
         return dealCards.apply(table);

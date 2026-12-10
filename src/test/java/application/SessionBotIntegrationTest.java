@@ -1,5 +1,6 @@
 package application;
 
+import static application.BotFixtures.playPassiveBots;
 import bot.EquityRequest;
 import bot.learning.OpponentBeliefs;
 import bot.policy.BotPersonality;
@@ -85,12 +86,11 @@ class SessionBotIntegrationTest {
 
     @Test
     void sb04RestartIdentityRejectsOldResultsEvenWithIdenticalPlayersAndHandId() {
-        GameState fixed = BotFixtures.initializer().start(1);
-        SetupSession session = new SetupSession(
-                new GameInitializer(count -> fixed, state -> state));
-        session.start(1);
+        GameState fixed = BotFixtures.initializer().start(Set.of(0));
+        SetupSession session = FundedTableFixture.withOpening(fixed);
+        FundedTableFixture.openFixedHand(session, fixed);
         BotTurn first = session.getBotTurn(64).orElseThrow();
-        session.start(1);
+        FundedTableFixture.openFixedHand(session, fixed);
         BotTurn second = session.getBotTurn(64).orElseThrow();
         assertEquals(first.getView().getHandId(), second.getView().getHandId());
         assertEquals(first.getRevision(), second.getRevision());
@@ -139,11 +139,11 @@ class SessionBotIntegrationTest {
         assertEquals(PlayerStatus.FOLDED, queued.getView().orElseThrow().getStatuses().get(0));
         assertFalse(queued.applyBotDecision(old, BotFixtures.passive(queued)));
         for (int index = 0; index < 3; index++) queued.submitAction(BotFixtures.passive(queued));
-        assertTrue(queued.playDepartureTurns().isEmpty());
-        assertTrue(queued.playDepartureTurns().isEmpty());
+        queued.refreshPrivateHandoff();
+        queued.refreshPrivateHandoff();
         String bot = queued.getView().orElseThrow().getPlayers().get(1).getId();
         assertEquals(0, queued.getBotBeliefs(bot).get(human).getObservedDecisions());
-        assertTrue(new SetupSession().playDepartureTurns().isEmpty());
+        new SetupSession().refreshPrivateHandoff();
     }
 
     @Test
@@ -157,7 +157,7 @@ class SessionBotIntegrationTest {
     }
     @Test
     void sb08ShortBlindPreviewSeparatesOldRefundFromNewCallingCost() {
-        GameState base = BotFixtures.initializer().start(1);
+        GameState base = BotFixtures.initializer().start(Set.of(0));
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState old : base.getPlayerStates()) {
             int seat = old.getPlayer().getSeat();
@@ -176,9 +176,7 @@ class SessionBotIntegrationTest {
                 GamePhase.PREFLOP, players, new HandPositions(3, 3, 0), Optional.of(actor),
                 List.of(), base.getRemainingDeck(),
                 new BettingProgress(20, 20, Set.of(actor), Set.of()));
-        SetupSession session = new SetupSession(
-                new GameInitializer(count -> shortBlind, state -> state));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(shortBlind);
         BotTurn turn = session.getBotTurn(32).orElseThrow();
         assertEquals(10, turn.getLegalActions().getCallCost());
         assertEquals(10, turn.getCallRefund());
@@ -200,7 +198,7 @@ class SessionBotIntegrationTest {
     void sb09RejectsHandAndActorMismatchEvenAtTheSameRevision() {
         SetupSession session = BotFixtures.started(1);
         BotTurn current = session.getBotTurn(1).orElseThrow();
-        GameState other = BotFixtures.initializer().start(1);
+        GameState other = BotFixtures.initializer().start(Set.of(0));
         BotTurn wrongHand = copyTurn(current, other.viewFor(other.getPlayers().get(3).getId()));
         assertFalse(session.isCurrentBotTurn(wrongHand));
         GameState same = GameState.create(other.getConfig(), current.getView().getHandId(),
@@ -214,16 +212,21 @@ class SessionBotIntegrationTest {
     }
 
     @Test
-    void sb10ClosedInitialRoundHasNoBotJobOrFabricatedActor() {
-        GameState source = BotFixtures.initializer().start(1);
-        GameState closed = GameState.create(source.getConfig(), source.getHandId(),
-                source.getPhase(), source.getPlayerStates(), source.getPositions(),
-                Optional.empty(), source.getCommunityCards(), source.getRemainingDeck(),
-                new BettingProgress(20, 20, Set.of(), Set.of()));
-        SetupSession session = new SetupSession(
-                new GameInitializer(count -> closed, state -> state));
-        session.start(1);
-        assertTrue(session.getBotTurn(1).isEmpty());
+    void sb10ClosedOpeningRoundAdvancesWithoutInventingAnAction() {
+        GameState closed = BotFixtures.initializer().start(Set.of(0));
+        BettingEngine engine = new BettingEngine();
+        for (int seat = 0; seat < 6; seat++) {
+            String actor = closed.getCurrentActorId().orElseThrow();
+            ActionType action = seat == 5 ? ActionType.CHECK : ActionType.CALL;
+            closed = engine.apply(closed, new ActionRequest(actor, action)).getState();
+        }
+        assertTrue(closed.getCurrentActorId().isEmpty());
+
+        SetupSession session = FundedTableFixture.at(closed);
+
+        SetupView flop = session.getView().orElseThrow();
+        assertEquals(GamePhase.FLOP, flop.getPhase());
+        assertEquals(1, flop.getCurrentActorSeat());
         assertTrue(session.getAcceptedActions().isEmpty());
     }
 
@@ -258,16 +261,16 @@ class SessionBotIntegrationTest {
             }
         }
         assertTrue(session.getBotTurn(1).isEmpty());
-        assertTrue(session.playDepartureTurns().isEmpty());
+        session.refreshPrivateHandoff();
     }
 
     @Test
-    void sb12LegacyPassiveHelperAlsoExcludesDeparturePreferences() {
+    void sb12PassiveBotDecisionsAlsoExcludeDeparturePreferences() {
         SetupSession session = BotFixtures.started(1);
         String human = session.getView().orElseThrow().getPlayers().get(0).getId();
         String observer = session.getView().orElseThrow().getPlayers().get(3).getId();
         session.quit(human);
-        session.playBotTurns();
+        playPassiveBots(session);
         assertTrue(session.getResult().isPresent());
         assertEquals(0, session.getBotBeliefs(observer).get(human).getObservedDecisions());
     }
@@ -275,9 +278,11 @@ class SessionBotIntegrationTest {
     @Test
     void sb13DeparturePumpSelectsTheActingHumanWithoutRevealingCards() {
         SetupSession session = BotFixtures.started(6);
+        String previousViewer = session.getView().orElseThrow().getPlayers().get(0).getId();
+        session.selectViewer(previousViewer);
         assertEquals(0, session.getView().orElseThrow().getViewerSeat());
         session.revealCards();
-        assertTrue(session.playDepartureTurns().isEmpty());
+        session.refreshPrivateHandoff();
         assertEquals(3, session.getView().orElseThrow().getViewerSeat());
         assertTrue(session.getView().orElseThrow().getHoleCards().isEmpty());
     }
@@ -290,7 +295,7 @@ class SessionBotIntegrationTest {
                 new ShowdownResolver(), state -> action -> {
                     if (reject.get()) throw new IllegalStateException("Recorder rejected action");
                 });
-        session.start(1);
+        FundedTableFixture.open(session, 1);
         BotTurn turn = session.getBotTurn(1).orElseThrow();
         String actor = turn.getView().getViewerId();
         String observer = turn.getView().getPlayers().get(4).getId();

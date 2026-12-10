@@ -3,6 +3,8 @@ package application;
 import bot.MonteCarloEquityEstimator;
 import bot.UniformDealSampler;
 import domain.model.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -24,12 +26,12 @@ public final class BotFixtures {
     public static SetupSession seededTableSession() {
         Random nextDeal = new Random(380);
         return new SetupSession(initializer(), new BettingEngine(), new ShowdownResolver(),
-                HandStatistics::start, nextDeal);
+                HandStatistics::start, new NextHand(nextDeal));
     }
 
     static SetupSession started(int humans) {
-        SetupSession session = new SetupSession(initializer());
-        session.start(humans);
+        SetupSession session = seededTableSession();
+        FundedTableFixture.open(session, humans);
         return session;
     }
 
@@ -42,6 +44,18 @@ public final class BotFixtures {
         return new ActionRequest(actor(session),
                 session.getAvailableActions().contains(ActionType.CHECK)
                         ? ActionType.CHECK : ActionType.CALL);
+    }
+
+    static List<AcceptedAction> playPassiveBots(SetupSession session) {
+        List<AcceptedAction> decisions = new ArrayList<>();
+        for (int index = 0; index < HAND_ACTION_LIMIT; index++) {
+            if (session.getBotTurn(1).isEmpty()) {
+                session.refreshPrivateHandoff();
+                return List.copyOf(decisions);
+            }
+            decisions.add(session.submitAction(passive(session)));
+        }
+        throw new AssertionError("Passive bots did not finish within the action limit.");
     }
 
     static void playAdaptiveHandToResult(SetupSession session) {

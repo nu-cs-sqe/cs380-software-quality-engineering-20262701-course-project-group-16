@@ -1,6 +1,5 @@
 package application;
 
-import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import java.util.*;
@@ -64,6 +63,7 @@ class BotControllerTest {
         Harness harness = new Harness();
         harness.session.current = Optional.empty();
         harness.controller.advance();
+        assertEquals(1, harness.session.handoffRefreshes);
         assertFalse(harness.controller.isThinking());
         assertTrue(harness.scheduler.jobs.isEmpty());
         harness.session.current = Optional.of(turn());
@@ -191,6 +191,7 @@ class BotControllerTest {
     }
 
     private static final class FakeSession implements BotSession {
+        private int handoffRefreshes;
         Optional<BotTurn> current = Optional.of(turn());
         Optional<BotTurn> next = Optional.empty();
         boolean badCapture;
@@ -224,8 +225,8 @@ class BotControllerTest {
                     value.getPersonality()));
         }
 
-        @Override public List<AcceptedAction> playDepartureTurns() {
-            return List.of();
+        @Override public void refreshPrivateHandoff() {
+            handoffRefreshes++;
         }
     }
 

@@ -20,11 +20,7 @@ public final class SqlFixture {
     public static final String DROP_REJECT_HISTORY = SqlSource.read("fixture/drop-reject-history");
     public static final String DROP_SETTLED_HANDS = SqlSource.read("fixture/drop-settled-hands");
     public static final String IGNORE_CLAIM = SqlSource.read("fixture/ignore-claim");
-    public static final String IGNORE_SECOND_UPDATE =
-            SqlSource.read("fixture/ignore-second-update");
     public static final String ORPHAN_HISTORY = SqlSource.read("fixture/orphan-history");
-    public static final String PROTECT_BALANCE = SqlSource.read("fixture/protect-balance");
-    public static final String PROTECT_RETRY = SqlSource.read("fixture/protect-retry");
     public static final String REJECT_ACCOUNT = SqlSource.read("fixture/reject-account");
     public static final String REJECT_HAND = SqlSource.read("fixture/reject-hand");
     public static final String REJECT_HISTORY = SqlSource.read("fixture/reject-history");
@@ -39,6 +35,9 @@ public final class SqlFixture {
     public static final String SCHEMA_V3 = SqlSource.read("fixture/schema-v3");
     public static final String SET_BALANCE = SqlSource.read("fixture/set-balance");
     public static final String SKIP_RECEIPT = SqlSource.read("fixture/skip-receipt");
+
+    public static final String IGNORE_SECOND_UPDATE =
+            SqlSource.read("fixture/ignore-second-update");
 
     private SqlFixture() { }
 }

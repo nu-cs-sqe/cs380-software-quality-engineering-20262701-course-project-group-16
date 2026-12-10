@@ -15,27 +15,19 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /** Rotates the moving button and deals again without replacing match participants. */
 final class NextHand {
-    private final InitialDeal dealing;
+    private final UnaryOperator<GameState> dealCards;
 
-    NextHand(Random random) { dealing = new InitialDeal(random); }
-
-    GameState start(GameState previous) {
-        return start(previous, Set.of());
+    NextHand(Random random) {
+        this(new InitialDeal(random)::deal);
     }
 
-    GameState start(GameState previous, Set<String> departed) {
-        if (previous.getPhase() != GamePhase.COMPLETION) {
-            throw new IllegalStateException("Settle the previous hand first.");
-        }
-        List<PlayerState> players = emptyHands(previous, departed);
-        SeatOrder seats = new SeatOrder(players);
-        int dealer = seats.nextDealerAfter(previous.getDealerSeat()).orElseThrow();
-        HandPositions positions = seats.positionsFor(dealer);
-        return postBlindsAndDeal(previous, players, positions);
+    NextHand(UnaryOperator<GameState> dealCards) {
+        this.dealCards = dealCards;
     }
 
     GameState dealOpeningRoster(GameState initial, List<Player> roster) {
@@ -65,7 +57,7 @@ final class NextHand {
         postBlind(players, positions.getSmallBlindSeat(), config.getSmallBlind());
         postBlind(players, positions.getBigBlindSeat(), config.getBigBlind());
         GameState readyToDeal = table(previous, players, positions);
-        return dealing.deal(readyToDeal);
+        return dealCards.apply(readyToDeal);
     }
 
     private static List<PlayerState> fundedSeats(List<Player> roster) {
@@ -86,16 +78,6 @@ final class NextHand {
                 GamePhase.COMPLETION, players, previous.getPositions(), Optional.empty(),
                 List.of(), List.of(), new BettingProgress(0, previous.getConfig().getBigBlind(),
                         Set.of(), Set.of()));
-    }
-
-    private static List<PlayerState> emptyHands(GameState previous, Set<String> departed) {
-        List<PlayerState> players = new ArrayList<>();
-        for (PlayerState player : previous.getPlayerStates()) {
-            PlayerStatus status = departed.contains(player.getPlayer().getId())
-                    ? PlayerStatus.DEPARTED : player.getStatus();
-            players.add(new PlayerState(player.getPlayer(), status, List.of(), 0, 0));
-        }
-        return players;
     }
 
     private static void postBlind(List<PlayerState> players, int seat, long blind) {

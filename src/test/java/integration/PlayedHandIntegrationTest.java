@@ -1,6 +1,6 @@
 package integration;
 
-import application.GameInitializer;
+import application.FundedTableFixture;
 import application.SetupSession;
 import application.SetupView;
 import domain.model.ActionRequest;
@@ -24,9 +24,9 @@ class PlayedHandIntegrationTest {
     @ParameterizedTest(name = "SS-INT-{0}: real played hand, unique winner = {0}")
     @ValueSource(booleans = {false, true})
     void actionsAndStreetProgressionReachTheRealEvaluator(boolean uniqueWinner) {
-        SetupSession session = new SetupSession(new GameInitializer(new GameConfig(),
-                new FirstSeatRandom(), new ScriptedDeckRandom(uniqueWinner)));
-        session.start(2);
+        SetupSession session = FundedTableFixture.session(new GameConfig(),
+                new FirstSeatRandom(), new ScriptedDeckRandom(uniqueWinner));
+        FundedTableFixture.open(session, 2);
         SetupView opening = session.getView().orElseThrow();
         assertEquals(3, opening.getCurrentActorSeat());
         assertEquals(40, opening.getRemainingCardCount());

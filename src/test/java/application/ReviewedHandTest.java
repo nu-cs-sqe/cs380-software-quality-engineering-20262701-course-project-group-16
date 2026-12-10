@@ -49,7 +49,7 @@ class ReviewedHandTest {
     @Test
     void foldAndShowRequiresReviewAndReturnsTheAcceptedFold() {
         SetupSession session = new SetupSession();
-        session.start(GameConfig.SEAT_COUNT);
+        FundedTableFixture.open(session, GameConfig.SEAT_COUNT);
         String folder = current(session);
         assertThrows(IllegalStateException.class, () -> session.foldAndShow(folder));
         assertTrue(session.getAcceptedActions().isEmpty());
@@ -79,7 +79,7 @@ class ReviewedHandTest {
         Random deck = new Random(DECK_SEED);
         GameInitializer initializer = new GameInitializer(new GameConfig(), dealer, deck);
         SetupSession session = new SetupSession(initializer);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         SetupView opening = session.getView().orElseThrow();
         assertEquals(4, opening.getPositions().getDealerSeat());
 
@@ -172,7 +172,7 @@ class ReviewedHandTest {
     @Test
     void optionalFoldedCardsStayDeadAndPrivateUntilTheChosenTime() {
         SetupSession session = new SetupSession();
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         ReviewedHand review = session.beginReview(false, false);
         String folder = current(session);
         assertTrue(review.disclosure(folder).isEmpty());
@@ -414,7 +414,7 @@ class ReviewedHandTest {
     void botPolicyControlsVoluntaryExposureWithoutChangingEligibility() {
         for (boolean show : List.of(false, true)) {
             SetupSession session = new SetupSession();
-            session.start(1);
+            FundedTableFixture.open(session, 1);
             ReviewedHand review = session.beginReview(false, show);
             while (session.getResult().isEmpty()) {
                 session.submitAction(new ActionRequest(current(session), ActionType.FOLD));
@@ -433,8 +433,7 @@ class ReviewedHandTest {
     @CsvSource({"QUEEN,false", "KING,false", "ACE,false", "QUEEN,true"})
     void botTablesAWinnerOrTieAndMucksALosingHand(Rank botPair, boolean forceShow) {
         GameState river = headsUpRiver(botPair, PlayerType.HUMAN);
-        SetupSession session = new SetupSession(new GameInitializer(seats -> river, hand -> hand));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(river);
         ReviewedHand review = session.beginReview(false, forceShow);
         actPassively(session);
         actPassively(session);
@@ -460,8 +459,7 @@ class ReviewedHandTest {
     @Test
     void automaticBotMuckPublishesTheUncontestedResultWithTheClosingAction() {
         GameState river = headsUpRiver(Rank.QUEEN, PlayerType.BOT);
-        SetupSession session = new SetupSession(new GameInitializer(seats -> river, hand -> hand));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(river);
         ReviewedHand review = session.beginReview(false, false);
         actPassively(session);
         actPassively(session);
@@ -482,9 +480,7 @@ class ReviewedHandTest {
         GameState withFold = GameState.create(funded, river.getHandId(), GamePhase.RIVER,
                 seats, new HandPositions(0, 1, 2), Optional.of("p1"), river.getCommunityCards(),
                 List.of(), river.getBettingProgress());
-        SetupSession session = new SetupSession(
-                new GameInitializer(chairs -> withFold, hand -> hand));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(withFold);
         ReviewedHand review = session.beginReview(false, false);
         actPassively(session);
         actPassively(session);
@@ -497,8 +493,7 @@ class ReviewedHandTest {
     @Test
     void optionalBotExposureShowsTheBotWinnerButKeepsTheHumanFoldPrivate() {
         GameState river = headsUpRiver(Rank.QUEEN, PlayerType.HUMAN);
-        SetupSession session = new SetupSession(new GameInitializer(seats -> river, hand -> hand));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(river);
         ReviewedHand review = session.beginReview(false, true);
         assertEquals("p1", foldCurrentPlayer(session));
 
@@ -512,8 +507,7 @@ class ReviewedHandTest {
     @Test
     void foldedBotStaysPrivateAndCannotMakeAHumanDisclosureRequest() {
         GameState river = headsUpRiver(Rank.ACE, PlayerType.HUMAN);
-        SetupSession session = new SetupSession(new GameInitializer(seats -> river, hand -> hand));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(river);
         ReviewedHand review = session.beginReview(false, false);
         actPassively(session);
         assertEquals("p0", foldCurrentPlayer(session));
@@ -529,8 +523,7 @@ class ReviewedHandTest {
     @Test
     void immediateBotFoldRecordsItsCardsBeforeTheShowdownEvent() {
         GameState river = headsUpRiver(Rank.ACE, PlayerType.HUMAN);
-        SetupSession session = new SetupSession(new GameInitializer(seats -> river, hand -> hand));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(river);
         ReviewedHand review = session.beginReview(true, true);
         actPassively(session);
         int beforeFold = review.events().size();
@@ -556,9 +549,7 @@ class ReviewedHandTest {
         GameState closed = engine.apply(checked, new ActionRequest("p0", ActionType.CHECK))
                 .getState();
         GameState showdown = engine.advanceStreet(closed);
-        SetupSession session = new SetupSession(
-                new GameInitializer(seats -> showdown, hand -> hand));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(showdown);
         Settlement paid = session.settleHand();
 
         assertTrue(session.getAcceptedActions().isEmpty());
@@ -592,8 +583,7 @@ class ReviewedHandTest {
     @Test
     void riverAllInTablesBothHandsWithoutRestartingTheBoardRunout() {
         GameState river = headsUpRiver(Rank.ACE, PlayerType.HUMAN);
-        SetupSession session = new SetupSession(new GameInitializer(seats -> river, hand -> hand));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(river);
         ReviewedHand review = session.beginReview(false, false);
         session.submitAction(new ActionRequest("p1", ActionType.BET, 2900));
         assertTrue(review.shown().isEmpty());
@@ -681,10 +671,9 @@ class ReviewedHandTest {
     }
 
     private static SetupSession fixedDeal() {
-        var initializer = new GameInitializer(new GameConfig(), new Random(DEALER_SEED),
-                new Random(DECK_SEED));
-        SetupSession session = new SetupSession(initializer);
-        session.start(GameConfig.SEAT_COUNT);
+        SetupSession session = FundedTableFixture.session(new GameConfig(),
+                new Random(DEALER_SEED), new Random(DECK_SEED));
+        FundedTableFixture.open(session, GameConfig.SEAT_COUNT);
         return session;
     }
 

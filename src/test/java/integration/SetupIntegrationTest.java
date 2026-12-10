@@ -106,7 +106,7 @@ class SetupIntegrationTest {
                 return 0;
             }
         };
-        return new GameSetup(new GameConfig(), dealer).create(2);
+        return new GameSetup(new GameConfig(), dealer).create(Set.of(0, 1));
     }
 
     private static GameState preflop(GameState setup, List<PlayerState> players,

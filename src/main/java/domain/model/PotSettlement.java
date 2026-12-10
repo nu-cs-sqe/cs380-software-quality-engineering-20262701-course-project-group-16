@@ -135,13 +135,6 @@ public final class PotSettlement {
         totals.put(playerId, updatedTotal);
     }
 
-    private static PlayerStatus paidStatus(PlayerState state, long chips) {
-        if (state.getStatus() == PlayerStatus.DEPARTED) {
-            return PlayerStatus.DEPARTED;
-        }
-        return chips == 0 ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE;
-    }
-
     private static GameState completedState(GameState before, Map<String, Long> payouts,
             Map<String, Long> refunds) {
         List<PlayerState> players = paidPlayers(before, payouts, refunds);
@@ -161,7 +154,7 @@ public final class PotSettlement {
                     payouts.get(old.getId()), refunds.get(old.getId()));
             long chips = Math.addExact(stackBeforeAward, chipsCredited);
             Player paid = new Player(old.getId(), old.getSeat(), old.getType(), chips);
-            PlayerStatus status = paidStatus(state, chips);
+            PlayerStatus status = chips == 0 ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE;
             players.add(new PlayerState(paid, status,
                     chips == 0 ? List.of() : state.getHoleCards(), 0, 0));
         }

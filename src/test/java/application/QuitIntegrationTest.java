@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class QuitIntegrationTest {
     @Test
-    void departingPlayersFoldImmediatelyAndKeepTheirStacksWithoutBeingDealtAgain() {
+    void departingPlayersFoldImmediatelyAndReleaseTheirAccountFunds() {
         SetupSession session = start(6, new GameConfig());
         String queued = id(session, 4);
         session.selectViewer(queued);
@@ -33,7 +33,6 @@ class QuitIntegrationTest {
                 new ActionRequest(queued, ActionType.CALL)));
         assertEquals(2, session.getAcceptedActions().size());
         assertTrue(session.getLegalActions().getActions().contains(ActionType.CALL));
-        assertTrue(session.playBotTurns().isEmpty());
         assertEquals(5, view(session).getCurrentActorSeat());
         session.quit(id(session, 5));
         assertEquals(0, view(session).getCurrentActorSeat());
@@ -41,16 +40,14 @@ class QuitIntegrationTest {
         finishWithFolds(session);
         assertEquals(1, session.getStatistics().get(queued).getHandsPlayed());
 
+        TableFunds released = session.getTableFunds().get("fixture-account-4");
+        assertEquals(0, released.getTableChips());
+        assertEquals(100_000, released.getAvailableChips());
+
         session.nextHand();
-        assertEquals(44, view(session).getRemainingCardCount());
-        assertEquals(queued, id(session, 4));
-        assertEquals(PlayerStatus.DEPARTED, view(session).getStatuses().get(4));
-        assertEquals(PlayerStatus.DEPARTED, view(session).getStatuses().get(5));
-        assertEquals(1000, view(session).getPlayers().get(4).getChipStack());
-        assertEquals(6000, view(session).getPot() + view(session).getPlayers().stream()
-                .mapToLong(player -> player.getChipStack()).sum());
-        finishWithFolds(session);
-        assertEquals(PlayerStatus.DEPARTED, view(session).getStatuses().get(4));
+        assertEquals(40, view(session).getRemainingCardCount());
+        assertNotEquals(queued, id(session, 4));
+        assertEquals(domain.model.PlayerType.BOT, view(session).getPlayers().get(4).getType());
         assertEquals(1, session.getStatistics().get(queued).getHandsPlayed());
     }
 
@@ -72,7 +69,7 @@ class QuitIntegrationTest {
         assertEquals(1090, view(session).getPlayers().get(2).getChipStack());
         assertEquals(1, session.getStatistics().get(raiser).getHandsPlayed());
         session.nextHand();
-        assertEquals(44, view(session).getRemainingCardCount());
+        assertEquals(40, view(session).getRemainingCardCount());
     }
 
     @Test
@@ -98,56 +95,52 @@ class QuitIntegrationTest {
         finishWithFolds(session);
         assertTrue(session.getResult().orElseThrow().getWinnerIds().contains(allIn));
         assertEquals(30, view(session).getPlayers().get(2).getChipStack());
-        session.nextHand();
-        assertEquals(PlayerStatus.DEPARTED, view(session).getStatuses().get(2));
-        assertEquals(30, view(session).getPlayers().get(2).getChipStack());
+        TableFunds released = session.getTableFunds().get("fixture-account-2");
+        assertEquals(0, released.getTableChips());
+        assertEquals(100_010, released.getAvailableChips());
     }
 
     @Test
-    void paidMatchEndsWithoutAWinnerWhenDepartedSeatsRetainChips() {
+    void theTableStopsDealingWhenAllHumansHaveLeft() {
         SetupSession session = start(6, new GameConfig());
         finishWithFolds(session);
         for (int seat = 1; seat < 6; seat++) session.quit(id(session, seat));
-        assertTrue(session.getMatchWinner().isEmpty());
         assertEquals(1000, view(session).getPlayers().get(0).getChipStack());
         assertEquals(6000, view(session).getPlayers().stream()
                 .mapToLong(player -> player.getChipStack()).sum());
-        assertFalse(session.canStartNextHand());
-        assertThrows(IllegalStateException.class, session::nextHand);
+        assertTrue(session.canStartNextHand());
         String lastId = id(session, 0);
         session.quit(lastId);
-        assertTrue(session.getMatchWinner().isEmpty());
         assertFalse(session.canStartNextHand());
         assertThrows(IllegalStateException.class, session::nextHand);
         assertThrows(IllegalStateException.class, session::revealCards);
         assertTrue(view(session).getHoleCards().isEmpty());
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         assertFalse(session.hasDeparted(lastId));
         assertEquals(40, view(session).getRemainingCardCount());
     }
 
     @Test
-    void twoRemainingSeatsContinueHeadsUpWithoutReleasingDepartedChips() {
+    void remainingHumansContinueWithBotsReplacingTheDepartedSeats() {
         SetupSession session = start(6, new GameConfig());
         finishWithFolds(session);
         for (int seat = 5; seat >= 2; seat--) {
             session.quit(id(session, seat));
         }
         assertEquals(5, session.getAcceptedActions().size());
-        assertTrue(session.getMatchWinner().isEmpty());
         assertTrue(session.canStartNextHand());
 
         session.nextHand();
         SetupView continued = view(session);
 
         assertEquals(1, continued.getPositions().getDealerSeat());
-        assertEquals(1, continued.getPositions().getSmallBlindSeat());
-        assertEquals(0, continued.getPositions().getBigBlindSeat());
-        assertEquals(48, continued.getRemainingCardCount());
+        assertEquals(2, continued.getPositions().getSmallBlindSeat());
+        assertEquals(3, continued.getPositions().getBigBlindSeat());
+        assertEquals(40, continued.getRemainingCardCount());
         assertTrue(continued.getHoleCards().isEmpty());
         long stacks = continued.getPlayers().stream().mapToLong(player -> player.getChipStack())
                 .sum();
-        assertEquals(6000, continued.getPot() + stacks);
+        assertEquals(5990, continued.getPot() + stacks);
     }
 
     @Test
@@ -203,7 +196,7 @@ class QuitIntegrationTest {
         act(session, ActionType.CALL);
         assertEquals(actor, session.getAcceptedActions().get(1).getPlayerId());
         assertEquals(5, view(session).getCurrentActorSeat());
-        assertTrue(session.playDepartureTurns().isEmpty());
+        session.refreshPrivateHandoff();
     }
 
     @Test
@@ -240,7 +233,7 @@ class QuitIntegrationTest {
                         throw new IllegalStateException("Recorder rejected departure.");
                     }
                 });
-        session.start(1);
+        FundedTableFixture.open(session, 1);
         String quitter = id(session, 0);
         String observer = id(session, 3);
         BotTurn turn = session.getBotTurn(1).orElseThrow();
@@ -306,8 +299,12 @@ class QuitIntegrationTest {
                 return 0;
             }
         };
-        SetupSession session = new SetupSession(new GameInitializer(config, dealer, new Random(1)));
-        session.start(humans);
+        if (config.getStartingChips() < BuyInLimits.MINIMUM) {
+            GameInitializer initial = new GameInitializer(config, dealer, new Random(1));
+            return FundedTableFixture.at(initial.start(FundedTableFixture.firstSeats(humans)));
+        }
+        SetupSession session = FundedTableFixture.session(config, dealer, new Random(1));
+        FundedTableFixture.open(session, humans);
         return session;
     }
 

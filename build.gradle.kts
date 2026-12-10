@@ -61,7 +61,6 @@ val measuredClasses = listOf(
     "domain.model.PlayerProfile",
     "domain.model.CompletedStatistics",
     "application.AuthenticatedProfile",
-    "application.ProfileMatch",
     "persistence.StatisticsProperties",
     "domain.model.PasswordHash",
     "domain.model.StoredProfile",

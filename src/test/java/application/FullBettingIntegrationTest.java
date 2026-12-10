@@ -97,8 +97,8 @@ class FullBettingIntegrationTest {
             }
         };
         SetupSession session =
-                new SetupSession(new GameInitializer(new GameConfig(), dealer, deck));
-        session.start(6);
+                FundedTableFixture.session(new GameConfig(), dealer, deck);
+        FundedTableFixture.open(session, 6);
         return session;
     }
 

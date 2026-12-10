@@ -3,7 +3,6 @@ package application;
 import domain.model.*;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.ArrayDeque;
@@ -18,27 +17,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import persistence.FileProfileRepository;
 import persistence.SqliteProfileRepository;
 import static org.junit.jupiter.api.Assertions.*;
 
-class ProfiledMatchIntegrationTest {
+class FundedLifecycleIntegrationTest {
     private static final char[] PASSWORD = "PokerPlayer123".toCharArray();
     @TempDir Path directory;
 
     @Test
     void pmC01CompletedShowdownSurvivesRestartWhileNewMatchesResetStacks()
             throws IOException, GeneralSecurityException {
-        ProfileRepository repository = new SqliteProfileRepository(directory);
+        SqliteProfileRepository repository = new SqliteProfileRepository(directory);
         ProfileService profiles = new ProfileService(repository);
         PlayerProfile profile = profiles.create("玩家", PASSWORD);
         AuthenticatedProfile account = profiles.login(profile.getProfileId(),
                 PASSWORD).orElseThrow();
-        StoredProfile stored = repository.load().get(0);
-        repository.save(List.of(new StoredProfile(profile, stored.getPasswordHash(),
-                stored.getStatistics(), 0)));
         SetupSession session = session();
-        session.startProfiles(profiles, List.of(account));
+        open(session, profiles, account, repository);
         String playerId = session.getView().orElseThrow().getPlayers().get(0).getId();
         assertNotEquals(profile.getProfileId(), playerId);
         assertEquals(Map.of(playerId, profile.getProfileId()), session.getProfileIds());
@@ -47,84 +42,49 @@ class ProfiledMatchIntegrationTest {
         act(session, ActionType.CHECK);
         for (int i = 0; i < 18; i++) act(session, ActionType.CHECK);
         assertEquals(0, profiles.getLifetimeStatistics(account).getHandsPlayed());
-        session.settleHand();
+        Settlement paid = session.settleHand();
+        assertEquals(20L, paid.getPayouts().get(playerId));
         assertEquals(1, session.getStatistics().get(playerId).getHandsPlayed());
-        assertEquals(1, session.getLifetimeStatistics().get(playerId).getHandsPlayed());
-        assertEquals(100, session.getLifetimeStatistics().get(playerId).getRates().get(0)
+        assertEquals(1, profiles.getLifetimeStatistics(account).getHandsPlayed());
+        assertEquals(100, profiles.getLifetimeStatistics(account).getRates().get(0)
                 .orElseThrow());
         String completed = session.getView().orElseThrow().getHandId();
         session.nextHand();
         assertEquals(Map.of(playerId, profile.getProfileId()), session.getProfileIds());
-        assertEquals(1, session.getLifetimeStatistics().get(playerId).getHandsPlayed());
+        assertEquals(1, profiles.getLifetimeStatistics(account).getHandsPlayed());
         ProfileService reopened = new ProfileService(new SqliteProfileRepository(directory));
         AuthenticatedProfile login = reopened.login(profile.getProfileId(), PASSWORD).orElseThrow();
         assertEquals(1, reopened.getLifetimeStatistics(login).getHandsPlayed());
-        assertEquals(0, reopened.getChipBalance(login));
+        assertEquals(2_000, reopened.getChipBalance(login));
         assertEquals(100, reopened.getLifetimeStatistics(login).getRates().get(9).orElseThrow());
         assertTrue(repository.load().get(0).getStatistics()
                 .getCompletedHandIds().contains(completed));
         SetupSession nextMatch = session();
-        nextMatch.startProfiles(reopened, List.of(login));
+        open(nextMatch, reopened, login, repository);
         String nextId = nextMatch.getView().orElseThrow().getPlayers().get(0).getId();
         assertNotEquals(playerId, nextId);
         assertEquals(1000, nextMatch.getView().orElseThrow().getPlayers().get(0).getChipStack());
         assertEquals(0, nextMatch.getStatistics().get(nextId).getHandsPlayed());
-        assertEquals(1, nextMatch.getLifetimeStatistics().get(nextId).getHandsPlayed());
+        assertEquals(1, reopened.getLifetimeStatistics(login).getHandsPlayed());
         for (int i = 0; i < 5; i++) act(nextMatch, ActionType.FOLD);
         nextMatch.settleHand();
         assertEquals(2, reopened.getLifetimeStatistics(login).getHandsPlayed());
     }
 
     @Test
-    void legacyStatisticsPreserveAHandPaidAfterTheInitialRead()
-            throws IOException, GeneralSecurityException {
-        SqliteProfileRepository statisticsStore = new SqliteProfileRepository(directory);
-        SqliteProfileRepository settlementStore = new SqliteProfileRepository(directory);
-        ProfileService registration = new ProfileService(statisticsStore);
-        PlayerProfile profile = registration.create("Player", PASSWORD);
-        String profileId = profile.getProfileId();
-        HandCompletion paid = HandCompletionFixture.hand("paid-hand", "paid-session", Map.of(
-                profileId, HandCompletionFixture.change(profileId, 2_000, 150,
-                        completedHand("paid-hand"))));
-        ProfileService profiles = new ProfileService(
-                new PaymentBeforeStatisticsWrite(statisticsStore, settlementStore, paid));
-        AuthenticatedProfile account = profiles.login(profileId, PASSWORD).orElseThrow();
-
-        Map<String, AuthenticatedProfile> bindings = Map.of("player", account);
-        Map<String, CompletedStatistics> hand = Map.of("player", completedHand("legacy-hand"));
-        profiles.saveCompleted(bindings, hand);
-        profiles.saveCompleted(bindings, hand);
-
-        StoredProfile reopened = settlementStore.load().get(0);
-        assertEquals(2_150, reopened.getChipBalance());
-        assertEquals(Set.of("paid-hand", "legacy-hand"),
-                reopened.getStatistics().getCompletedHandIds());
-        List<ChipHistoryEntry> history = settlementStore.loadChipHistory(profileId);
-        assertEquals(1, history.size());
-        assertEquals(2_150, history.get(0).getBalance());
-    }
-
-    private static CompletedStatistics completedHand(String handId) {
-        PlayStats statistics = new PlayStats();
-        statistics.beginHand(handId, true);
-        statistics.completeHand(handId, false, false, 0, 0);
-        return statistics.completedSnapshot();
-    }
-
-    @Test
     void pmC02FailedSaveDoesNotPayChipsOrPublishStatsAndRetryCountsOnce()
             throws IOException, GeneralSecurityException {
-        FileProfileRepository disk = new FileProfileRepository(directory);
+        SqliteProfileRepository disk = new SqliteProfileRepository(directory);
         FailingRepository repo = new FailingRepository(disk);
-        ProfileService profiles = new ProfileService(repo);
+        ProfileService profiles = new ProfileService(repo.delegate);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account = profiles.login(profile.getProfileId(),
                 PASSWORD).orElseThrow();
         SetupSession session = session();
-        session.startProfiles(profiles, List.of(account));
+        open(session, profiles, account, repo);
         for (int i = 0; i < 5; i++) act(session, ActionType.FOLD);
         SetupView before = session.getView().orElseThrow();
-        byte[] saved = Files.readAllBytes(directory.resolve("profiles.properties"));
+        long savedBalance = profiles.getChipBalance(account);
         repo.fail = true;
         assertSame(repo.failure,
                 assertThrows(UncheckedIOException.class, session::settleHand).getCause());
@@ -134,7 +94,7 @@ class ProfiledMatchIntegrationTest {
         assertTrue(session.getStatistics().values().stream()
                 .allMatch(s -> s.getHandsPlayed() == 0));
         assertEquals(0, profiles.getLifetimeStatistics(account).getHandsPlayed());
-        assertArrayEquals(saved, Files.readAllBytes(directory.resolve("profiles.properties")));
+        assertEquals(savedBalance, profiles.getChipBalance(account));
         assertThrows(IllegalStateException.class, session::nextHand);
         repo.fail = false;
         session.settleHand();
@@ -145,51 +105,55 @@ class ProfiledMatchIntegrationTest {
     }
 
     @Test
-    void pmC03RejectedRestartPreservesBindingAndUnprofiledRestartClearsIt()
+    void pmC03RejectedRestartPreservesBindingAndAValidRestartBindsTheAccount()
             throws IOException, GeneralSecurityException {
-        ProfileService profiles = new ProfileService(new FileProfileRepository(directory));
+        SqliteProfileRepository repository = new SqliteProfileRepository(directory);
+        ProfileService profiles = new ProfileService(repository);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account = profiles.login(profile.getProfileId(),
                 PASSWORD).orElseThrow();
         SetupSession session = session();
         assertTrue(session.getProfileIds().isEmpty());
-        assertTrue(session.getLifetimeStatistics().isEmpty());
-        session.startProfiles(profiles, List.of(account));
+        open(session, profiles, account, repository);
         Map<String, String> before = session.getProfileIds();
         session.revealCards();
         assertEquals(2, session.getView().orElseThrow().getHoleCards().size());
         assertThrows(IllegalArgumentException.class,
-                () -> session.startProfiles(profiles, List.of()));
+                () -> session.startSeatedTable(profiles, Map.of(), repository, Map.of()));
         assertTrue(session.getView().orElseThrow().getHoleCards().isEmpty());
         assertThrows(IllegalArgumentException.class,
-                () -> session.startProfiles(profiles, List.of(account, account)));
-        assertThrows(IllegalArgumentException.class, () -> session.startProfiles(profiles,
-                java.util.Collections.nCopies(7, account)));
+                () -> session.startSeatedTable(profiles, Map.of(0, account, 1, account),
+                        repository, Map.of(profile.getProfileId(), 1000L)));
         assertThrows(IllegalArgumentException.class,
                 () -> {
-                    FileProfileRepository otherRepository = new FileProfileRepository(directory);
+                    SqliteProfileRepository otherRepository = new SqliteProfileRepository(directory);
                     ProfileService otherService = new ProfileService(otherRepository);
-                    session.startProfiles(otherService, List.of(account));
+                    open(session, otherService, account, repository);
                 });
         assertEquals(before, session.getProfileIds());
-        session.start(1);
-        assertTrue(session.getProfileIds().isEmpty());
-        assertTrue(session.getLifetimeStatistics().isEmpty());
+        open(session, profiles, account, repository);
+        assertNotEquals(before.keySet(), session.getProfileIds().keySet());
+        assertEquals(List.of(profile.getProfileId()),
+                List.copyOf(session.getProfileIds().values()));
         assertEquals(0, profiles.getLifetimeStatistics(account).getHandsPlayed());
     }
 
-    @Test
-    void pmC04RejectsInitializerHumanCountMismatchWithoutPublishingAMatch()
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void pmC04RejectsInitializerSeatMismatchWithoutPublishingATable(boolean extraHuman)
             throws IOException, GeneralSecurityException {
-        ProfileService profiles = new ProfileService(new FileProfileRepository(directory));
+        SqliteProfileRepository repository = new SqliteProfileRepository(directory);
+        ProfileService profiles = new ProfileService(repository);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account = profiles.login(profile.getProfileId(),
                 PASSWORD).orElseThrow();
-        GameState twoHumans = new GameSetup().create(2);
-        SetupSession session = new SetupSession(new GameInitializer(count -> twoHumans,
-                java.util.function.UnaryOperator.identity()));
+        Set<Integer> wrongSeats = extraHuman ? Set.of(0, 1) : Set.of(1);
+        GameState wrongRoster = new GameSetup().create(wrongSeats);
+        GameInitializer initializer = new GameInitializer(seats -> wrongRoster,
+                java.util.function.UnaryOperator.identity());
+        SetupSession session = new SetupSession(initializer);
         assertThrows(IllegalArgumentException.class,
-                () -> session.startProfiles(profiles, List.of(account)));
+                () -> open(session, profiles, account, repository));
         assertTrue(session.getView().isEmpty());
         assertTrue(session.getProfileIds().isEmpty());
     }
@@ -197,23 +161,23 @@ class ProfiledMatchIntegrationTest {
     @Test
     void pmC05DurableSaveFollowedByReportedFailureRetriesWithoutDoubleCounting()
             throws IOException, GeneralSecurityException {
-        FailingRepository repo = new FailingRepository(new FileProfileRepository(directory));
-        ProfileService profiles = new ProfileService(repo);
+        FailingRepository repo = new FailingRepository(new SqliteProfileRepository(directory));
+        ProfileService profiles = new ProfileService(repo.delegate);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account = profiles.login(profile.getProfileId(),
                 PASSWORD).orElseThrow();
         SetupSession session = session();
-        session.startProfiles(profiles, List.of(account));
+        open(session, profiles, account, repo);
         for (int i = 0; i < 5; i++) act(session, ActionType.FOLD);
         repo.failAfterSave = true;
         assertThrows(UncheckedIOException.class, session::settleHand);
         assertTrue(session.getSettlement().isEmpty());
         assertTrue(session.getStatistics().values().stream()
                 .allMatch(s -> s.getHandsPlayed() == 0));
-        ProfileService reopened = new ProfileService(new FileProfileRepository(directory));
+        ProfileService reopened = new ProfileService(new SqliteProfileRepository(directory));
         AuthenticatedProfile login = reopened.login(profile.getProfileId(), PASSWORD).orElseThrow();
         assertEquals(1, reopened.getLifetimeStatistics(login).getHandsPlayed());
-        // A retry must not write again: the failing adapter remains armed.
+        // The first save committed and then failed. Retry must reuse the original receipt.
         session.settleHand();
         assertEquals(1, profiles.getLifetimeStatistics(account).getHandsPlayed());
         Map<String, StatisticsView> statistics = session.getStatistics();
@@ -226,12 +190,13 @@ class ProfiledMatchIntegrationTest {
     @Test
     void pmC06RaisedProfileHandPersistsExactStatisticsAfterRestart()
             throws IOException, GeneralSecurityException {
-        ProfileService profiles = new ProfileService(new FileProfileRepository(directory));
+        SqliteProfileRepository repository = new SqliteProfileRepository(directory);
+        ProfileService profiles = new ProfileService(repository);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account =
                 profiles.login(profile.getProfileId(), PASSWORD).orElseThrow();
         SetupSession session = session();
-        session.startProfiles(profiles, List.of(account));
+        open(session, profiles, account, repository);
         String playerId = session.getView().orElseThrow().getPlayers().get(0).getId();
         wager(session, ActionType.RAISE, 40); // Seat 3 opens.
         act(session, ActionType.CALL); // Seat 4.
@@ -259,7 +224,7 @@ class ProfiledMatchIntegrationTest {
         for (int metric : new int[]{0, 1, 3, 6}) {
             assertEquals(100, current.getRates().get(metric).orElseThrow());
         }
-        ProfileService reopened = new ProfileService(new FileProfileRepository(directory));
+        ProfileService reopened = new ProfileService(new SqliteProfileRepository(directory));
         AuthenticatedProfile login = reopened.login(profile.getProfileId(), PASSWORD).orElseThrow();
         StatisticsView persisted = reopened.getLifetimeStatistics(login);
         assertEquals(current.getHandsPlayed(), persisted.getHandsPlayed());
@@ -275,13 +240,13 @@ class ProfiledMatchIntegrationTest {
     @ValueSource(booleans = {false, true})
     void pmC07AdaptiveProfileHandPreservesLearningAndRetriesSettlement(boolean afterSave)
             throws IOException, GeneralSecurityException {
-        FailingRepository repository = new FailingRepository(new FileProfileRepository(directory));
-        ProfileService profiles = new ProfileService(repository);
+        FailingRepository repository = new FailingRepository(new SqliteProfileRepository(directory));
+        ProfileService profiles = new ProfileService(repository.delegate);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account =
                 profiles.login(profile.getProfileId(), PASSWORD).orElseThrow();
-        SetupSession session = new SetupSession(BotFixtures.initializer());
-        session.startProfiles(profiles, List.of(account));
+        SetupSession session = BotFixtures.seededTableSession();
+        open(session, profiles, account, repository);
         Map<String, String> bindings = session.getProfileIds();
         String player = bindings.keySet().iterator().next();
         String observer = session.getView().orElseThrow().getPlayers().get(5).getId();
@@ -305,28 +270,29 @@ class ProfiledMatchIntegrationTest {
         assertThrows(IllegalStateException.class, session::settleHand);
         assertEquals(6000, session.getView().orElseThrow().getPlayers().stream()
                 .mapToLong(Player::getChipStack).sum());
-        ProfileService reopened = new ProfileService(new FileProfileRepository(directory));
+        ProfileService reopened = new ProfileService(new SqliteProfileRepository(directory));
         AuthenticatedProfile login = reopened.login(profile.getProfileId(), PASSWORD).orElseThrow();
         assertEquals(session.getStatistics().get(player).getRates(),
                 reopened.getLifetimeStatistics(login).getRates());
         session.nextHand();
         assertEquals(bindings, session.getProfileIds());
         assertEquals(beliefs, session.getBotBeliefs(observer));
-        assertEquals(1, session.getLifetimeStatistics().get(player).getHandsPlayed());
+        assertEquals(1, profiles.getLifetimeStatistics(account).getHandsPlayed());
     }
 
     @Test
     void pmC08ProfileRestartRejectsOldBotTurnsAndResetsLearning()
             throws IOException, GeneralSecurityException {
-        ProfileService profiles = new ProfileService(new FileProfileRepository(directory));
+        SqliteProfileRepository repository = new SqliteProfileRepository(directory);
+        ProfileService profiles = new ProfileService(repository);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account =
                 profiles.login(profile.getProfileId(), PASSWORD).orElseThrow();
-        SetupSession session = new SetupSession(BotFixtures.initializer());
-        session.startProfiles(profiles, List.of(account));
+        SetupSession session = BotFixtures.seededTableSession();
+        open(session, profiles, account, repository);
         BotTurn old = session.getBotTurn(32).orElseThrow();
         session.submitAction(BotFixtures.passive(session));
-        session.startProfiles(profiles, List.of(account));
+        open(session, profiles, account, repository);
         Map<String, String> bindings = session.getProfileIds();
         session.revealCards();
         assertFalse(session.applyBotDecision(old, new ActionRequest(
@@ -345,13 +311,13 @@ class ProfiledMatchIntegrationTest {
     @ValueSource(booleans = {false, true})
     void w8E01AsyncFailureAndRetryPublishOnlyFromTheOwner(boolean afterSave)
             throws IOException, GeneralSecurityException {
-        FailingRepository repo = new FailingRepository(new FileProfileRepository(directory));
-        ProfileService profiles = new ProfileService(repo);
+        FailingRepository repo = new FailingRepository(new SqliteProfileRepository(directory));
+        ProfileService profiles = new ProfileService(repo.delegate);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account =
                 profiles.login(profile.getProfileId(), PASSWORD).orElseThrow();
         SetupSession session = session();
-        session.startProfiles(profiles, List.of(account));
+        open(session, profiles, account, repo);
         for (int index = 0; index < 5; index++) {
             act(session, ActionType.FOLD);
         }
@@ -361,12 +327,13 @@ class ProfiledMatchIntegrationTest {
     @Test
     void savedAsyncHandWaitsForOwnerBeforePublishing()
             throws IOException, GeneralSecurityException {
-        ProfileService profiles = new ProfileService(new FileProfileRepository(directory));
+        SqliteProfileRepository repository = new SqliteProfileRepository(directory);
+        ProfileService profiles = new ProfileService(repository);
         PlayerProfile profile = profiles.create("Player", PASSWORD);
         AuthenticatedProfile account =
                 profiles.login(profile.getProfileId(), PASSWORD).orElseThrow();
         SetupSession session = session();
-        session.startProfiles(profiles, List.of(account));
+        open(session, profiles, account, repository);
         for (int index = 0; index < 5; index++) {
             act(session, ActionType.FOLD);
         }
@@ -410,9 +377,7 @@ class ProfiledMatchIntegrationTest {
         assertThrows(IllegalStateException.class,
                 () -> session.settleHand(worker::add, owner::add, outcomes::add));
         assertThrows(IllegalStateException.class, session::settleHand);
-        assertThrows(IllegalStateException.class, () -> session.start(1));
-        assertThrows(IllegalStateException.class,
-                () -> session.startProfiles(profiles, List.of(account)));
+        assertThrows(IllegalStateException.class, () -> open(session, profiles, account, repo));
         assertThrows(IllegalStateException.class, () -> session.quit(player));
         assertThrows(IllegalStateException.class, session::nextHand);
         assertEquals(1, worker.size());
@@ -439,20 +404,6 @@ class ProfiledMatchIntegrationTest {
                 .mapToLong(Player::getChipStack).sum());
     }
 
-    @Test
-    void w8E01UnprofiledHandPublishesWithoutWorkerOrDeferredCallback() {
-        SetupSession session = session();
-        session.start(1);
-        for (int index = 0; index < 5; index++) {
-            act(session, ActionType.FOLD);
-        }
-        List<Boolean> outcomes = new ArrayList<>();
-        session.settleHand(task -> fail("No profile work"), task -> fail("No callback to queue"),
-                outcomes::add);
-        assertEquals(List.of(true), outcomes);
-        assertTrue(session.getSettlement().isPresent());
-    }
-
     private static void wager(SetupSession session, ActionType type, long target) {
         SetupView view = session.getView().orElseThrow();
         String actor = view.getPlayers().get(view.getCurrentActorSeat()).getId();
@@ -472,7 +423,7 @@ class ProfiledMatchIntegrationTest {
                 return bound - 1;
             }
         };
-        return new SetupSession(new GameInitializer(new GameConfig(), dealer, deck));
+        return FundedTableFixture.session(new GameConfig(), dealer, deck);
     }
 
     private static void act(SetupSession session, ActionType type) {
@@ -481,63 +432,39 @@ class ProfiledMatchIntegrationTest {
                 .get(view.getCurrentActorSeat()).getId(), type));
     }
 
-    private static final class FailingRepository implements ProfileRepository {
-        private final ProfileRepository delegate;
+    private static void open(SetupSession session, ProfileService profiles,
+            AuthenticatedProfile account, TableAccountStore store) {
+        Map<Integer, AuthenticatedProfile> seats = Map.of(0, account);
+        Map<String, Long> buyIns = Map.of(account.getProfile().getProfileId(), 1000L);
+        session.startSeatedTable(profiles, seats, store, buyIns);
+    }
+
+    private static final class FailingRepository implements TableAccountStore {
+        private final SqliteProfileRepository delegate;
         private final IOException failure = new IOException("Disk full");
         private boolean fail;
         private boolean failAfterSave;
-        private FailingRepository(ProfileRepository delegate) {
+
+        private FailingRepository(SqliteProfileRepository delegate) {
             this.delegate = delegate;
-        }
-        @Override public List<StoredProfile> load() throws IOException { return delegate.load();
         }
 
         @Override
-        public void insert(StoredProfile profile) throws IOException {
-            delegate.insert(profile);
+        public Map<String, Long> getBalances(java.util.Set<String> accountIds)
+                throws IOException {
+            return delegate.getBalances(accountIds);
         }
 
-        @Override public void save(List<StoredProfile> profiles) throws IOException {
+        @Override
+        public void save(HandCompletion hand) throws IOException {
             if (fail) {
                 throw failure;
             }
-            delegate.save(profiles);
+            delegate.save(hand);
             if (failAfterSave) {
+                failAfterSave = false;
                 throw failure;
             }
-        }
-    }
-
-    private static final class PaymentBeforeStatisticsWrite implements ProfileRepository {
-        private final ProfileRepository statistics;
-        private final TableAccountStore payments;
-        private final HandCompletion paidHand;
-
-        private PaymentBeforeStatisticsWrite(ProfileRepository statistics,
-                TableAccountStore payments, HandCompletion paidHand) {
-            this.statistics = statistics;
-            this.payments = payments;
-            this.paidHand = paidHand;
-        }
-
-        @Override public List<StoredProfile> load() throws IOException { return statistics.load();
-        }
-
-        @Override
-        public void insert(StoredProfile profile) throws IOException {
-            statistics.insert(profile);
-        }
-
-        @Override
-        public void mergeCompletedHands(Map<String, CompletedStatistics> handsByProfileId)
-                throws IOException {
-            payments.save(paidHand);
-            statistics.mergeCompletedHands(handsByProfileId);
-        }
-
-        @Override public void save(List<StoredProfile> profiles) throws IOException {
-            payments.save(paidHand);
-            statistics.save(profiles);
         }
     }
 }

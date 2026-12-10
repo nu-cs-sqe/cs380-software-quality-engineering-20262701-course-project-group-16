@@ -91,35 +91,27 @@ class SqliteHandSettlementTest {
     }
 
     @Test
-    void legacyStatisticsUpdateOnlyCountersAndSkipAnAlreadyRecordedHand()
-            throws IOException, SQLException {
+    void anIgnoredProfileUpdateRollsBackTheFundedPayment() throws IOException, SQLException {
         SqliteProfileRepository repository = repository();
-        repository.save(List.of(profile("winner", 2_150), profile("loser", 1_850)));
-        executeFixture(SqlFixture.PROTECT_BALANCE);
-        Map<String, CompletedStatistics> completedHands = Map.of(
-                "winner", completed("legacy-hand"), "loser", completed("legacy-hand"));
-        repository.mergeCompletedHands(completedHands);
-
-        executeFixture(SqlFixture.PROTECT_RETRY);
-        repository.mergeCompletedHands(completedHands);
-        assertProfile(repository(), "winner", 2_150, 1);
-        assertProfile(repository(), "loser", 1_850, 1);
-    }
-
-    @Test
-    void legacyStatisticsRollBackWhenAnAccountUpdateIsIgnored() throws IOException, SQLException {
-        SqliteProfileRepository repository = repository();
-        repository.save(List.of(profile("first", 2_000), profile("second", 2_000)));
+        repository.save(List.of(profile("winner", 2_000), profile("second", 2_000)));
         executeFixture(SqlFixture.IGNORE_SECOND_UPDATE);
-        Map<String, CompletedStatistics> completedHands = new java.util.LinkedHashMap<>();
-        completedHands.put("first", completed("legacy-hand"));
-        completedHands.put("second", completed("legacy-hand"));
+        String handId = "ignored-profile-update";
+        CompletedStatistics stats = completed(handId);
+        HandCompletion.AccountChange winner =
+                HandCompletionFixture.change("winner", 2_000, 50, stats);
+        HandCompletion.AccountChange second =
+                HandCompletionFixture.change("second", 2_000, -50, stats);
+        Map<String, HandCompletion.AccountChange> changes =
+                Map.of("winner", winner, "second", second);
+        HandCompletion paid = HandCompletionFixture.hand(handId, "session", changes);
 
-        IOException failure = assertThrows(IOException.class,
-                () -> repository.mergeCompletedHands(completedHands));
-        assertEquals("Could not record completed statistics for: second", failure.getMessage());
-        assertProfile(repository(), "first", 2_000, 0);
+        IOException failure = assertThrows(IOException.class, () -> repository.save(paid));
+
+        assertEquals("Could not store profile: second", failure.getMessage());
+        assertProfile(repository(), "winner", 2_000, 0);
         assertProfile(repository(), "second", 2_000, 0);
+        assertTrue(repository.loadChipHistory("winner").isEmpty());
+        assertTrue(repository.loadChipHistory("second").isEmpty());
     }
 
     @Test

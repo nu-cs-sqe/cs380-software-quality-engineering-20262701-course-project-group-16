@@ -52,7 +52,6 @@ class AccountTableIntegrationTest {
                     fixture.store.balances.get(change.getAccountId()));
             assertEquals(1, change.getStatistics().getCounts().get(Statistic.HANDS));
         }
-        assertTrue(session.getMatchWinner().isEmpty());
         assertThrows(IllegalStateException.class, session::settleHand);
         String sessionId = preview.getSessionId();
         session.nextHand();
@@ -206,11 +205,11 @@ class AccountTableIntegrationTest {
         String hand = session.getView().orElseThrow().getHandId();
         fixture.store.balances.put("account-1", 0L);
         assertThrows(IllegalArgumentException.class, () ->
-                session.startTable(fixture.profiles, fixture.accounts, fixture.store));
+                fixture.open(session));
         assertEquals(hand, session.getView().orElseThrow().getHandId());
         fixture.store.balances.clear();
         assertThrows(IllegalArgumentException.class, () ->
-                session.startTable(fixture.profiles, fixture.accounts, fixture.store));
+                fixture.open(session));
         assertEquals(hand, session.getView().orElseThrow().getHandId());
     }
 
@@ -229,7 +228,6 @@ class AccountTableIntegrationTest {
         session.submitAction(new ActionRequest(BotFixtures.actor(session), ActionType.RAISE, 400));
         BotFixtures.finish(session);
         session.settleHand();
-        assertTrue(session.getMatchWinner().isEmpty());
         String broke = session.getTableFunds().entrySet().stream()
                 .filter(entry -> entry.getValue().needsRecovery()).findFirst().orElseThrow()
                 .getKey();
@@ -267,7 +265,6 @@ class AccountTableIntegrationTest {
         assertEquals(session.getTableFunds().get(broke).getBalance(),
                 session.getTableFunds().get(broke).getAvailableChips());
         assertFalse(session.canStartNextHand());
-        assertTrue(session.getMatchWinner().isEmpty());
         assertThrows(IllegalStateException.class, session::nextHand);
         assertThrows(IllegalStateException.class, () -> session.addTableChips(broke, 1));
     }
@@ -380,13 +377,10 @@ class AccountTableIntegrationTest {
         PreparedSettlement prepared = session.prepareSettlement();
         long pot = session.getView().orElseThrow().getPot();
         assertSame(prepared, session.prepareSettlement());
-        assertSame(prepared.getHandCompletion().orElseThrow(), session.prepareHandCompletion());
+        assertSame(prepared.completion(), session.prepareHandCompletion());
         assertThrows(IllegalStateException.class, () -> session.publishSettlement(prepared));
-        assertThrows(IllegalStateException.class, () -> session.start(1));
         assertThrows(IllegalStateException.class,
-                () -> session.startProfiles(fixture.profiles, fixture.accounts));
-        assertThrows(IllegalStateException.class,
-                () -> session.startTable(fixture.profiles, fixture.accounts, fixture.store));
+                () -> fixture.open(session));
         assertThrows(IllegalStateException.class,
                 () -> session.quit(session.getView().orElseThrow().getPlayers().get(0).getId()));
         CompletableFuture.runAsync(prepared::save).get(3, TimeUnit.SECONDS);
@@ -399,8 +393,8 @@ class AccountTableIntegrationTest {
         finish(other);
         PreparedSettlement foreign = other.prepareSettlement();
         foreign.save();
-        assertNotEquals(prepared.getHandCompletion().orElseThrow().getSessionId(),
-                foreign.getHandCompletion().orElseThrow().getSessionId());
+        assertNotEquals(prepared.completion().getSessionId(),
+                foreign.completion().getSessionId());
         assertThrows(IllegalStateException.class, () -> session.publishSettlement(foreign));
         prepared.save();
         assertEquals(1, fixture.store.saved.size());
@@ -484,7 +478,7 @@ class AccountTableIntegrationTest {
         fixture.store.failRead = true;
         assertThrows(UncheckedIOException.class, session::refreshTableBalances);
         assertThrows(UncheckedIOException.class,
-                () -> session.startTable(fixture.profiles, fixture.accounts, fixture.store));
+                () -> fixture.open(session));
         assertEquals(hand, session.getView().orElseThrow().getHandId());
         fixture.store.failRead = false;
         fixture.store.balances.clear();
@@ -524,14 +518,17 @@ class AccountTableIntegrationTest {
         String hand = session.getView().orElseThrow().getHandId();
         fixture.store.failRead = true;
         assertThrows(UncheckedIOException.class,
-                () -> session.startTable(fixture.profiles, fixture.accounts, fixture.store));
+                () -> fixture.open(session));
         assertTrue(session.getView().orElseThrow().getHoleCards().isEmpty());
         fixture.store.failRead = false;
-        assertThrows(IllegalArgumentException.class, () -> session.startTable(fixture.profiles,
-                List.of(fixture.accounts.get(0), fixture.accounts.get(0)), fixture.store));
+        AuthenticatedProfile first = fixture.accounts.get(0);
+        Map<Integer, AuthenticatedProfile> duplicateSeats = Map.of(0, first, 1, first);
+        assertThrows(IllegalArgumentException.class, () -> session.startSeatedTable(
+                fixture.profiles, duplicateSeats, fixture.store, Map.of("account-0", 1000L)));
         Fixture other = new Fixture(2000);
         assertThrows(IllegalArgumentException.class,
-                () -> session.startTable(fixture.profiles, other.accounts, fixture.store));
+                () -> session.startSeatedTable(fixture.profiles, Map.of(0, other.accounts.get(0)),
+                        fixture.store, Map.of("account-0", 1000L)));
         assertEquals(hand, session.getView().orElseThrow().getHandId());
     }
 
@@ -559,8 +556,6 @@ class AccountTableIntegrationTest {
         assertThrows(IllegalStateException.class, session::refreshTableBalances);
         assertThrows(IllegalStateException.class, session::endTable);
         assertThrows(IllegalStateException.class, () -> session.addTableChips("unknown", 1));
-        session.start(1);
-        assertThrows(IllegalStateException.class, session::prepareHandCompletion);
     }
 
     @Test
@@ -593,7 +588,7 @@ class AccountTableIntegrationTest {
         String hand = session.getView().orElseThrow().getHandId();
         fixture.store.balances.put("account-1", 399L);
         IllegalArgumentException rejected = assertThrows(IllegalArgumentException.class,
-                () -> session.startTable(fixture.profiles, fixture.accounts, fixture.store));
+                () -> fixture.open(session));
         assertEquals("Selected accounts require at least 400 chips.", rejected.getMessage());
         assertEquals(hand, session.getView().orElseThrow().getHandId());
     }
@@ -630,8 +625,7 @@ class AccountTableIntegrationTest {
             throws IOException, GeneralSecurityException {
         Fixture fixture = new Fixture(10000, 500);
         SetupSession session = fixture.start();
-        session.startTable(fixture.profiles, fixture.accounts, fixture.store,
-                Map.of("account-0", 3000L, "account-1", 400L));
+        fixture.open(session, Map.of("account-0", 3000L, "account-1", 400L));
         assertEquals(3000, session.getTableFunds().get("account-0").getTableChips());
         assertEquals(7000, session.getTableFunds().get("account-0").getAvailableChips());
         assertEquals(400, session.getTableFunds().get("account-1").getTableChips());
@@ -656,14 +650,13 @@ class AccountTableIntegrationTest {
         SetupSession session = fixture.start();
         String hand = session.getView().orElseThrow().getHandId();
         for (long amount : new long[] {-1, 0, 399, 501}) {
-            assertThrows(IllegalArgumentException.class, () -> session.startTable(fixture.profiles,
-                    fixture.accounts, fixture.store, Map.of("account-0", amount)));
+            Map<String, Long> choice = Map.of("account-0", amount);
+            assertThrows(IllegalArgumentException.class, () -> fixture.open(session, choice));
             assertEquals(hand, session.getView().orElseThrow().getHandId());
         }
-        assertThrows(IllegalArgumentException.class, () -> session.startTable(fixture.profiles,
-                fixture.accounts, fixture.store, Map.of()));
-        assertThrows(IllegalArgumentException.class, () -> session.startTable(fixture.profiles,
-                fixture.accounts, fixture.store, Map.of("account-0", 400L, "unknown", 400L)));
+        assertThrows(IllegalArgumentException.class, () -> fixture.open(session, Map.of()));
+        Map<String, Long> unboundBuyIn = Map.of("account-0", 400L, "unknown", 400L);
+        assertThrows(IllegalArgumentException.class, () -> fixture.open(session, unboundBuyIn));
         assertEquals(hand, session.getView().orElseThrow().getHandId());
     }
 
@@ -673,12 +666,12 @@ class AccountTableIntegrationTest {
         Fixture fixture = new Fixture(Long.MAX_VALUE - 10000, 10000);
         SetupSession session = fixture.start();
         String hand = session.getView().orElseThrow().getHandId();
-        assertThrows(IllegalArgumentException.class, () -> session.startTable(fixture.profiles,
-                fixture.accounts, fixture.store,
-                Map.of("account-0", Long.MAX_VALUE - 10000, "account-1", 10000L)));
+        Map<String, Long> oversizedBuyIns =
+                Map.of("account-0", Long.MAX_VALUE - 10000, "account-1", 10000L);
+        assertThrows(IllegalArgumentException.class,
+                () -> fixture.open(session, oversizedBuyIns));
         assertEquals(hand, session.getView().orElseThrow().getHandId());
-        session.startTable(fixture.profiles, fixture.accounts, fixture.store,
-                Map.of("account-0", 3000L, "account-1", 400L));
+        fixture.open(session, Map.of("account-0", 3000L, "account-1", 400L));
         assertEquals(3000,
                 session.getTableFunds().get("account-0").getTableChips());
     }
@@ -707,7 +700,6 @@ class AccountTableIntegrationTest {
         assertEquals(7000, session.getTableFunds().get(winner).getTableChips());
         assertEquals(7400, session.getView().orElseThrow().getPlayers().stream()
                 .mapToLong(Player::getChipStack).sum() + session.getView().orElseThrow().getPot());
-        assertTrue(session.getMatchWinner().isEmpty());
     }
 
     @Test
@@ -715,10 +707,10 @@ class AccountTableIntegrationTest {
             throws IOException, GeneralSecurityException {
         Fixture fixture = new Fixture(Long.MAX_VALUE);
         SetupSession session = new SetupSession(BotFixtures.initializer());
-        session.start(1);
+        FundedTableFixture.open(session, 1);
         String hand = session.getView().orElseThrow().getHandId();
         assertThrows(IllegalArgumentException.class,
-                () -> session.startTable(fixture.profiles, fixture.accounts, fixture.store));
+                () -> fixture.open(session));
         assertEquals(hand, session.getView().orElseThrow().getHandId());
     }
 
@@ -727,13 +719,12 @@ class AccountTableIntegrationTest {
             throws IOException, GeneralSecurityException {
         Fixture fixture = new Fixture(Long.MAX_VALUE - 2000, 400, 400, 400, 400, 400);
         SetupSession session = new SetupSession(BotFixtures.initializer());
-        session.start(1);
+        FundedTableFixture.open(session, 1);
         Map<String, Long> choices = Map.of("account-0", Long.MAX_VALUE - 2000,
                 "account-1", 400L, "account-2", 400L, "account-3", 400L,
                 "account-4", 400L, "account-5", 400L);
         assertThrows(IllegalArgumentException.class,
-                () -> session.startTable(fixture.profiles, fixture.accounts,
-                        fixture.store, choices));
+                () -> fixture.open(session, choices));
     }
 
     @Test
@@ -759,11 +750,7 @@ class AccountTableIntegrationTest {
         SetupSession session = fixture.start();
         finish(session);
         session.prepareSettlement();
-        List<Runnable> changes = List.of(() -> session.start(1),
-                () -> session.startProfiles(fixture.profiles, fixture.accounts),
-                () -> session.startTable(fixture.profiles, fixture.accounts, fixture.store),
-                () -> session.startTable(fixture.profiles, fixture.accounts, fixture.store,
-                        Map.of("account-0", 1000L)),
+        List<Runnable> changes = List.of(() -> fixture.open(session),
                 () -> session.submitAction(new ActionRequest("unknown", ActionType.FOLD)),
                 () -> session.applyRecoveredBalance("account-0", 2400),
                 session::nextHand, session::endTable, session::refreshTableBalances,
@@ -824,8 +811,7 @@ class AccountTableIntegrationTest {
             throws IOException, GeneralSecurityException {
         Fixture fixture = new Fixture(Long.MAX_VALUE - 10000);
         SetupSession session = fixture.start();
-        session.startTable(fixture.profiles, fixture.accounts, fixture.store,
-                Map.of("account-0", Long.MAX_VALUE - 10000));
+        fixture.open(session, Map.of("account-0", Long.MAX_VALUE - 10000));
         session.submitAction(new ActionRequest(BotFixtures.actor(session), ActionType.RAISE, 1000));
         session.submitAction(BotFixtures.passive(session));
         session.submitAction(BotFixtures.passive(session));
@@ -894,8 +880,25 @@ class AccountTableIntegrationTest {
 
         SetupSession start() {
             SetupSession session = BotFixtures.seededTableSession();
-            session.startTable(profiles, accounts, store);
+            open(session);
             return session;
+        }
+        void open(SetupSession session) {
+            Map<String, Long> choices = new LinkedHashMap<>();
+            for (AuthenticatedProfile account : accounts) {
+                String id = account.getProfile().getProfileId();
+                long balance = store.balances.getOrDefault(id, BuyInLimits.DEFAULT);
+                choices.put(id, Math.min(BuyInLimits.DEFAULT, balance));
+            }
+            open(session, choices);
+        }
+
+        void open(SetupSession session, Map<String, Long> chosenBuyIns) {
+            Map<Integer, AuthenticatedProfile> seats = new LinkedHashMap<>();
+            for (int seat = 0; seat < accounts.size(); seat++) {
+                seats.put(seat, accounts.get(seat));
+            }
+            session.startSeatedTable(profiles, seats, store, chosenBuyIns);
         }
     }
 

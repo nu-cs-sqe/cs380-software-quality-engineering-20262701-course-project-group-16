@@ -55,7 +55,7 @@ public final class BotController implements AutoCloseable {
         }
         Optional<BotTurn> turn;
         try {
-            session.playDepartureTurns();
+            session.refreshPrivateHandoff();
             turn = session.getBotTurn(BotComputer.DEFAULT_LIVE_EQUITY_TRIALS);
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             showFailure(BotFailure.FAILED);

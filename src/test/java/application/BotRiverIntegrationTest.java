@@ -101,9 +101,7 @@ class BotRiverIntegrationTest {
     }
 
     private static SetupSession facingRiverAllIn() {
-        GameInitializer initializer = new GameInitializer(seats -> firstDeal(), state -> state);
-        SetupSession session = new SetupSession(initializer);
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(firstDeal());
         foldWeakBotBeforeTheFlop(session);
         for (String caller : List.of(HUMAN, BOT_5, BOT_6, BOT_1)) {
             act(session, caller, ActionType.CALL);

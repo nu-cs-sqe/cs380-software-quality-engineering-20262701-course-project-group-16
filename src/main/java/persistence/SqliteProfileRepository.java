@@ -41,7 +41,6 @@ import java.util.Set;
 /** Persists local accounts and lazily imports the legacy catalog in a single transaction. */
 public final class SqliteProfileRepository
         implements ProfileRepository, TableAccountStore, RecoveryStore {
-    private static final String UPDATE_STATISTICS = SqlSource.read("profiles/update-statistics");
     private static final String FIND_PROFILE = SqlSource.read("profiles/find");
     private static final String ENABLE_FOREIGN_KEYS =
             SqlSource.read("profiles/enable-foreign-keys");
@@ -91,31 +90,6 @@ public final class SqliteProfileRepository
     public void save(List<StoredProfile> profiles) throws IOException {
         requireUniqueProfiles(profiles);
         transaction(connection -> writeProfiles(connection, profiles));
-    }
-
-    @Override
-    public void mergeCompletedHands(Map<String, CompletedStatistics> handsByProfileId)
-            throws IOException {
-        transaction(connection -> {
-            try (PreparedStatement update = connection.prepareStatement(UPDATE_STATISTICS)) {
-                for (Map.Entry<String, CompletedStatistics> hand : handsByProfileId.entrySet()) {
-                    mergeProfileHand(connection, update, hand.getKey(), hand.getValue());
-                }
-            }
-        });
-    }
-
-    private void mergeProfileHand(Connection connection, PreparedStatement update,
-            String profileId, CompletedStatistics hand) throws SQLException, IOException {
-        CompletedStatistics saved = findProfile(connection, profileId).getStatistics();
-        CompletedStatistics merged = saved.addHand(hand);
-        if (merged != saved) {
-            update.setString(1, encodeStatistics(merged));
-            update.setString(2, profileId);
-            if (update.executeUpdate() != 1) {
-                throw new IOException("Could not record completed statistics for: " + profileId);
-            }
-        }
     }
 
     @Override
@@ -370,7 +344,10 @@ public final class SqliteProfileRepository
         try (PreparedStatement store = connection.prepareStatement(STORE_PROFILE)) {
             for (StoredProfile profile : profiles) {
                 bindProfile(store, profile);
-                store.executeUpdate();
+                if (store.executeUpdate() != 1) {
+                    String accountId = profile.getProfile().getProfileId();
+                    throw new IOException("Could not store profile: " + accountId);
+                }
             }
         }
     }

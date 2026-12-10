@@ -315,7 +315,8 @@ class BettingEngineFoldCheckTest {
     @DisplayName("BE-SEQUENCE01: real dealing plus call/fold/check preserves the big blind option")
     void controlledPreflopSequenceEndsAtPot100WithFiveLiveHands() {
         Random dealer = new SeatZeroRandom();
-        GameState initial = new GameInitializer(new GameConfig(), dealer, new Random(7)).start(2);
+        GameInitializer opening = new GameInitializer(new GameConfig(), dealer, new Random(7));
+        GameState initial = opening.start(Set.of(0, 1));
         List<Object> original = snapshot(initial);
         GameState state = initial;
         int[] seats = {3, 4, 5, 0, 1};

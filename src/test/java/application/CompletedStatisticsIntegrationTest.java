@@ -17,7 +17,6 @@ import domain.model.PotSettlement;
 import domain.model.PreflopRaiseType;
 import domain.model.ResolvedActionType;
 import domain.model.Settlement;
-import domain.model.ShowdownResolver;
 import domain.model.StatsContext;
 import java.util.List;
 import java.util.ArrayList;
@@ -25,8 +24,6 @@ import java.util.Set;
 import java.util.Optional;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CompletedStatisticsIntegrationTest {
@@ -64,18 +61,11 @@ class CompletedStatisticsIntegrationTest {
     }
 
     @Test
-    void aMatchWinnerIsAbsentBeforeStartingTheSession() {
-        SetupSession session = session();
-        assertTrue(session.getMatchWinner().isEmpty());
-        assertFalse(session.canStartNextHand());
-    }
-
-    @Test
     void settlementCompletesOnceAndNextHandKeepsIdentityChipsAndTotals() {
         SetupSession session = session();
         assertTrue(session.getStatistics().isEmpty());
         assertThrows(IllegalStateException.class, session::settleHand);
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         List<String> ids = view(session).getPlayers().stream().map(p -> p.getId())
                 .collect(java.util.stream.Collectors.toList());
         assertEquals(0, session.getStatistics().get(ids.get(0)).getHandsPlayed());
@@ -121,7 +111,7 @@ class CompletedStatisticsIntegrationTest {
         assertEquals(2, session.getStatistics().get(ids.get(0)).getHandsPlayed());
         assertEquals(1, first.get(ids.get(0)).getHandsPlayed());
         assertThrows(UnsupportedOperationException.class, () -> first.clear());
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         assertTrue(session.getStatistics().values().stream()
                 .allMatch(s -> s.getHandsPlayed() == 0));
     }
@@ -129,7 +119,7 @@ class CompletedStatisticsIntegrationTest {
     @Test
     void realShowdownCountsCallsSeeingFlopAndTiedPayouts() {
         SetupSession session = session();
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         for (int i = 0; i < 5; i++) act(session, ActionType.CALL);
         act(session, ActionType.CHECK);
         for (int i = 0; i < 18; i++) act(session, ActionType.CHECK);
@@ -151,7 +141,7 @@ class CompletedStatisticsIntegrationTest {
     @Test
     void preflopAndPostflopFoldersHaveDifferentFlopParticipation() {
         SetupSession session = session();
-        session.start(6);
+        FundedTableFixture.open(session, 6);
         act(session, ActionType.FOLD); // seat3 never sees flop.
         for (int i = 0; i < 4; i++) act(session, ActionType.CALL);
         act(session, ActionType.CHECK);
@@ -166,16 +156,13 @@ class CompletedStatisticsIntegrationTest {
     }
 
     @Test
-    void finalHeadsUpWinEliminatesTheLoserAndCompletesOnlyDealtPlayers() {
+    void headsUpWinEliminatesTheLoserAndCompletesOnlyDealtPlayers() {
         domain.model.GameState hand = headsUpHand();
-        SetupSession session = new SetupSession(new GameInitializer(count -> hand,
-                java.util.function.UnaryOperator.identity()));
-        session.start(1);
-        assertTrue(session.getMatchWinner().isEmpty());
+        SetupSession session = FundedTableFixture.at(hand);
         act(session, ActionType.CHECK);
         session.settleHand();
-        assertEquals("p0", session.getMatchWinner().orElseThrow().getId());
-        assertEquals(6000, session.getMatchWinner().orElseThrow().getChipStack());
+        assertEquals(List.of("p0"), session.getResult().orElseThrow().getWinnerIds());
+        assertEquals(6000, view(session).getPlayers().get(0).getChipStack());
         assertEquals(domain.model.PlayerStatus.ELIMINATED, view(session).getStatuses().get(1));
         assertTrue(view(session).getHoleCards().isEmpty());
         assertEquals(1, session.getStatistics().get("p0").getHandsPlayed());
@@ -183,91 +170,35 @@ class CompletedStatisticsIntegrationTest {
         assertEquals(0, session.getStatistics().get("p2").getHandsPlayed());
         assertEquals(100, session.getStatistics().get("p0").getRates().get(9).orElseThrow());
         assertEquals(0, session.getStatistics().get("p1").getRates().get(9).orElseThrow());
-        assertThrows(IllegalStateException.class, session::nextHand);
-        assertEquals(6000, session.getMatchWinner().orElseThrow().getChipStack());
-    }
-
-    @ParameterizedTest
-    @ValueSource(longs = {1, 1000})
-    void aRemainingPlayerBelowTheFullChipTotalCannotBeDeclaredMatchWinner(long retired) {
-        GameState hand = closingHandWithRetiredChips(retired);
-        SetupSession session = new SetupSession(new GameInitializer(count -> hand,
-                java.util.function.UnaryOperator.identity()));
-        session.start(1);
-        session.quit("p2");
-        act(session, ActionType.CHECK);
-        session.settleHand();
-        assertEquals(6000 - retired, view(session).getPlayers().get(0).getChipStack());
-        assertEquals(retired, view(session).getPlayers().get(2).getChipStack());
-        assertEquals(6000, view(session).getPlayers().stream()
-                .mapToLong(Player::getChipStack).sum());
-        assertTrue(session.getMatchWinner().isEmpty());
+        assertEquals(20L, session.getSettlement().orElseThrow().getPayouts().get("p0"));
     }
 
     @Test
-    void anAllInDepartureCanWinTheCompleteChipTotal() {
+    void anAllInDepartureRemainsEligibleForTheHandPayout() {
         GameState hand = allInClosingHand();
-        SetupSession session = new SetupSession(new GameInitializer(count -> hand,
-                java.util.function.UnaryOperator.identity()));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(hand);
         session.quit("p0");
         act(session, ActionType.CALL);
         assertEquals(List.of("p0"), session.getResult().orElseThrow().getWinnerIds());
-        assertTrue(session.getMatchWinner().isEmpty());
         session.settleHand();
         assertEquals(6000, view(session).getPlayers().get(0).getChipStack());
-        assertEquals("p0", session.getMatchWinner().orElseThrow().getId());
-        assertFalse(session.canStartNextHand());
+        assertEquals(List.of("p0"), session.getResult().orElseThrow().getWinnerIds());
     }
 
     @Test
-    void aCompletedMatchWinnerRetainsTheResultAfterLeaving() {
+    void aPaidHandWinnerRetainsTheResultAfterLeaving() {
         GameState hand = headsUpHand();
-        SetupSession session = new SetupSession(new GameInitializer(count -> hand,
-                java.util.function.UnaryOperator.identity()));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(hand);
         act(session, ActionType.CHECK);
         session.settleHand();
-        assertEquals(6000, session.getMatchWinner().orElseThrow().getChipStack());
+        assertEquals(6000, view(session).getPlayers().get(0).getChipStack());
         session.quit("p0");
-        assertEquals("p0", session.getMatchWinner().orElseThrow().getId());
-        assertEquals(6000, session.getMatchWinner().orElseThrow().getChipStack());
-        assertFalse(session.canStartNextHand());
-        session.start(6);
-        assertTrue(session.getMatchWinner().isEmpty());
-        assertTrue(session.getSettlement().isEmpty());
-        assertFalse(session.hasDeparted("p0"));
-    }
-
-    @Test
-    void theWinningStackUsesTheConfiguredMatchTotal() {
-        GameConfig config = new GameConfig(20, 10, 20);
-        GameState hand = headsUpHand(config);
-        SetupSession session = new SetupSession(new GameInitializer(count -> hand,
-                java.util.function.UnaryOperator.identity()));
-        session.start(1);
-        act(session, ActionType.CHECK);
-        session.settleHand();
-        assertEquals(config.getInitialTotalChips(),
-                session.getMatchWinner().orElseThrow().getChipStack());
-        assertEquals(120, session.getMatchWinner().orElseThrow().getChipStack());
-        assertFalse(session.canStartNextHand());
-    }
-
-    private static GameState closingHandWithRetiredChips(long retired) {
-        GameState hand = headsUpHand();
-        List<PlayerState> players = new ArrayList<>(hand.getPlayerStates());
-        PlayerState hero = players.get(0);
-        Player player = hero.getPlayer();
-        players.set(0, new PlayerState(new Player(player.getId(), player.getSeat(),
-                player.getType(), player.getChipStack() - retired), hero.getStatus(),
-                hero.getHoleCards(), hero.getRoundContribution(), hero.getHandContribution()));
-        Player retiredPlayer = players.get(2).getPlayer();
-        players.set(2, new PlayerState(new Player(retiredPlayer.getId(), retiredPlayer.getSeat(),
-                retiredPlayer.getType(), retired), PlayerStatus.DEPARTED, List.of(), 0, 0));
-        return GameState.create(hand.getConfig(), hand.getHandId(), hand.getPhase(), players,
-                hand.getPositions(), hand.getCurrentActorId(), hand.getCommunityCards(),
-                hand.getRemainingDeck(), hand.getBettingProgress());
+        assertEquals(List.of("p0"), session.getResult().orElseThrow().getWinnerIds());
+        assertEquals(6000, view(session).getPlayers().get(0).getChipStack());
+        SetupSession nextTable = session();
+        FundedTableFixture.open(nextTable, 6);
+        assertTrue(nextTable.getSettlement().isEmpty());
+        assertFalse(nextTable.hasDeparted("p0"));
     }
 
     private static GameState allInClosingHand() {
@@ -327,8 +258,7 @@ class CompletedStatisticsIntegrationTest {
                 return bound - 1;
             }
         };
-        return new SetupSession(new GameInitializer(new GameConfig(), dealer, deck),
-                new BettingEngine(), new ShowdownResolver());
+        return FundedTableFixture.session(new GameConfig(), dealer, deck);
     }
 
     private static SetupView view(SetupSession session) {
