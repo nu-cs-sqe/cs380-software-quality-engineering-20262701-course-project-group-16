@@ -71,11 +71,21 @@ public final class SetupSession implements BotSession {
         return hand;
     }
 
-    public void chooseDisclosure(String playerId, boolean show) {
-        requireNoPendingSettlement();
-        ReviewedHand hand = review.orElseThrow();
-        hand.decide(playerId, show);
+    public void showCards(String playerId) {
+        ReviewedHand hand = requireDisclosureReview();
+        hand.showCards(playerId);
         updateShowdownClaims(hand);
+    }
+
+    public void muckCards(String playerId) {
+        ReviewedHand hand = requireDisclosureReview();
+        hand.muckCards(playerId);
+        updateShowdownClaims(hand);
+    }
+
+    private ReviewedHand requireDisclosureReview() {
+        requireNoPendingSettlement();
+        return review.orElseThrow();
     }
 
     private void updateShowdownClaims(ReviewedHand hand) {
@@ -459,10 +469,9 @@ public final class SetupSession implements BotSession {
                     "Pay the hand and check the next roster before dealing.");
         }
         long nextRevision = Math.incrementExact(revision);
-        GameState started = advanceClosedRounds(accountTable.isPresent()
-                ? continuation.reseat(requireMatch(), accountTable.orElseThrow()
-                        .nextRoster(requireMatch(), departed), true)
-                : continuation.start(requireMatch(), departed));
+        GameState previous = requireMatch();
+        GameState dealt = dealNextHand(previous);
+        GameState started = advanceClosedRounds(dealt);
         Optional<ShowdownResult> comparison = compareIfFinished(started);
         Consumer<AcceptedAction> recorder = statisticsFactory.apply(started);
         Optional<AccountTable> nextAccounts = accountTable.map(table -> table.begin(started));
@@ -473,6 +482,15 @@ public final class SetupSession implements BotSession {
         result = comparison;
         revision = nextRevision;
         selectActingHuman();
+    }
+
+    private GameState dealNextHand(GameState previous) {
+        if (accountTable.isEmpty()) {
+            return continuation.start(previous, departed);
+        }
+        AccountTable table = accountTable.orElseThrow();
+        List<Player> fundedRoster = table.nextRoster(previous, departed);
+        return continuation.dealNextRoster(previous, fundedRoster);
     }
 
     public Optional<Settlement> getSettlement() { return settlement; }
@@ -637,8 +655,7 @@ public final class SetupSession implements BotSession {
                 .orElseGet(() -> AccountTable.open(store, accounts, initial));
         Map<String, Long> choices = buyIns.orElseGet(table::defaultBuyIns);
         List<Player> fundedRoster = table.openingRoster(initial, choices);
-        boolean rotateDealer = false;
-        GameState openingDeal = continuation.reseat(initial, fundedRoster, rotateDealer);
+        GameState openingDeal = continuation.dealOpeningRoster(initial, fundedRoster);
         GameState started = advanceClosedRounds(openingDeal);
         AccountTable startedTable = table.begin(started);
         Optional<ShowdownResult> comparison = compareIfFinished(started);
@@ -674,9 +691,11 @@ public final class SetupSession implements BotSession {
                 table.completion(paid.getState(), delta.completedSnapshots()));
         Optional<AccountTable> next = accountTable.map(table ->
                 table.afterPayment(completion.orElseThrow(), paid));
-        PreparedSettlement prepared = new PreparedSettlement(paid,
-                totals.orElseThrow().addHand(delta), next, completion,
-                settlementWriter(delta, completion), nextRevision);
+        MatchStatistics totalsAfterHand = totals.orElseThrow().addHand(delta);
+        Runnable writeSettlement = settlementWriter(delta, completion);
+
+        PreparedSettlement prepared = new PreparedSettlement(
+                paid, totalsAfterHand, next, completion, writeSettlement, nextRevision);
         pendingSettlement = Optional.of(prepared);
         return prepared;
     }

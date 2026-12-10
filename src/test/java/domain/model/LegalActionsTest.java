@@ -31,8 +31,8 @@ class LegalActionsTest {
             assertEquals(stack, wager.getMaximumTarget());
             assertEquals(shortRaise, wager.getShortAllInTarget().isPresent());
             for (long target : new long[]{20, 21, 39, 40, 41, stack, stack + 1}) {
-                verifyTarget(state, wager, target, target <= stack
-                        && (target >= 40 || target == stack));
+                boolean expectedLegalTarget = target <= stack && (target >= 40 || target == stack);
+                verifyTarget(state, wager, target, expectedLegalTarget);
             }
         } else {
             assertTrue(options.getWager().isEmpty());
@@ -44,7 +44,8 @@ class LegalActionsTest {
     void openingOptionsAreBetTargetsAndCheckingCostsNothing() {
         GameState state = PostflopFixtures.street(GamePhase.FLOP).build();
         LegalActions options = engine.getLegalActions(state);
-        assertEquals(Set.of(ActionType.FOLD, ActionType.CHECK, ActionType.BET), options.getActions());
+        assertEquals(Set.of(ActionType.FOLD, ActionType.CHECK, ActionType.BET),
+                options.getActions());
         assertEquals(0, options.getCallCost());
         LegalActions.Wager wager = options.getWager().orElseThrow();
         assertEquals(ActionType.BET, wager.getType());
@@ -58,7 +59,8 @@ class LegalActionsTest {
     void closedRaiseRightsAndNonBettingPhasesDoNotAdvertiseWagers() {
         assertEquals(Set.of(ActionType.FOLD, ActionType.CALL),
                 engine.getLegalActions(preflop(1000, 20, false)).getActions());
-        assertTrue(engine.getLegalActions(FoundationFixtures.fixture().build()).getActions().isEmpty());
+        assertTrue(engine.getLegalActions(FoundationFixtures.fixture().build())
+                .getActions().isEmpty());
     }
 
     @Test

@@ -94,8 +94,9 @@ public final class OpponentBeliefs {
     }
 
     private static long aggressionCount(ActionPrediction prediction) {
-        return Math.addExact(prediction.getCounts().getOrDefault(ResolvedActionType.BET, 0L),
-                prediction.getCounts().getOrDefault(ResolvedActionType.RAISE, 0L));
+        long bets = prediction.getCounts().getOrDefault(ResolvedActionType.BET, 0L);
+        long raises = prediction.getCounts().getOrDefault(ResolvedActionType.RAISE, 0L);
+        return Math.addExact(bets, raises);
     }
 
     public long getObservedDecisions() { return observedDecisions; }

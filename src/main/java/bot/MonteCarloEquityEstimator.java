@@ -59,7 +59,10 @@ public final class MonteCarloEquityEstimator implements EquityEstimator {
         Map<String, Integer> comparisons = new LinkedHashMap<>();
         List<Card> own = deal.get(request.getHeroId());
         for (String opponent : request.getOpponents()) {
-            comparisons.put(opponent, evaluator.compare(own, deal.get(opponent)));
+            List<Card> opponentHolding = deal.get(opponent);
+            int comparison = evaluator.compare(own, opponentHolding);
+
+            comparisons.put(opponent, comparison);
         }
         return comparisons;
     }
@@ -86,7 +89,10 @@ public final class MonteCarloEquityEstimator implements EquityEstimator {
 
     private static EquityEstimate summarize(EquityRequest request, Map<String, Double> totals) {
         Map<String, Double> shares = new LinkedHashMap<>();
-        totals.forEach((id, total) -> shares.put(id, total / request.getSimulations()));
+        totals.forEach((potId, totalShare) -> {
+            double averageShare = totalShare / request.getSimulations();
+            shares.put(potId, averageShare);
+        });
         double payout = request.getPots().stream().mapToDouble(pot ->
                 pot.getAmount() * shares.get(pot.getId())).sum();
         // Bound floating-point accumulation at the mathematical maximum; do not round rates.

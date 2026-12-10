@@ -127,7 +127,9 @@ class GamePanelBotsTest {
 
     private static final class FirstDealer extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return 0; }
+        @Override public int nextInt(int bound) {
+            return 0;
+        }
     }
 
     private static final class Harness {
@@ -137,7 +139,9 @@ class GamePanelBotsTest {
         final GamePanel panel = new GamePanel(session,
                 changed -> new BotController(session, jobs, changed));
 
-        Harness(int language) { language(language); }
+        Harness(int language) {
+            language(language);
+        }
         void language(int index) {
             selectLanguage(panel, index == 0 ? "English" : "简体中文");
         }
@@ -145,8 +149,12 @@ class GamePanelBotsTest {
             find(panel, "humanCount", JTextField.class).setText(humans);
             button("start").doClick();
         }
-        JButton button(String name) { return find(panel, name, JButton.class); }
-        String label(String name) { return find(panel, name, JLabel.class).getText(); }
+        JButton button(String name) {
+            return find(panel, name, JButton.class);
+        }
+        String label(String name) {
+            return find(panel, name, JLabel.class).getText();
+        }
         void complete(int index) {
             BotTurn turn = jobs.turns.get(index);
             ActionType type = turn.getLegalActions().getActions().contains(ActionType.CHECK)
@@ -167,7 +175,9 @@ class GamePanelBotsTest {
             failures.add(failure);
         }
         @Override public void cancel() { }
-        @Override public void close() { closed++; }
+        @Override public void close() {
+            closed++;
+        }
     }
 
 }

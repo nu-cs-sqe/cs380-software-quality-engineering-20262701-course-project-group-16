@@ -106,7 +106,11 @@ public final class CompletedStatistics {
         }
         Map<Statistic, Long> next = new EnumMap<>(Statistic.class);
         for (Statistic counter : Statistic.values()) {
-            next.put(counter, Math.addExact(counts.get(counter), hand.counts.get(counter)));
+            long previousCount = counts.get(counter);
+            long handCount = hand.counts.get(counter);
+            long combinedCount = Math.addExact(previousCount, handCount);
+
+            next.put(counter, combinedCount);
         }
         Set<String> ids = new HashSet<>(completedHandIds);
         ids.add(id);

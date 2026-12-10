@@ -215,8 +215,8 @@ export default function Table({ lang, request, initialGame, onEnd }) {
   }, [soloAccount]);
   const onRevealed = useCallback(() => setScreen('play'), []);
   const {
-    snapshot, hole, busy, failure, failedSaveHand, execute, conceal, refresh, dismissFailure,
-    attemptSettlement,
+    snapshot, hole, busy, failure, failedSaveHand, execute, refresh, dismissFailure,
+    concealLocally, concealAndLockOwnerIfRequired, attemptSettlement,
   } = useTableRequests({
     initialGame, request, onEnd, soloAccount, onTurnChanged, onConcealed, onRevealed,
   });
@@ -245,7 +245,7 @@ export default function Table({ lang, request, initialGame, onEnd }) {
   }, [screen, game.handId, game.revision, options]);
 
   function openOptions(page) {
-    conceal(false);
+    concealLocally();
     setScreen('board');
     setOptions(page);
   }
@@ -310,7 +310,8 @@ export default function Table({ lang, request, initialGame, onEnd }) {
               </section>
             ) : (
               <TurnStrip game={game} actor={actor} hole={hole} copy={copy} lang={lang}
-                busy={busy} execute={execute} conceal={conceal} openOptions={openOptions}
+                busy={busy} execute={execute} conceal={concealAndLockOwnerIfRequired}
+                openOptions={openOptions}
                 solo={solo} showDetails={() => setDetails(true)}
                 saveFailed={failedSaveHand === game.handId} />
             )}

@@ -56,9 +56,11 @@ public final class ShowdownResolver {
                     .anyMatch(seat -> seat.getStatus() == PlayerStatus.ALL_IN)) {
                 throw new IllegalStateException("Only a non-all-in showdown permits mucking.");
             }
-            int original = eligible.size();
+            int claimantsBeforeWithdrawal = eligible.size();
             eligible.removeIf(seat -> withdrawn.contains(seat.getPlayer().getId()));
-            if (original - eligible.size() != withdrawn.size()) {
+            int removedClaimants = claimantsBeforeWithdrawal - eligible.size();
+
+            if (removedClaimants != withdrawn.size()) {
                 throw new IllegalArgumentException("Only live hands can withdraw a claim.");
             }
         }

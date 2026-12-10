@@ -14,7 +14,9 @@ final class BotFixtures {
 
     static GameInitializer initializer() {
         Random dealer = new Random(1) {
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         return new GameInitializer(new GameConfig(), dealer, new Random(380));
     }
@@ -43,8 +45,10 @@ final class BotFixtures {
                 playedActions < HAND_ACTION_LIMIT && session.getResult().isEmpty();
                 playedActions++) {
             session.getBotTurn(TRIALS_PER_DECISION).ifPresentOrElse(
-                    turn -> assertTrue(session.applyBotDecision(
-                            turn, computer.decide(turn, () -> false))),
+                    turn -> {
+                        ActionRequest decision = computer.decide(turn, () -> false);
+                        assertTrue(session.applyBotDecision(turn, decision));
+                    },
                     () -> session.submitAction(passive(session)));
             assertEquals(openingChipTotal, chipTotal(session));
         }

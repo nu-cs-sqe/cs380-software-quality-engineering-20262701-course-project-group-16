@@ -25,7 +25,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GamePanelTest {
     @Test
-    void initialScreenWaitsForAStartAndCannotRevealCards() throws InterruptedException, InvocationTargetException {
+    void initialScreenWaitsForAStartAndCannotRevealCards() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GamePanel panel = panel(new SetupSession());
             assertEquals("Start Game", find(panel, "start", JButton.class).getText());
@@ -36,7 +37,8 @@ class GamePanelTest {
     }
 
     @Test
-    void startButtonDisplaysInitializedSeatsAndFirstActor() throws InterruptedException, InvocationTargetException {
+    void startButtonDisplaysInitializedSeatsAndFirstActor() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             SetupSession session = session();
             GamePanel panel = panel(session);
@@ -91,7 +93,8 @@ class GamePanelTest {
     }
 
     @Test
-    void humanHandoffHidesPreviousCardsAndNeverRevealsOtherSeats() throws InterruptedException, InvocationTargetException {
+    void humanHandoffHidesPreviousCardsAndNeverRevealsOtherSeats() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GamePanel panel = panel(session());
             start(panel, "2");
@@ -111,7 +114,8 @@ class GamePanelTest {
     }
 
     @Test
-    void hideAndRestartBothConcealPrivateCards() throws InterruptedException, InvocationTargetException {
+    void hideAndRestartBothConcealPrivateCards() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GamePanel panel = panel(session());
             start(panel, "2");
@@ -127,7 +131,8 @@ class GamePanelTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"0", "7", "abc", "", "2147483648"})
-    void invalidInputShowsAnErrorAndHidesThePreviousHand(String input) throws InterruptedException, InvocationTargetException {
+    void invalidInputShowsAnErrorAndHidesThePreviousHand(String input) throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             SetupSession session = session();
             GamePanel panel = panel(session);
@@ -135,14 +140,16 @@ class GamePanelTest {
             String id = session.getView().orElseThrow().getPlayers().get(0).getId();
             find(panel, "reveal", JButton.class).doClick();
             start(panel, input);
-            assertEquals("Enter a whole number from 1 to 6.", find(panel, "error", JLabel.class).getText());
+            assertEquals("Enter a whole number from 1 to 6.",
+                    find(panel, "error", JLabel.class).getText());
             assertEquals("--", find(panel, "hole0", JLabel.class).getText());
             assertEquals(id, session.getView().orElseThrow().getPlayers().get(0).getId());
         });
     }
 
     @Test
-    void privacyResetUsedOnWindowDeactivationHidesCards() throws InterruptedException, InvocationTargetException {
+    void privacyResetUsedOnWindowDeactivationHidesCards() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GamePanel panel = panel(session());
             assertDoesNotThrow(panel::hidePrivateCards);
@@ -182,25 +189,35 @@ class GamePanelTest {
 
     @ParameterizedTest
     @ValueSource(ints = {0, 1})
-    void selectedLanguageAppliesToSetupAndPrivateHandoff(int language) throws InterruptedException, InvocationTargetException {
+    void selectedLanguageAppliesToSetupAndPrivateHandoff(int language) throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             SetupSession session = session();
             GamePanel panel = panel(session);
             selectLanguage(panel, language == 0 ? "English" : "简体中文");
-            assertEquals(language == 0 ? "Start Game" : "开始游戏", find(panel, "start", JButton.class).getText());
-            assertEquals(language == 0 ? "Texas Hold’em · Group 16" : "德州扑克 · 第16组", panel.getClientProperty("windowTitle"));
+            assertEquals(language == 0 ? "Start Game" : "开始游戏",
+                    find(panel, "start", JButton.class).getText());
+            assertEquals(language == 0 ? "Texas Hold’em · Group 16" : "德州扑克 · 第16组",
+                    panel.getClientProperty("windowTitle"));
             start(panel, "2");
-            assertEquals(language == 0 ? "Human 1" : "玩家 1", find(panel, "seatName0", JLabel.class).getText());
-            assertEquals(language == 0 ? "Bot 4" : "电脑 4", find(panel, "seatName3", JLabel.class).getText());
-            assertEquals(language == 0 ? "Chips: 990" : "筹码：990", find(panel, "seatStack1", JLabel.class).getText());
-            assertEquals(language == 0 ? "Pot: 90" : "底池：90", find(panel, "pot", JLabel.class).getText());
-            assertEquals(language == 0 ? "Deck remaining: 40" : "剩余牌数：40", find(panel, "deck", JLabel.class).getText());
-            assertEquals(language == 0 ? "Turn: Human 1" : "当前行动：玩家 1", find(panel, "status", JLabel.class).getText());
+            assertEquals(language == 0 ? "Human 1" : "玩家 1",
+                    find(panel, "seatName0", JLabel.class).getText());
+            assertEquals(language == 0 ? "Bot 4" : "电脑 4",
+                    find(panel, "seatName3", JLabel.class).getText());
+            assertEquals(language == 0 ? "Chips: 990" : "筹码：990",
+                    find(panel, "seatStack1", JLabel.class).getText());
+            assertEquals(language == 0 ? "Pot: 90" : "底池：90",
+                    find(panel, "pot", JLabel.class).getText());
+            assertEquals(language == 0 ? "Deck remaining: 40" : "剩余牌数：40",
+                    find(panel, "deck", JLabel.class).getText());
+            assertEquals(language == 0 ? "Turn: Human 1" : "当前行动：玩家 1",
+                    find(panel, "status", JLabel.class).getText());
             find(panel, "reveal", JButton.class).doClick();
             assertEquals("A ♥", find(panel, "hole0", JLabel.class).getText());
             find(panel, "viewers", JComboBox.class).setSelectedIndex(1);
             assertEquals("--", find(panel, "hole0", JLabel.class).getText());
-            assertTrue(find(panel, "handoff", JLabel.class).getText().contains(language == 0 ? "Human 2" : "玩家 2"));
+            assertTrue(find(panel, "handoff",
+                    JLabel.class).getText().contains(language == 0 ? "Human 2" : "玩家 2"));
             find(panel, "reveal", JButton.class).doClick();
             assertEquals("A ♠", find(panel, "hole0", JLabel.class).getText());
             for (int seat = 0; seat < 6; seat++) {
@@ -211,7 +228,8 @@ class GamePanelTest {
 
     @ParameterizedTest
     @ValueSource(ints = {0, 1})
-    void selectedLanguageSurvivesRestartAndInvalidInputWithCardsHidden(int language) throws InterruptedException, InvocationTargetException {
+    void selectedLanguageSurvivesRestartAndInvalidInputWithCardsHidden(int language)
+            throws InterruptedException, InvocationTargetException {
         onEdt(() -> {
             SetupSession session = session();
             GamePanel panel = panel(session);
@@ -221,7 +239,8 @@ class GamePanelTest {
             for (String invalid : new String[] {"0", "7", "abc", "", "2147483648"}) {
                 find(panel, "reveal", JButton.class).doClick();
                 start(panel, invalid);
-                assertEquals(language == 0 ? "Enter a whole number from 1 to 6." : "请输入1到6之间的整数。", find(panel, "error", JLabel.class).getText());
+                assertEquals(language == 0 ? "Enter a whole number from 1 to 6." : "请输入1到6之间的整数。",
+                    find(panel, "error", JLabel.class).getText());
                 assertEquals("--", find(panel, "hole0", JLabel.class).getText());
                 assertEquals(id, session.getView().orElseThrow().getPlayers().get(0).getId());
             }
@@ -229,14 +248,16 @@ class GamePanelTest {
             start(panel, "1");
             assertEquals(" ", find(panel, "error", JLabel.class).getText());
             assertEquals("--", find(panel, "hole0", JLabel.class).getText());
-            assertEquals(language == 0 ? "Human 1" : "玩家 1", find(panel, "seatName0", JLabel.class).getText());
+            assertEquals(language == 0 ? "Human 1" : "玩家 1",
+                    find(panel, "seatName0", JLabel.class).getText());
             assertEquals(1, find(panel, "viewers", JComboBox.class).getItemCount());
         });
     }
 
     @ParameterizedTest
     @ValueSource(ints = {0, 1})
-    void languageChangeHidesCardsPreservesMatchAndRetranslatesErrors(int initialLanguage) throws InterruptedException, InvocationTargetException {
+    void languageChangeHidesCardsPreservesMatchAndRetranslatesErrors(int initialLanguage)
+            throws InterruptedException, InvocationTargetException {
         onEdt(() -> {
             SetupSession session = session();
             GamePanel panel = panel(session);
@@ -251,7 +272,9 @@ class GamePanelTest {
             assertEquals(1, find(panel, "viewers", JComboBox.class).getSelectedIndex());
             start(panel, "0");
             selectLanguage(panel, initialLanguage == 0 ? "English" : "简体中文");
-            assertEquals(initialLanguage == 0 ? "Enter a whole number from 1 to 6." : "请输入1到6之间的整数。", find(panel, "error", JLabel.class).getText());
+            assertEquals(initialLanguage == 0
+                    ? "Enter a whole number from 1 to 6." : "请输入1到6之间的整数。",
+                        find(panel, "error", JLabel.class).getText());
         });
     }
 
@@ -261,7 +284,9 @@ class GamePanelTest {
 
     private static SetupSession session() {
         Random dealer = new Random() {
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         return new SetupSession(new GameInitializer(new GameConfig(), dealer, new Random(7)));
     }
@@ -271,7 +296,8 @@ class GamePanelTest {
         find(panel, "start", JButton.class).doClick();
     }
 
-    private static void onEdt(Runnable action) throws InterruptedException, InvocationTargetException {
+    private static void onEdt(Runnable action) throws InterruptedException,
+            InvocationTargetException {
         try {
             SwingUtilities.invokeAndWait(action);
         } catch (InvocationTargetException failure) {

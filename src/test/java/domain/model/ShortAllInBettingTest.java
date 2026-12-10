@@ -22,7 +22,8 @@ class ShortAllInBettingTest {
         assertTrue(bet.getAcceptedAction().becameAllIn());
         assertEquals(ResolvedActionType.BET, bet.getAcceptedAction().getType());
         assertEquals(Math.max(20, stack), bet.getState().getLastFullRaiseSize());
-        assertEquals(Set.of("p0", "p2", "p3", "p4", "p5"), bet.getState().getBettingProgress().getPlayersToAct());
+        assertEquals(Set.of("p0", "p2", "p3", "p4", "p5"),
+                bet.getState().getBettingProgress().getPlayersToAct());
         assertEquals(6000, bet.getState().getTotalChips());
         assertEquals(0, before.getCurrentBet());
     }
@@ -36,9 +37,11 @@ class ShortAllInBettingTest {
         BettingResult raised = money(bet, ActionType.RAISE, target);
         assertEquals(target, raised.getState().getCurrentBet());
         assertEquals(increment, raised.getState().getLastFullRaiseSize());
-        assertEquals(target >= 200, raised.getState().getBettingProgress().getPlayersAllowedToRaise().contains("p1"));
+        assertEquals(target >= 200,
+                raised.getState().getBettingProgress().getPlayersAllowedToRaise().contains("p1"));
         assertTrue(raised.getState().getBettingProgress().getPlayersToAct().contains("p1"));
-        assertFalse(raised.getState().getBettingProgress().getPlayersAllowedToRaise().contains("p2"));
+        assertFalse(raised.getState().getBettingProgress().getPlayersAllowedToRaise()
+                .contains("p2"));
         assertEquals(ResolvedActionType.RAISE, raised.getAcceptedAction().getType());
         assertTrue(raised.getAcceptedAction().becameAllIn());
         assertEquals(6000, raised.getState().getTotalChips());
@@ -49,7 +52,8 @@ class ShortAllInBettingTest {
     void cumulativeReopeningUsesEachPlayersOwnLastDecision(long target, boolean reopened) {
         GameState state = cumulative(target);
         assertEquals(1, state.getCurrentActorSeat().orElseThrow());
-        assertEquals(reopened ? Set.of("p1") : Set.of(), state.getBettingProgress().getPlayersAllowedToRaise());
+        assertEquals(reopened ? Set.of("p1") : Set.of(),
+                state.getBettingProgress().getPlayersAllowedToRaise());
         assertEquals(Set.of("p1", "p3"), state.getBettingProgress().getPlayersToAct());
         assertEquals(100, state.getLastFullRaiseSize());
         List<Object> original = PostflopFixtures.snapshot(state);
@@ -57,7 +61,8 @@ class ShortAllInBettingTest {
             GameState raised = money(state, ActionType.RAISE, target + 100).getState();
             assertEquals(Set.of("p3"), raised.getBettingProgress().getPlayersAllowedToRaise());
         } else {
-            assertThrows(IllegalArgumentException.class, () -> money(state, ActionType.RAISE, target + 100));
+            assertThrows(IllegalArgumentException.class,
+                    () -> money(state, ActionType.RAISE, target + 100));
         }
         GameState called = act(state, ActionType.CALL).getState();
         assertEquals(3, called.getCurrentActorSeat().orElseThrow());
@@ -128,20 +133,24 @@ class ShortAllInBettingTest {
         fixture.player(1, 990, PlayerStatus.ACTIVE, 10, 10);
         fixture.player(2, 980, PlayerStatus.ACTIVE, 20, 20);
         stack(fixture, 4, 50);
-        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState opened = money(fixture.build(), ActionType.RAISE, 40).getState();
         BettingResult shortRaise = money(opened, ActionType.RAISE, 50);
-        assertEquals(PreflopRaiseType.THREE_BET, shortRaise.getAcceptedAction().getStatsContext().getPreflopRaiseType());
+        assertEquals(PreflopRaiseType.THREE_BET,
+                shortRaise.getAcceptedAction().getStatsContext().getPreflopRaiseType());
         assertTrue(shortRaise.getAcceptedAction().getStatsContext().hasThreeBetOpportunity());
         assertEquals(20, shortRaise.getState().getLastFullRaiseSize());
-        assertFalse(shortRaise.getState().getBettingProgress().getPlayersAllowedToRaise().contains("p3"));
+        assertFalse(shortRaise.getState().getBettingProgress().getPlayersAllowedToRaise()
+                .contains("p3"));
     }
 
     @Test
     void aShortOpeningUsesTheBigBlindRatherThanAStalePriorIncrement() {
         FoundationFixtures.Fixture fixture = street();
         stack(fixture, 1, 5);
-        fixture.betting = new BettingProgress(0, 40, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(0, 40, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState bet = money(fixture.build(), ActionType.BET, 5).getState();
         assertEquals(20, bet.getLastFullRaiseSize());
         assertEquals(25, money(bet, ActionType.RAISE, 25).getState().getCurrentBet());
@@ -166,15 +175,18 @@ class ShortAllInBettingTest {
         Set<String> unacted = Set.of("p1", "p2", "p3", "p4", "p5");
         fixture.betting = new BettingProgress(20, 20, unacted, unacted);
         GameState raised = money(fixture.build(), ActionType.RAISE, 40).getState();
-        assertEquals(Set.of("p0", "p2", "p3", "p4", "p5"), raised.getBettingProgress().getPlayersAllowedToRaise());
-        assertEquals(Set.of("p0", "p2", "p3", "p4", "p5"), raised.getBettingProgress().getPlayersToAct());
+        assertEquals(Set.of("p0", "p2", "p3", "p4", "p5"),
+                raised.getBettingProgress().getPlayersAllowedToRaise());
+        assertEquals(Set.of("p0", "p2", "p3", "p4", "p5"),
+                raised.getBettingProgress().getPlayersToAct());
         assertEquals(20, raised.getLastFullRaiseSize());
     }
 
     @Test
     void anOpeningFullBetUsesTheBigBlindEvenWhenThePlayerHasChipsBehind() {
         FoundationFixtures.Fixture fixture = street();
-        fixture.betting = new BettingProgress(0, 40, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(0, 40, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         BettingResult result = money(fixture.build(), ActionType.BET, 20);
         assertFalse(result.getAcceptedAction().becameAllIn());
         assertEquals(20, result.getState().getLastFullRaiseSize());
@@ -194,19 +206,24 @@ class ShortAllInBettingTest {
     }
 
     private BettingResult money(GameState state, ActionType type, long target) {
-        return engine.apply(state, new ActionRequest(state.getCurrentActorId().orElseThrow(), type, target));
+        return engine.apply(state,
+                new ActionRequest(state.getCurrentActorId().orElseThrow(), type, target));
     }
 
     private BettingResult act(GameState state, ActionType type) {
-        return engine.apply(state, new ActionRequest(state.getCurrentActorId().orElseThrow(), type));
+        return engine.apply(state,
+                new ActionRequest(state.getCurrentActorId().orElseThrow(), type));
     }
 
-    private static FoundationFixtures.Fixture street() { return PostflopFixtures.street(GamePhase.FLOP); }
+    private static FoundationFixtures.Fixture street() {
+        return PostflopFixtures.street(GamePhase.FLOP);
+    }
 
     private static void stack(FoundationFixtures.Fixture fixture, int seat, long amount) {
         PlayerState before = fixture.players.get(seat);
         long difference = before.getPlayer().getChipStack() - amount;
-        fixture.player(seat, amount, PlayerStatus.ACTIVE, before.getRoundContribution(), before.getHandContribution());
+        fixture.player(seat, amount, PlayerStatus.ACTIVE, before.getRoundContribution(),
+                before.getHandContribution());
         PlayerState other = fixture.players.get(0);
         fixture.player(0, other.getPlayer().getChipStack() + difference, PlayerStatus.ACTIVE,
                 other.getRoundContribution(), other.getHandContribution());

@@ -53,6 +53,15 @@ class DesktopBridgeIntegrationTest {
         assertEquals(name, ok("login", "id", id, "password", "poker123").get("name").getAsString());
     }
 
+    @Test
+    void registrationAndLoginValidateThePasswordFieldBeforeTheIdentityField() {
+        assertError("Invalid or missing field: password.", call("register"));
+        assertError("Invalid or missing field: password.", call("login"));
+        assertError("Invalid or missing field: name.", call("register", "password", "poker123"));
+        assertError("Invalid or missing field: id.", call("login", "password", "poker123"));
+        assertTrue(call("profiles").getAsJsonArray("data").isEmpty());
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1, 2, 3, 4, 5})
     void soloOwnerCanInspectOnlyTheirSelectedSeatWithoutAnotherPassword(int seat) {
@@ -151,6 +160,9 @@ class DesktopBridgeIntegrationTest {
     @Test
     void onlyCurrentHumanMaySeeCardsOrActAndOldSnapshotsCannotReplay() {
         JsonObject game = fullTable();
+        assertFalse(game.has("privateOwner"));
+        assertFalse(game.has("showActor"));
+        assertFalse(game.has("runout"));
         JsonObject actor = actor(game);
         JsonArray players = game.getAsJsonArray("players");
         String id = actor.get("accountId").getAsString();
@@ -161,11 +173,14 @@ class DesktopBridgeIntegrationTest {
         rejectTurn(game, "reveal", "id", other);
         JsonObject shown = turn(game, "reveal", "id", id);
         assertEquals(2, shown.getAsJsonArray("hole").size());
+        assertEquals(id, shown.get("privateOwner").getAsString());
         assertTrue(shown.has("validForMillis"));
         assertEquals(1_800_000, shown.get("validForMillis").getAsLong());
         assertEquals(2, shown.getAsJsonArray("hole").get(0).getAsJsonObject().size());
         assertTrue(ok("state").getAsJsonArray("hole").isEmpty());
-        assertTrue(ok("hide").getAsJsonArray("hole").isEmpty());
+        JsonObject concealed = ok("hide");
+        assertTrue(concealed.getAsJsonArray("hole").isEmpty());
+        assertFalse(concealed.has("privateOwner"));
         rejectTurn(game, "act", "id", other, "action", "FOLD");
         assertEquals("", game.get("lastAction").getAsString());
         JsonObject raised = turn(game, "act", "id", id, "action", "RAISE", "target", "300");
@@ -300,7 +315,8 @@ class DesktopBridgeIntegrationTest {
         assertEquals(winner, funded.getAsJsonObject("result"));
         String departing = paid.getAsJsonArray("players").get(1).getAsJsonObject()
                 .get("accountId").getAsString();
-        JsonObject next = turn(turn(funded, "quit", "id", departing), "next");
+        JsonObject afterDeparture = turn(funded, "quit", "id", departing);
+        JsonObject next = turn(afterDeparture, "next");
         assertNotEquals(original, next.get("handId").getAsString());
         assertEquals("BOT", next.getAsJsonArray("players").get(1).getAsJsonObject()
                 .get("type").getAsString());
@@ -455,6 +471,25 @@ class DesktopBridgeIntegrationTest {
             }
         }
         assertEquals("2000", ok("overview", "id", visitor).get("balance").getAsString());
+    }
+
+    @Test
+    void previewOmitsDraftsWhileStartValidatesEveryEntryInOrder() {
+        String ready = register("Ready").get("id").getAsString();
+        List<Map<String, Object>> seats = List.of(
+                Map.of("seat", 6),
+                Map.of("id", ready, "buyIn", "400"));
+
+        JsonArray funded = ok("lobby", "seats", seats).getAsJsonArray("seats");
+        assertEquals(1, funded.size());
+        JsonObject confirmed = funded.get(0).getAsJsonObject();
+        assertEquals(ready, confirmed.get("id").getAsString());
+        assertEquals(0, confirmed.get("seat").getAsInt());
+        assertError("Invalid or missing field: id.", call("start", "seats", seats));
+
+        List<Object> malformedSeats = List.of(Map.of("id", "unknown", "buyIn", "400"), 7);
+        assertError("Sign in to this account first.", call("lobby", "seats", malformedSeats));
+        assertError("Sign in to this account first.", call("start", "seats", malformedSeats));
     }
 
     @Test
@@ -616,6 +651,11 @@ class DesktopBridgeIntegrationTest {
 
     private void reject(String op, Object... args) {
         assertFalse(call(op, args).get("ok").getAsBoolean(), op);
+    }
+
+    private static void assertError(String message, JsonObject response) {
+        assertFalse(response.get("ok").getAsBoolean());
+        assertEquals(message, response.get("error").getAsString());
     }
 
     private JsonObject ok(String op, Object... args) {

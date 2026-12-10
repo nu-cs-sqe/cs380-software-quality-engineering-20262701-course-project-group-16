@@ -34,9 +34,13 @@ class AccountTableIntegrationTest {
         HandCompletion preview = session.prepareHandCompletion();
         assertFalse(preview.getSessionId().isBlank());
         assertEquals(session.getView().orElseThrow().getHandId(), preview.getHandId());
-        assertEquals(0, preview.getAccounts().values().stream()
-                .mapToLong(HandCompletion.AccountChange::getNetChange).sum()
-                + preview.getBotChanges().values().stream().mapToLong(Long::longValue).sum());
+        long humanNetChange = preview.getAccounts().values().stream()
+                .mapToLong(HandCompletion.AccountChange::getNetChange).sum();
+        long botNetChange = preview.getBotChanges().values().stream()
+                .mapToLong(Long::longValue).sum();
+        long tableNetChange = humanNetChange + botNetChange;
+
+        assertEquals(0, tableNetChange);
         assertEquals(before, fixture.store.balances);
         session.settleHand();
         assertEquals(1, fixture.store.saved.size());
@@ -861,7 +865,9 @@ class AccountTableIntegrationTest {
 
     private static final class MemoryProfiles implements ProfileRepository {
         private List<StoredProfile> records = List.of();
-        public List<StoredProfile> load() { return records; }
+        public List<StoredProfile> load() {
+            return records;
+        }
 
         @Override
         public void insert(StoredProfile profile) {
@@ -870,7 +876,9 @@ class AccountTableIntegrationTest {
             records = List.copyOf(updated);
         }
 
-        public void save(List<StoredProfile> profiles) { records = List.copyOf(profiles); }
+        public void save(List<StoredProfile> profiles) {
+            records = List.copyOf(profiles);
+        }
     }
 
     private static final class FixedHasher implements PasswordHasher {
@@ -878,7 +886,9 @@ class AccountTableIntegrationTest {
             return new PasswordHash("AAAAAAAAAAAAAAAAAAAAAA==",
                     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
         }
-        public boolean matches(char[] password, PasswordHash hash) { return true; }
+        public boolean matches(char[] password, PasswordHash hash) {
+            return true;
+        }
     }
 
     private static final class MapStore implements TableAccountStore {
@@ -900,8 +910,13 @@ class AccountTableIntegrationTest {
             if (failBefore) throw new IOException("Before commit");
             if (saved.stream().anyMatch(old -> old.getHandId().equals(hand.getHandId()))) return;
             Map<String, Long> next = new LinkedHashMap<>(balances);
-            hand.getAccounts().forEach((id, change) ->
-                    next.put(id, Math.addExact(next.get(id), change.getNetChange())));
+            hand.getAccounts().forEach((accountId, change) -> {
+                long savedBalance = next.get(accountId);
+                long handNetChange = change.getNetChange();
+                long balanceAfterHand = Math.addExact(savedBalance, handNetChange);
+
+                next.put(accountId, balanceAfterHand);
+            });
             balances.clear();
             balances.putAll(next);
             saved.add(hand);

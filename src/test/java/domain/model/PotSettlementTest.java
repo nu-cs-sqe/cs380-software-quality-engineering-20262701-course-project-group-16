@@ -2,6 +2,7 @@ package domain.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,6 +10,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PotSettlementTest {
+    private static final int FIXTURE_BOARD_SIZE = 5;
+    private static final int RANKS_PER_SUIT = 13;
+    private static final int CARDS_PER_SEAT = 2;
+
     @Test
     void foldedContributionLevelsCannotCreateExtraOddChipsInTheSameTiedPot() {
         GameState hand = table(new long[]{140, 140, 21, 42, 63, 0}, Set.of(0, 1));
@@ -23,6 +28,7 @@ class PotSettlementTest {
         // Lower seat is stronger: seat0 wins main40, seat1 wins side30, seat2 refunded10.
         Settlement paid = new PotSettlement((a, b) -> Integer.compare(seat(b), seat(a)))
                 .settle(before);
+        assertEquals(List.of(Map.of("p0", 40L), Map.of("p1", 30L)), paid.getPots());
         assertEquals(40L, paid.getPayouts().get("p0"));
         assertEquals(30L, paid.getPayouts().get("p1"));
         assertEquals(10L, paid.getRefunds().get("p2"));
@@ -53,7 +59,9 @@ class PotSettlementTest {
     @Test
     void uncontestedAwardAndRefundNeverCountAsContestedShowdownPayouts() {
         GameState before = table(new long[]{10, 20, 0, 0, 0, 0}, Set.of(1));
-        Settlement paid = new PotSettlement((a, b) -> { throw new AssertionError("No comparison"); })
+        Settlement paid = new PotSettlement((a, b) -> {
+            throw new AssertionError("No comparison");
+        })
                 .settle(before);
         assertEquals(20L, paid.getPayouts().get("p1"));
         assertEquals(10L, paid.getRefunds().get("p1"));
@@ -109,11 +117,13 @@ class PotSettlementTest {
                     0, starting));
         }
         GameState before = GameState.create(config, "large", GamePhase.SHOWDOWN, players,
-                new HandPositions(0, 1, 2), java.util.Optional.empty(), cards.subList(0, 5), List.of(),
+                new HandPositions(0, 1, 2), java.util.Optional.empty(), cards.subList(0, 5),
+                    List.of(),
                 new BettingProgress(0, 2, Set.of(), Set.of()));
         Settlement paid = new PotSettlement((a, b) -> 0).settle(before);
         assertEquals(starting * 6, paid.getState().getTotalChips());
-        assertTrue(paid.getState().getPlayers().stream().allMatch(p -> p.getChipStack() == starting));
+        assertTrue(paid.getState().getPlayers().stream()
+                .allMatch(p -> p.getChipStack() == starting));
     }
 
     @Test
@@ -135,6 +145,20 @@ class PotSettlementTest {
         assertEquals(GamePhase.SHOWDOWN, before.getPhase());
         assertEquals(50L, before.getPot());
         assertEquals(6000L, before.getTotalChips());
+    }
+
+    @Test
+    void aMuckLeavesTheSoleClaimantsAwardCountedAsContested() {
+        GameState before = table(new long[]{10, 10, 0, 0, 0, 0}, Set.of(0, 1));
+        PotSettlement service = new PotSettlement((first, second) -> {
+            throw new AssertionError("A sole claimant requires no comparison.");
+        });
+
+        Settlement paid = service.settle(before, Set.of("p1"));
+
+        assertEquals(List.of(Map.of("p0", 20L)), paid.getPots());
+        assertEquals(20L, paid.getContestedPayouts().get("p0"));
+        assertEquals(0L, paid.getContestedPayouts().get("p1"));
     }
 
     @Test
@@ -161,7 +185,8 @@ class PotSettlementTest {
             Set<String> pending = kind == 0 ? Set.of("p0") : Set.of();
             Set<String> raising = kind == 1 ? Set.of("p0") : Set.of();
             GameState invalid = GameState.create(base.getConfig(), "early", GamePhase.PREFLOP,
-                    base.getPlayerStates(), base.getPositions(), kind == 0 ? java.util.Optional.of("p0") : java.util.Optional.empty(),
+                    base.getPlayerStates(), base.getPositions(),
+                        kind == 0 ? java.util.Optional.of("p0") : java.util.Optional.empty(),
                     List.of(), List.of(), new BettingProgress(0, 20, pending, raising));
             assertThrows(IllegalStateException.class, () -> service.settle(invalid));
         }
@@ -170,26 +195,37 @@ class PotSettlementTest {
     }
 
     private static int seat(List<Card> holding) {
-        return (holding.get(5).getRank().ordinal() + holding.get(5).getSuit().ordinal() * 13 - 5) / 2;
+        Card firstHoleCard = holding.get(FIXTURE_BOARD_SIZE);
+        int rankIndex = firstHoleCard.getRank().ordinal();
+        int suitIndex = firstHoleCard.getSuit().ordinal();
+        int deckIndex = rankIndex + suitIndex * RANKS_PER_SUIT;
+        int offsetAfterBoard = deckIndex - FIXTURE_BOARD_SIZE;
+        return offsetAfterBoard / CARDS_PER_SEAT;
     }
 
     private static GameState withDealer(GameState state, int dealer) {
         return GameState.create(state.getConfig(), state.getHandId(), state.getPhase(),
-                state.getPlayerStates(), new SeatOrder(state.getPlayerStates()).positionsFor(dealer),
-                java.util.Optional.empty(), state.getCommunityCards(), List.of(), state.getBettingProgress());
+                state.getPlayerStates(),
+                    new SeatOrder(state.getPlayerStates()).positionsFor(dealer),
+                java.util.Optional.empty(), state.getCommunityCards(), List.of(),
+                    state.getBettingProgress());
     }
 
     static GameState table(long[] contributions, Set<Integer> live) {
         List<Card> cards = new Deck().deal(52);
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
-            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, 1000 - contributions[seat]);
-            players.add(new PlayerState(player, live.contains(seat) ? PlayerStatus.ACTIVE
-                    : PlayerStatus.FOLDED, cards.subList(5 + seat * 2, 7 + seat * 2),
-                    0, contributions[seat]));
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN,
+                    1000 - contributions[seat]);
+            PlayerStatus status = live.contains(seat) ? PlayerStatus.ACTIVE : PlayerStatus.FOLDED;
+            int firstHoleIndex = FIXTURE_BOARD_SIZE + seat * CARDS_PER_SEAT;
+            List<Card> holeCards = cards.subList(firstHoleIndex, firstHoleIndex + CARDS_PER_SEAT);
+            PlayerState dealt = new PlayerState(player, status, holeCards, 0, contributions[seat]);
+            players.add(dealt);
         }
         return GameState.create(new GameConfig(), "hand", GamePhase.SHOWDOWN, players,
-                new SeatOrder(players).positionsFor(0), java.util.Optional.empty(), cards.subList(0, 5), List.of(),
+                new SeatOrder(players).positionsFor(0), java.util.Optional.empty(),
+                    cards.subList(0, 5), List.of(),
                 new BettingProgress(0, 20, Set.of(), Set.of()));
     }
 }

@@ -140,7 +140,9 @@ class LifetimeStatisticsTest {
     }
 
     private static final class FixedHasher implements PasswordHasher {
-        @Override public PasswordHash hash(char[] password) { return HASH; }
+        @Override public PasswordHash hash(char[] password) {
+            return HASH;
+        }
         @Override public boolean matches(char[] password, PasswordHash hash) {
             return java.util.Arrays.equals(PASSWORD, password);
         }
@@ -151,7 +153,9 @@ class LifetimeStatisticsTest {
         private final IOException failure = new IOException("Disk unavailable");
         private boolean fail;
         private int writes;
-        @Override public List<StoredProfile> load() { return new ArrayList<>(data); }
+        @Override public List<StoredProfile> load() {
+            return new ArrayList<>(data);
+        }
 
         @Override
         public void insert(StoredProfile profile) {
@@ -159,7 +163,9 @@ class LifetimeStatisticsTest {
         }
 
         @Override public void save(List<StoredProfile> profiles) throws IOException {
-            if (fail) { throw failure; }
+            if (fail) {
+                throw failure;
+            }
             data.clear();
             data.addAll(profiles);
             writes++;

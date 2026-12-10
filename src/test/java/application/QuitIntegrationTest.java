@@ -278,7 +278,9 @@ class QuitIntegrationTest {
     private static SetupSession start(int humans, GameConfig config) {
         Random dealer = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         SetupSession session = new SetupSession(new GameInitializer(config, dealer, new Random(1)));
         session.start(humans);
@@ -286,12 +288,15 @@ class QuitIntegrationTest {
     }
 
     private static void act(SetupSession session, ActionType type) {
-        session.submitAction(new ActionRequest(id(session, view(session).getCurrentActorSeat()), type));
+        session.submitAction(new ActionRequest(id(session, view(session).getCurrentActorSeat()),
+                type));
     }
 
     private static String id(SetupSession session, int seat) {
         return view(session).getPlayers().get(seat).getId();
     }
 
-    private static SetupView view(SetupSession session) { return session.getView().orElseThrow(); }
+    private static SetupView view(SetupSession session) {
+        return session.getView().orElseThrow();
+    }
 }

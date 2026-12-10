@@ -44,7 +44,8 @@ class ProfileServiceTest {
     void allowsSameNamesWithDistinctIds() throws IOException, GeneralSecurityException {
         MemoryRepository repository = new MemoryRepository();
         ArrayDeque<String> generated = new ArrayDeque<>(List.of("one", "two"));
-        ProfileService service = new ProfileService(repository, new FakeHasher(), generated::removeFirst);
+        ProfileService service = new ProfileService(repository, new FakeHasher(),
+                generated::removeFirst);
 
         service.create("玩家", PASSWORD.clone());
         service.create("玩家", PASSWORD.clone());
@@ -61,7 +62,8 @@ class ProfileServiceTest {
         repository.data.add(stored("same-id", "Original"));
         ProfileService service = new ProfileService(repository, new FakeHasher(), () -> "same-id");
 
-        assertThrows(IllegalStateException.class, () -> service.create("Replacement", PASSWORD.clone()));
+        assertThrows(IllegalStateException.class,
+                () -> service.create("Replacement", PASSWORD.clone()));
         assertEquals(1, repository.data.size());
         assertEquals("Original", repository.data.get(0).getProfile().getDisplayName());
     }
@@ -73,7 +75,8 @@ class ProfileServiceTest {
         repository.failRead = true;
         ProfileService service = new ProfileService(repository, new FakeHasher(), () -> "id");
 
-        assertThrows(IllegalArgumentException.class, () -> service.create(name, PASSWORD.clone()), caseId);
+        assertThrows(IllegalArgumentException.class, () -> service.create(name, PASSWORD.clone()),
+                caseId);
         assertTrue(repository.data.isEmpty());
     }
 
@@ -93,7 +96,8 @@ class ProfileServiceTest {
         repository.failRead = true;
         ProfileService service = new ProfileService(repository, new FakeHasher(), () -> id);
 
-        assertThrows(IllegalArgumentException.class, () -> service.create("Estella", PASSWORD.clone()), caseId);
+        assertThrows(IllegalArgumentException.class,
+                () -> service.create("Estella", PASSWORD.clone()), caseId);
         assertTrue(repository.data.isEmpty());
     }
 
@@ -160,7 +164,8 @@ class ProfileServiceTest {
 
         IOException actual = assertThrows(IOException.class, () -> {
             switch (operation) {
-                case "find": service.find("id"); break;
+                case "find": service.find("id");
+                break;
                 default: service.list();
             }
         });
@@ -170,7 +175,8 @@ class ProfileServiceTest {
 
     @Test
     @DisplayName("PS-C22: failed save preserves data and retry creates only one profile")
-    void preservesDataAfterFailedSaveAndSupportsRetry() throws IOException, GeneralSecurityException {
+    void preservesDataAfterFailedSaveAndSupportsRetry() throws IOException,
+            GeneralSecurityException {
         MemoryRepository repository = new MemoryRepository();
         repository.data.add(stored("older", "Existing"));
         repository.failWrite = true;
@@ -270,7 +276,9 @@ class ProfileServiceTest {
         private boolean failWrite;
 
         @Override public List<StoredProfile> load() throws IOException {
-            if (failRead) { throw failure; }
+            if (failRead) {
+                throw failure;
+            }
             return new ArrayList<>(data);
         }
 
@@ -287,7 +295,9 @@ class ProfileServiceTest {
         }
 
         @Override public void save(List<StoredProfile> profiles) throws IOException {
-            if (failWrite) { throw failure; }
+            if (failWrite) {
+                throw failure;
+            }
             data.clear();
             data.addAll(profiles);
         }

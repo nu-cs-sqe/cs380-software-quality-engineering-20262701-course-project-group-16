@@ -84,7 +84,7 @@ public final class ReviewedHand {
         if (action.getType() == ResolvedActionType.FOLD) {
             folded.add(id);
             if (showFold || (bots.contains(id) && showBots)) {
-                optional(id, true);
+                showOptionally(id);
             }
         }
     }
@@ -182,32 +182,52 @@ public final class ReviewedHand {
         }
     }
 
-    void decide(String id, boolean show) {
-        requireDealtHuman(id);
-        boolean optionalMuck = visibility.get(id) == Visibility.MUCKED && !forfeited.contains(id);
-        if (visibility.get(id) != Visibility.HIDDEN && !optionalMuck) {
-            throw new IllegalArgumentException("This seat cannot make a disclosure decision.");
-        }
-        if (nextToShow().filter(id::equals).isPresent()) {
-            recordShowdownChoice(pending.removeFirst(), show);
+    void showCards(String id) {
+        if (requiresShowdownChoice(id)) {
+            String claimant = pending.removeFirst();
+            expose(claimant, Visibility.SHOWDOWN_REVEALED);
             finishChoices();
-        } else if (folded.contains(id) || showdownChoicesComplete()) {
-            optional(id, show);
         } else {
-            throw new IllegalArgumentException("Wait for this seat's showdown turn.");
+            showOptionally(id);
         }
     }
 
-    private void optional(String id, boolean show) {
-        if (!show) {
-            deferred.remove(id);
-            if (visibility.get(id) != Visibility.MUCKED) {
-                muck(id);
-            }
-        } else if (immediate || showdownChoicesComplete()) {
+    void muckCards(String id) {
+        if (requiresShowdownChoice(id)) {
+            String claimant = pending.removeFirst();
+            withdrawClaim(claimant);
+            finishChoices();
+        } else {
+            muckOptionally(id);
+        }
+    }
+
+    private boolean requiresShowdownChoice(String id) {
+        requireDealtHuman(id);
+        Visibility current = visibility.get(id);
+        boolean mayReviseOptionalMuck = current == Visibility.MUCKED && !forfeited.contains(id);
+        if (current != Visibility.HIDDEN && !mayReviseOptionalMuck) {
+            throw new IllegalArgumentException("This seat cannot make a disclosure decision.");
+        }
+        boolean atShowdownTurn = nextToShow().filter(id::equals).isPresent();
+        if (!atShowdownTurn && !folded.contains(id) && !showdownChoicesComplete()) {
+            throw new IllegalArgumentException("Wait for this seat's showdown turn.");
+        }
+        return atShowdownTurn;
+    }
+
+    private void showOptionally(String id) {
+        if (immediate || showdownChoicesComplete()) {
             expose(id, Visibility.VOLUNTARILY_SHOWN);
         } else {
             deferred.add(id);
+        }
+    }
+
+    private void muckOptionally(String id) {
+        deferred.remove(id);
+        if (visibility.get(id) != Visibility.MUCKED) {
+            muck(id);
         }
     }
 
@@ -233,8 +253,13 @@ public final class ReviewedHand {
             if (!bots.contains(id)) {
                 return;
             }
-            boolean show = showBots || canBeatTabled(id);
-            recordShowdownChoice(pending.removeFirst(), show);
+            boolean shouldShow = showBots || canBeatTabled(id);
+            String claimant = pending.removeFirst();
+            if (shouldShow) {
+                expose(claimant, Visibility.SHOWDOWN_REVEALED);
+            } else {
+                withdrawClaim(claimant);
+            }
         }
     }
 
@@ -264,13 +289,9 @@ public final class ReviewedHand {
         return cards;
     }
 
-    private void recordShowdownChoice(String id, boolean show) {
-        if (show) {
-            expose(id, Visibility.SHOWDOWN_REVEALED);
-        } else {
-            forfeited.add(id);
-            muck(id);
-        }
+    private void withdrawClaim(String id) {
+        forfeited.add(id);
+        muck(id);
     }
 
     private void muck(String id) {
@@ -308,7 +329,13 @@ public final class ReviewedHand {
 
     public Map<String, List<Card>> winningCards() {
         Map<String, List<Card>> best = new LinkedHashMap<>();
-        categories().keySet().forEach(id -> best.put(id, evaluator.winningCards(holding(id))));
+        Set<String> publiclyRankedWinners = categories().keySet();
+        publiclyRankedWinners.forEach(playerId -> {
+            List<Card> playerHolding = holding(playerId);
+            List<Card> winningFive = evaluator.winningCards(playerHolding);
+
+            best.put(playerId, winningFive);
+        });
         return Map.copyOf(best);
     }
 

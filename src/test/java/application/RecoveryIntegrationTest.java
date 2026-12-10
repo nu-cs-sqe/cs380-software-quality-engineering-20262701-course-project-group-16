@@ -197,7 +197,11 @@ class RecoveryIntegrationTest {
         List<Integer> choices = new ArrayList<>();
         for (RecoveryQuestion question : challenge.getQuestions()) {
             int correct = question.correctChoice();
-            choices.add(mistakes-- > 0 ? (correct + 1) % RecoveryQuestion.CHOICES : correct);
+            boolean giveWrongAnswer = mistakes > 0;
+            mistakes--;
+            int answer = giveWrongAnswer ? (correct + 1) % RecoveryQuestion.CHOICES : correct;
+
+            choices.add(answer);
         }
         return List.copyOf(choices);
     }

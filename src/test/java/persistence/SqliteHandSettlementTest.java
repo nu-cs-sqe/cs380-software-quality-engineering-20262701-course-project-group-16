@@ -277,6 +277,24 @@ class SqliteHandSettlementTest {
     }
 
     @Test
+    void historyKeepsHandBeforeRecoveryAtTheSameTimestamp() throws IOException {
+        SqliteProfileRepository repository = repository();
+        repository.save(List.of(profile("winner", 200), profile("loser", 400)));
+        repository.save(hand("paid", "s", 200, 400, 10, -10));
+        LocalDate recoveryDate = LocalDate.ofInstant(PAID_AT, ZoneOffset.UTC);
+        RecoveryOutcome outcome = repository.grantRecovery(
+                "winner", "challenge", recoveryDate, PAID_AT);
+
+        assertEquals(RecoveryOutcome.AWARDED, outcome);
+        List<ChipHistoryEntry> history = repository.loadChipHistory("winner");
+        assertEquals(2, history.size());
+        assertEquals(PAID_AT, history.get(0).getTimestamp());
+        assertEquals(PAID_AT, history.get(1).getTimestamp());
+        assertEquals(ChipHistoryEntry.Type.HAND_SETTLEMENT, history.get(0).getType());
+        assertEquals(ChipHistoryEntry.Type.RECOVERY_REWARD, history.get(1).getType());
+    }
+
+    @Test
     void rollsBackWhenAnAccountWouldBeRemovedFromItsNewHistory()
             throws IOException, SQLException {
         SqliteProfileRepository repository = repository();

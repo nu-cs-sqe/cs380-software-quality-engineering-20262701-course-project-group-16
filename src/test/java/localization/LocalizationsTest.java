@@ -28,7 +28,8 @@ class LocalizationsTest {
         assertEquals("zh-CN", messages.locale("zh-CN").toLanguageTag());
         assertEquals("First turn: Human 2", messages.text("en", "firstActor", "Human 2"));
         assertEquals("首先行动：玩家 2", messages.text("zh-CN", "firstActor", "玩家 2"));
-        assertEquals("Result awaiting settlement", messages.text("en", "result.awaitingSettlement"));
+        assertEquals("Result awaiting settlement",
+                messages.text("en", "result.awaitingSettlement"));
         assertEquals("结果等待结算", messages.text("zh-CN", "result.awaitingSettlement"));
         assertThrows(UnsupportedOperationException.class, () -> messages.languages().add("fr-FR"));
     }
@@ -36,8 +37,14 @@ class LocalizationsTest {
     @Test
     void thirdLanguageIsDiscoveredAndNumbersUseItsLocaleFromResourcesOnly() {
         Map<String, String> files = fixture();
-        files.put("ui/languages.properties", "languages=en,zh-CN,de-DE\ndefault=de-DE\nbundle.en=en.properties\nbundle.zh-CN=zh.properties\nbundle.de-DE=de.properties\n");
-        files.put("de.properties", "languageName=Deutsch\ngreeting=Hallo {0}\namount=Betrag: {0,number}\n");
+        String languageConfiguration = "languages=en,zh-CN,de-DE\n"
+                + "default=de-DE\n"
+                + "bundle.en=en.properties\n"
+                + "bundle.zh-CN=zh.properties\n"
+                + "bundle.de-DE=de.properties\n";
+        files.put("ui/languages.properties", languageConfiguration);
+        files.put("de.properties",
+                "languageName=Deutsch\ngreeting=Hallo {0}\namount=Betrag: {0,number}\n");
         Localizations messages = load(files);
         assertEquals(java.util.List.of("en", "zh-CN", "de-DE"), messages.languages());
         assertEquals("de-DE", messages.defaultLanguage());
@@ -109,7 +116,8 @@ class LocalizationsTest {
     @ValueSource(strings = {"fr-FR", "en-US", " "})
     void unconfiguredLanguageIsRejectedInsteadOfFallingBack(String language) {
         Localizations messages = load(fixture());
-        assertThrows(IllegalArgumentException.class, () -> messages.text(language, "greeting", "Ada"));
+        assertThrows(IllegalArgumentException.class,
+                () -> messages.text(language, "greeting", "Ada"));
         assertThrows(IllegalArgumentException.class, () -> messages.locale(language));
         assertThrows(IllegalArgumentException.class, () -> messages.languageName(language));
     }
@@ -126,13 +134,16 @@ class LocalizationsTest {
     void wrongArgumentCountOrTypeIsRejectedInsteadOfLeavingPlaceholders() {
         Localizations messages = load(fixture());
         assertThrows(IllegalArgumentException.class, () -> messages.text("en", "greeting"));
-        assertThrows(IllegalArgumentException.class, () -> messages.text("en", "greeting", "Ada", "Extra"));
-        assertThrows(IllegalArgumentException.class, () -> messages.text("en", "amount", "not a number"));
+        assertThrows(IllegalArgumentException.class,
+                () -> messages.text("en", "greeting", "Ada", "Extra"));
+        assertThrows(IllegalArgumentException.class,
+                () -> messages.text("en", "amount", "not a number"));
     }
 
     @ParameterizedTest
     @MethodSource("incompatiblePatterns")
-    void everyActualArgumentAndRepeatedFormatMustHaveATranslation(String reference, String translated) {
+    void everyActualArgumentAndRepeatedFormatMustHaveATranslation(String reference,
+            String translated) {
         Map<String, String> files = patterns(reference, translated);
         assertThrows(IllegalArgumentException.class, () -> Localizations.load(resources(files)));
     }
@@ -152,7 +163,8 @@ class LocalizationsTest {
 
     @ParameterizedTest
     @MethodSource("compatiblePatterns")
-    void compatibleReorderingQuotesAndNestedChoicesFormatCorrectly(String reference, String translated,
+    void compatibleReorderingQuotesAndNestedChoicesFormatCorrectly(String reference,
+            String translated,
             Object[] arguments, String expected) {
         Localizations messages = load(patterns(reference, translated));
         String actual = assertDoesNotThrow(() -> messages.text("zh-CN", "greeting", arguments));
@@ -179,14 +191,17 @@ class LocalizationsTest {
 
     @Test
     void choiceFormattingRequiresArgumentsUsedOnlyInsideItsBranches() {
-        Localizations messages = load(patterns("{0,choice,0#None|1#{1}}", "{0,choice,0#Nobody|1#{1}}"));
+        Localizations messages =
+                load(patterns("{0,choice,0#None|1#{1}}", "{0,choice,0#Nobody|1#{1}}"));
         assertThrows(IllegalArgumentException.class, () -> messages.text("en", "greeting", 1));
     }
 
     private static Map<String, String> patterns(String reference, String translated) {
         Map<String, String> files = fixture();
-        files.put("en.properties", "languageName=English\ngreeting=" + reference + "\namount={0,number}\n");
-        files.put("zh.properties", "languageName=中文\ngreeting=" + translated + "\namount={0,number}\n");
+        files.put("en.properties",
+                "languageName=English\ngreeting=" + reference + "\namount={0,number}\n");
+        files.put("zh.properties",
+                "languageName=中文\ngreeting=" + translated + "\namount={0,number}\n");
         return files;
     }
 
@@ -196,8 +211,13 @@ class LocalizationsTest {
 
     private static Map<String, String> fixture() {
         Map<String, String> files = new LinkedHashMap<>();
-        files.put("ui/languages.properties", "languages=en,zh-CN\ndefault=en\nbundle.en=en.properties\nbundle.zh-CN=zh.properties\n");
-        files.put("en.properties", "languageName=English\ngreeting=Hello {0}\namount=Amount: {0,number}\n");
+        String languageConfiguration = "languages=en,zh-CN\n"
+                + "default=en\n"
+                + "bundle.en=en.properties\n"
+                + "bundle.zh-CN=zh.properties\n";
+        files.put("ui/languages.properties", languageConfiguration);
+        files.put("en.properties",
+                "languageName=English\ngreeting=Hello {0}\namount=Amount: {0,number}\n");
         files.put("zh.properties", "languageName=中文\ngreeting=你好 {0}\namount=金额：{0,number}\n");
         return files;
     }
@@ -222,7 +242,8 @@ class LocalizationsTest {
         return new ClassLoader(null) {
             @Override public InputStream getResourceAsStream(String name) {
                 String content = files.get(name);
-                return content == null ? null : new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
+                return content == null ? null
+                        : new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
             }
         };
     }

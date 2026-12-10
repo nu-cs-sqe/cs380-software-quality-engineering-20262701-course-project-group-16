@@ -32,8 +32,11 @@ function compileMessages(messages, defaults, pluralRules, prefix) {
     if (Object.hasOwn(message, 'pluralArg')) {
       requireKnownArguments(message, defaults[key], path);
       const { pluralArg, other } = message;
-      return [key, (...values) => format(message[pluralRules.select(values[pluralArg])] ?? other,
-        values)];
+      return [key, (...values) => {
+        const category = pluralRules.select(values[pluralArg]);
+        const pattern = message[category] ?? other;
+        return format(pattern, values);
+      }];
     }
     return [key, compileMessages(message, defaults[key] ?? {}, pluralRules, path)];
   }));

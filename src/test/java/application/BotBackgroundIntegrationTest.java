@@ -38,7 +38,10 @@ class BotBackgroundIntegrationTest {
                 owner.set(SwingUtilities.isEventDispatchThread());
                 actions.add(action);
                 done.countDown();
-            }, reason -> { errors.add(reason); done.countDown(); }));
+            }, reason -> {
+                errors.add(reason);
+                done.countDown();
+            }));
             assertTrue(done.await(5, TimeUnit.SECONDS));
             assertTrue(background.get());
             assertTrue(owner.get());
@@ -75,10 +78,16 @@ class BotBackgroundIntegrationTest {
             Runnable start = () -> worker.start(turn, action -> {
                 accepted.incrementAndGet();
                 done.countDown();
-            }, reason -> { errors.add(reason); done.countDown(); });
+            }, reason -> {
+                errors.add(reason);
+                done.countDown();
+            });
             SwingUtilities.invokeAndWait(start);
             assertTrue(entered.await(5, TimeUnit.SECONDS));
-            SwingUtilities.invokeAndWait(() -> { start.run(); start.run(); });
+            SwingUtilities.invokeAndWait(() -> {
+                start.run();
+                start.run();
+            });
             release.countDown();
             assertTrue(done.await(5, TimeUnit.SECONDS));
             assertTrue(errors.isEmpty(), errors::toString);

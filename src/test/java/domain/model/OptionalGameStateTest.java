@@ -31,9 +31,11 @@ class OptionalGameStateTest {
     void ncC03PreservesExplicitEngineHistory() {
         GameState before = FoundationFixtures.fixture().build();
         BettingHistory history = new BettingHistory();
-        GameState after = GameState.create(before.getConfig(), before.getHandId(), before.getPhase(),
+        GameState after = GameState.create(before.getConfig(), before.getHandId(),
+                before.getPhase(),
                 before.getPlayerStates(), before.getPositions(), before.getCurrentActorId(),
-                before.getCommunityCards(), before.getRemainingDeck(), before.getBettingProgress(), history);
+                before.getCommunityCards(), before.getRemainingDeck(), before.getBettingProgress(),
+                    history);
         assertSame(history, after.getBettingHistory());
         assertEquals(before.getCurrentActorId(), after.getCurrentActorId());
     }
@@ -48,7 +50,9 @@ class OptionalGameStateTest {
         assertThrows(IllegalArgumentException.class, () -> copy(before, Optional.empty()));
     }
     private static GameState copy(GameState state, Optional<String> actor) {
-        return GameState.create(state.getConfig(), state.getHandId(), state.getPhase(), state.getPlayerStates(),
-                state.getPositions(), actor, state.getCommunityCards(), state.getRemainingDeck(), state.getBettingProgress());
+        return GameState.create(state.getConfig(), state.getHandId(), state.getPhase(),
+                state.getPlayerStates(),
+                state.getPositions(), actor, state.getCommunityCards(), state.getRemainingDeck(),
+                    state.getBettingProgress());
     }
 }

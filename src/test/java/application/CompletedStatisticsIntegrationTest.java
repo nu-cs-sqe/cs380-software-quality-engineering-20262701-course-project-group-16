@@ -1,8 +1,11 @@
 package application;
 
+import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingEngine;
+import domain.model.BettingResult;
+import domain.model.BettingStreet;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
@@ -10,8 +13,12 @@ import domain.model.Player;
 import domain.model.PlayerState;
 import domain.model.PlayerStatus;
 import domain.model.BettingProgress;
+import domain.model.PotSettlement;
+import domain.model.PreflopRaiseType;
+import domain.model.ResolvedActionType;
 import domain.model.Settlement;
 import domain.model.ShowdownResolver;
+import domain.model.StatsContext;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Set;
@@ -23,6 +30,39 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CompletedStatisticsIntegrationTest {
+    @Test
+    void rejectingALaterPlayersCompletionKeepsOriginalCollectorsRetryable() {
+        BettingEngine engine = new BettingEngine();
+        GameState opening = headsUpHand();
+        ActionRequest checkRequest = new ActionRequest("p0", ActionType.CHECK);
+        BettingResult check = engine.apply(opening, checkRequest);
+        GameState runout = check.getState();
+        while (runout.getPhase() != GamePhase.SHOWDOWN) {
+            runout = engine.advanceStreet(runout);
+        }
+        GameState showdown = runout;
+        Settlement paid = new PotSettlement().settle(showdown);
+        MatchStatistics before = MatchStatistics.start(showdown);
+        StatsContext context = new StatsContext(PreflopRaiseType.NONE, false, false, false);
+        AcceptedAction contradictoryFold = new AcceptedAction(showdown.getHandId(), "p1",
+                BettingStreet.RIVER, ResolvedActionType.FOLD, 0, 0, false, context);
+        List<AcceptedAction> invalid = List.of(check.getAcceptedAction(), contradictoryFold);
+
+        assertThrows(IllegalArgumentException.class, () -> {
+            MatchStatistics unexpected = before.complete(showdown, paid, invalid);
+            long completedHands = unexpected.snapshot().get("p1").getHandsPlayed();
+            fail("Accepted the contradictory fold and completed " + completedHands + " hands.");
+        });
+        assertEquals(0, before.snapshot().get("p0").getHandsPlayed());
+        assertEquals(0, before.snapshot().get("p1").getHandsPlayed());
+
+        List<AcceptedAction> corrected = List.of(check.getAcceptedAction());
+        MatchStatistics completed = before.complete(showdown, paid, corrected);
+        assertEquals(1, completed.snapshot().get("p0").getHandsPlayed());
+        assertEquals(1, completed.snapshot().get("p1").getHandsPlayed());
+        assertEquals(0, before.snapshot().get("p0").getHandsPlayed());
+    }
+
     @Test
     void aMatchWinnerIsAbsentBeforeStartingTheSession() {
         SetupSession session = session();
@@ -82,7 +122,8 @@ class CompletedStatisticsIntegrationTest {
         assertEquals(1, first.get(ids.get(0)).getHandsPlayed());
         assertThrows(UnsupportedOperationException.class, () -> first.clear());
         session.start(6);
-        assertTrue(session.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 0));
+        assertTrue(session.getStatistics().values().stream()
+                .allMatch(s -> s.getHandsPlayed() == 0));
     }
 
     @Test
@@ -92,7 +133,8 @@ class CompletedStatisticsIntegrationTest {
         for (int i = 0; i < 5; i++) act(session, ActionType.CALL);
         act(session, ActionType.CHECK);
         for (int i = 0; i < 18; i++) act(session, ActionType.CHECK);
-        assertTrue(session.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 0));
+        assertTrue(session.getStatistics().values().stream()
+                .allMatch(s -> s.getHandsPlayed() == 0));
         session.settleHand();
         for (int seat = 0; seat < 6; seat++) {
             var stats = session.getStatistics().get(view(session).getPlayers().get(seat).getId());
@@ -102,7 +144,8 @@ class CompletedStatisticsIntegrationTest {
             // No-op shuffle yields a shared board flush, so everyone receives a split pot.
             assertEquals(100, stats.getRates().get(9).orElseThrow());
         }
-        assertEquals(6000, view(session).getPlayers().stream().mapToLong(p -> p.getChipStack()).sum());
+        assertEquals(6000, view(session).getPlayers().stream()
+                .mapToLong(p -> p.getChipStack()).sum());
     }
 
     @Test
@@ -265,24 +308,32 @@ class CompletedStatisticsIntegrationTest {
         }
         // Board after burns is 3C 4C 5C 7C 9C; p0's AC makes the stronger flush.
         return domain.model.GameState.create(config, "last", GamePhase.PREFLOP, players,
-                new domain.model.HandPositions(0, 0, 1), java.util.Optional.of("p0"), List.of(), deck,
-                new domain.model.BettingProgress(10, 20, java.util.Set.of("p0"), java.util.Set.of()));
+                new domain.model.HandPositions(0, 0, 1), java.util.Optional.of("p0"), List.of(),
+                    deck,
+                new domain.model.BettingProgress(10, 20, java.util.Set.of("p0"),
+                    java.util.Set.of()));
     }
 
     private static SetupSession session() {
         Random dealer = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         Random deck = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return bound - 1; }
+            @Override public int nextInt(int bound) {
+                return bound - 1;
+            }
         };
         return new SetupSession(new GameInitializer(new GameConfig(), dealer, deck),
                 new BettingEngine(), new ShowdownResolver());
     }
 
-    private static SetupView view(SetupSession session) { return session.getView().orElseThrow(); }
+    private static SetupView view(SetupSession session) {
+        return session.getView().orElseThrow();
+    }
     private static void act(SetupSession session, ActionType type) {
         SetupView before = view(session);
         session.submitAction(new ActionRequest(before.getPlayers()

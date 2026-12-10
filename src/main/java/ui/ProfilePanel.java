@@ -11,6 +11,7 @@ import application.SetupSession;
 import application.StatisticsView;
 import application.TableAccountStore;
 import application.TableFunds;
+import domain.model.GameConfig;
 import domain.model.PlayerProfile;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -399,7 +400,8 @@ final class ProfilePanel extends JPanel {
     }
 
     private void loginProfile() {
-        if (isBusy() || saved.getSelectedIndex() < 0 || model.humans.size() >= 6) {
+        if (isBusy() || saved.getSelectedIndex() < 0
+                || model.humans.size() >= GameConfig.SEAT_COUNT) {
             return;
         }
         PlayerProfile selected = model.saved.get(saved.getSelectedIndex());
@@ -657,8 +659,9 @@ final class ProfilePanel extends JPanel {
                 account -> account.overview.getBalance() >= BuyInLimits.MINIMUM).isPresent());
         create.setEnabled(ready);
         reload.setEnabled(ready);
-        login.setEnabled(ready && saved.getSelectedIndex() >= 0 && model.humans.size() < 6
-                && !isJoined(selectedSavedId()));
+        boolean canSignIn = ready && saved.getSelectedIndex() >= 0
+                && model.humans.size() < GameConfig.SEAT_COUNT && !isJoined(selectedSavedId());
+        login.setEnabled(canSignIn);
         remove.setEnabled(ready && joined.getSelectedIndex() >= 0);
         refreshStats.setEnabled(ready && joined.getSelectedIndex() >= 0);
     }

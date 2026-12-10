@@ -98,6 +98,8 @@ class StatisticsGamePanelTest {
 
     private static final class FirstSeatRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return 0; }
+        @Override public int nextInt(int bound) {
+            return 0;
+        }
     }
 }

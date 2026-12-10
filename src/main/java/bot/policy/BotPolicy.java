@@ -103,8 +103,9 @@ public final class BotPolicy {
                 - 1.0 / request.getParticipantCount() - VALUE_MARGIN + personality.equityBias()
                 + (request.isInPosition() ? POSITION_VALUE_BONUS : 0)
                 - OPPONENT_PRESSURE * pressure;
-        double commitment = (target - request.getHero().getRoundContribution())
-                / (double) request.getHero().getChipStack();
+        long additionalWagerChips = target - request.getHero().getRoundContribution();
+        long availableStack = request.getHero().getChipStack();
+        double commitment = additionalWagerChips / (double) availableStack;
         return Math.max(0, strength) * AGGRESSION_WEIGHT * personality.aggressionScale()
                 * (1 - WAGER_COMMITMENT * commitment);
     }

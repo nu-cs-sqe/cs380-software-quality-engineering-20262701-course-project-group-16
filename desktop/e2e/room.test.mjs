@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
 import { lobbyLanguage } from '../src/lobby-language.mjs';
 import { tableCopy } from '../src/table-copy.mjs';
+import { blurWindow, focusWindow, useNativeWindowFocus } from './window-focus.mjs';
 
 const desktop = fileURLToPath(new URL('../', import.meta.url));
 const password = 'river-seat-24';
@@ -34,12 +35,9 @@ async function open(data, { timeZone = '', installFixture } = {}) {
       await page.reload();
     }
     await page.getByRole('heading',{name:'Table lobby'}).waitFor();
-    await app.evaluate(({app,BrowserWindow}) => {
-      app.focus({steal:true});
-      BrowserWindow.getAllWindows()[0].focus();
-    });
-    await page.waitForFunction(() => document.hasFocus() && !document.hidden);
-    return {app, page, errors};
+    const window = await useNativeWindowFocus(app, page);
+    await focusWindow(window, 'startup');
+    return {app, page, errors, window};
   } catch (error) {
     await app.close();
     throw error;
@@ -88,6 +86,15 @@ function withDatabase(data, task) {
   } finally {
     database.close();
   }
+}
+
+function settledHandCount(data, handId) {
+  return withDatabase(data, database => {
+    const query = database.prepare(
+      'SELECT COUNT(*) AS count FROM settled_hands WHERE hand_id = ?'
+    );
+    return query.get(handId).count;
+  });
 }
 
 async function signIn(page, id, copy) {
@@ -375,9 +382,9 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
           assert.equal(await page.evaluate(() => document.hasFocus()),true);
           await reveal.click();
           await hole.waitFor();
-          await room.app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].blur());
+          await blurWindow(room.window, 'deliberate shared-seat blur');
           await hole.waitFor({state:'detached'});
-          await room.app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].focus());
+          await focusWindow(room.window, 'shared-seat refocus');
           await reveal.click();
           await hole.waitFor();
         }
@@ -398,16 +405,14 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
       const {hands} = await page.evaluate(({ handId, revision }) =>
         window.poker.request('history', { handId, revision }), unpaid);
       assert.deepEqual(hands, []);
-      assert.equal(withDatabase(data, database => database.prepare(
-        'SELECT COUNT(*) AS count FROM settled_hands WHERE hand_id = ?').get(unpaid.handId).count), 0);
+      assert.equal(settledHandCount(data, unpaid.handId), 0);
       withDatabase(data, database => database.exec('DROP TRIGGER reject_hand'));
       await retry.click();
       await button(page,tableCopy.en.details).waitFor();
       const finalState = await tableState(page);
       assert.equal(finalState.handId, unpaid.handId);
       assert.equal(finalState.events.filter(event => event.kind === 'AWARD').length, 1);
-      assert.equal(withDatabase(data, database => database.prepare(
-        'SELECT COUNT(*) AS count FROM settled_hands WHERE hand_id = ?').get(unpaid.handId).count), 1);
+      assert.equal(settledHandCount(data, unpaid.handId), 1);
       const folder = finalState.players.find(p => finalState.folded.includes(p.id)
         && p.accountId !== finalState.privateOwner);
       await button(page,tableCopy.en.sharedCards).click();

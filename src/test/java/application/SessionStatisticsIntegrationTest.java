@@ -79,7 +79,8 @@ class SessionStatisticsIntegrationTest {
     @Test
     void allInRunoutRecordsOnlyTheFiveRealCallsAndRejectsFurtherActions() {
         RecordingStatistics statistics = new RecordingStatistics();
-        SetupSession session = session(new GameConfig(20, 10, 20), new ShowdownResolver(), statistics);
+        SetupSession session = session(new GameConfig(20, 10, 20), new ShowdownResolver(),
+                statistics);
         session.start(6);
         for (int i = 0; i < 5; i++) {
             assertTrue(act(session, ActionType.CALL).becameAllIn());
@@ -220,7 +221,8 @@ class SessionStatisticsIntegrationTest {
     private static ActionRequest invalidRequest(String kind, String actor, SetupView before) {
         switch (kind) {
             case "unknown": return new ActionRequest("unknown", ActionType.CALL);
-            case "outOfTurn": return new ActionRequest(before.getPlayers().get(0).getId(), ActionType.CALL);
+            case "outOfTurn": return new ActionRequest(before.getPlayers().get(0).getId(),
+                    ActionType.CALL);
             case "checkOwing": return new ActionRequest(actor, ActionType.CHECK);
             case "bet": return new ActionRequest(actor, ActionType.BET, 40);
             default: return new ActionRequest(actor, ActionType.RAISE, 39);
@@ -247,11 +249,14 @@ class SessionStatisticsIntegrationTest {
                 view.getPlayers().get(view.getCurrentActorSeat()).getId(), type));
     }
 
-    private static SetupView view(SetupSession session) { return session.getView().orElseThrow(); }
+    private static SetupView view(SetupSession session) {
+        return session.getView().orElseThrow();
+    }
 
     private static SetupSession session(GameConfig config, ShowdownResolver resolver,
             RecordingStatistics statistics) {
-        return new SetupSession(initializer(config), new BettingEngine(), resolver, statistics::start);
+        return new SetupSession(initializer(config), new BettingEngine(), resolver,
+                statistics::start);
     }
 
     private static GameInitializer initializer(GameConfig config) {
@@ -291,16 +296,22 @@ class SessionStatisticsIntegrationTest {
             };
         }
 
-        private RecordedHand current() { return hands.get(hands.size() - 1); }
+        private RecordedHand current() {
+            return hands.get(hands.size() - 1);
+        }
     }
 
     private static final class FirstSeatRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return 0; }
+        @Override public int nextInt(int bound) {
+            return 0;
+        }
     }
 
     private static final class LastChoiceRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return bound - 1; }
+        @Override public int nextInt(int bound) {
+            return bound - 1;
+        }
     }
 }

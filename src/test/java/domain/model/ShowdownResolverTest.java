@@ -112,7 +112,8 @@ class ShowdownResolverTest {
         status[0] = PlayerStatus.ACTIVE;
         GameState base = state(GamePhase.PREFLOP, status, HANDS, BOARD);
         GameState pending = GameState.create(base.getConfig(), base.getHandId(), base.getPhase(),
-                base.getPlayerStates(), base.getPositions(), java.util.Optional.of("p0"), base.getCommunityCards(),
+                base.getPlayerStates(), base.getPositions(), java.util.Optional.of("p0"),
+                    base.getCommunityCards(),
                 base.getRemainingDeck(), new BettingProgress(0, 20, Set.of("p0"), Set.of()));
         assertThrows(IllegalStateException.class, () -> new ShowdownResolver().resolve(pending));
     }
@@ -123,7 +124,8 @@ class ShowdownResolverTest {
         status[0] = PlayerStatus.ACTIVE;
         GameState base = state(GamePhase.PREFLOP, status, HANDS, BOARD);
         GameState pending = GameState.create(base.getConfig(), base.getHandId(), base.getPhase(),
-                base.getPlayerStates(), base.getPositions(), java.util.Optional.empty(), base.getCommunityCards(),
+                base.getPlayerStates(), base.getPositions(), java.util.Optional.empty(),
+                    base.getCommunityCards(),
                 base.getRemainingDeck(), new BettingProgress(0, 20, Set.of(), Set.of("p0")));
         assertThrows(IllegalStateException.class, () -> new ShowdownResolver().resolve(pending));
     }
@@ -155,11 +157,13 @@ class ShowdownResolverTest {
     private static GameState state(GamePhase phase, PlayerStatus[] statuses,
             String[] holdings, String boardText) {
         List<PlayerState> players = new ArrayList<>();
-        long eliminatedChips = Arrays.stream(statuses).filter(s -> s == PlayerStatus.ELIMINATED).count() * 1000;
+        long eliminatedChips =
+                Arrays.stream(statuses).filter(s -> s == PlayerStatus.ELIMINATED).count() * 1000;
         for (int seat = 0; seat < 6; seat++) {
             PlayerStatus status = statuses[seat];
             long committed = phase == GamePhase.COMPLETION || phase == GamePhase.SETUP
-                    || status == PlayerStatus.ELIMINATED ? 0 : status == PlayerStatus.ALL_IN ? 1000 : 10;
+                    || status == PlayerStatus.ELIMINATED ? 0 : status == PlayerStatus.ALL_IN
+                        ? 1000 : 10;
             long stack = status == PlayerStatus.ELIMINATED ? 0 : 1000 - committed;
             if (eliminatedChips > 0 && status == PlayerStatus.ACTIVE) {
                 stack += eliminatedChips;
@@ -173,7 +177,8 @@ class ShowdownResolverTest {
         int boardSize = phase == GamePhase.SETUP || phase == GamePhase.PREFLOP ? 0
                 : phase == GamePhase.FLOP ? 3 : phase == GamePhase.TURN ? 4 : 5;
         return GameState.create(new GameConfig(), "result-hand", phase, players,
-                new SeatOrder(players).positionsFor(0), java.util.Optional.empty(), cards(boardText).subList(0, boardSize),
+                new SeatOrder(players).positionsFor(0), java.util.Optional.empty(),
+                    cards(boardText).subList(0, boardSize),
                 List.of(), new BettingProgress(0, 20, Set.of(), Set.of()));
     }
 }

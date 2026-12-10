@@ -93,10 +93,14 @@ final class HandHistory {
     }
 
     void award(Settlement paid, Map<String, String> categories) {
-        append("AWARD", Map.of("payouts", amounts(paid.getPayouts()),
-                "refunds", amounts(paid.getRefunds()), "categories", categories,
-                "pots", paid.getPots().stream().map(HandHistory::amounts)
-                        .collect(Collectors.toUnmodifiableList())));
+        Map<String, String> payouts = amounts(paid.getPayouts());
+        Map<String, String> refunds = amounts(paid.getRefunds());
+        List<Map<String, String>> potDistributions = paid.getPots().stream()
+                .map(HandHistory::amounts)
+                .collect(Collectors.toUnmodifiableList());
+
+        append("AWARD", Map.of("payouts", payouts, "refunds", refunds,
+                "categories", categories, "pots", potDistributions));
     }
 
     private static Map<String, String> amounts(Map<String, Long> values) {

@@ -9,7 +9,8 @@ class TendencyEstimateTest {
     @ParameterizedTest
     @CsvSource({"0,0,0.5,0", "0,1,0.3333333333333333,0.3333333333333333",
             "1,1,0.6666666666666666,0.3333333333333333", "2,4,0.5,0.6666666666666666"})
-    void teC01ReturnsSmoothedNumericBeliefs(long successes, long opportunities, double probability, double weight) {
+    void teC01ReturnsSmoothedNumericBeliefs(long successes, long opportunities, double probability,
+            double weight) {
         TendencyEstimate estimate = new TendencyEstimate(successes, opportunities);
         assertEquals(successes, estimate.getSuccesses());
         assertEquals(opportunities, estimate.getOpportunities());
@@ -21,7 +22,8 @@ class TendencyEstimateTest {
     @ParameterizedTest
     @CsvSource({"-1,0", "0,-1", "1,0", "3,2"})
     void teC02RejectsInconsistentCounts(long successes, long opportunities) {
-        assertThrows(IllegalArgumentException.class, () -> new TendencyEstimate(successes, opportunities));
+        assertThrows(IllegalArgumentException.class,
+                () -> new TendencyEstimate(successes, opportunities));
     }
     @Test
     void teC03UpdatesIndependentlyAndCountsDeclinesAsOpportunities() {

@@ -63,9 +63,12 @@ class StatsActionTest {
         assertEquals(type, action.getType(), id);
         assertEquals(chips, action.getChipsAdded(), id);
         assertEquals(context.getPreflopRaiseType(), action.getContext().getPreflopRaiseType(), id);
-        assertEquals(context.hasThreeBetOpportunity(), action.getContext().hasThreeBetOpportunity(), id);
-        assertEquals(context.hasFlopCBetOpportunity(), action.getContext().hasFlopCBetOpportunity(), id);
-        assertEquals(context.hasFacedFlopCBetOpportunity(), action.getContext().hasFacedFlopCBetOpportunity(), id);
+        assertEquals(context.hasThreeBetOpportunity(),
+                action.getContext().hasThreeBetOpportunity(), id);
+        assertEquals(context.hasFlopCBetOpportunity(),
+                action.getContext().hasFlopCBetOpportunity(), id);
+        assertEquals(context.hasFacedFlopCBetOpportunity(),
+                action.getContext().hasFacedFlopCBetOpportunity(), id);
     }
 
     static Stream<Arguments> validActions() {

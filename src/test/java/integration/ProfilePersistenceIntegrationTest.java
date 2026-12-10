@@ -23,7 +23,8 @@ class ProfilePersistenceIntegrationTest {
 
     @Test
     @DisplayName("PI-C01: a new service reopens saved profiles with unchanged IDs")
-    void reopensProfilesAcrossServiceAndRepositoryInstances() throws IOException, GeneralSecurityException {
+    void reopensProfilesAcrossServiceAndRepositoryInstances() throws IOException,
+            GeneralSecurityException {
         ProfileService first = new ProfileService(new FileProfileRepository(directory));
         PlayerProfile english = first.create("Estella", PASSWORD.clone());
         PlayerProfile chinese = first.create("玩家一", PASSWORD.clone());
@@ -31,8 +32,11 @@ class ProfilePersistenceIntegrationTest {
         UUID.fromString(chinese.getProfileId());
         assertNotEquals(english.getProfileId(), chinese.getProfileId());
 
-        ProfileService reopened = new ProfileService(new FileProfileRepository(directory), new Pbkdf2PasswordHasher(),
-                () -> { throw new AssertionError("Opening a profile must not generate an ID"); });
+        ProfileService reopened = new ProfileService(new FileProfileRepository(directory),
+                new Pbkdf2PasswordHasher(),
+                () -> {
+                    throw new AssertionError("Opening a profile must not generate an ID");
+                });
         assertEquals(2, reopened.list().size());
         assertTrue(reopened.authenticate(english.getProfileId(),
                 "incorrect password".toCharArray()).isEmpty());
@@ -52,10 +56,12 @@ class ProfilePersistenceIntegrationTest {
 
     @Test
     @DisplayName("PI-C02: a corrupt existing catalog is never overwritten by creation")
-    void doesNotOverwriteACorruptCatalogWhenCreating() throws IOException, GeneralSecurityException {
+    void doesNotOverwriteACorruptCatalogWhenCreating() throws IOException,
+            GeneralSecurityException {
         Path catalog = directory.resolve("profiles.properties");
         Files.writeString(catalog, "corrupt");
-        ProfileService service = new ProfileService(new FileProfileRepository(directory), new Pbkdf2PasswordHasher(),
+        ProfileService service = new ProfileService(new FileProfileRepository(directory),
+                new Pbkdf2PasswordHasher(),
                 () -> "new");
 
         assertThrows(IOException.class, () -> service.create("Player", PASSWORD.clone()));
@@ -64,11 +70,14 @@ class ProfilePersistenceIntegrationTest {
 
     @Test
     @DisplayName("PI-C03: loaded data remains unchanged when another profile is created")
-    void preservesEarlierProfilesAndDetachedSnapshots() throws IOException, GeneralSecurityException {
-        ProfileService first = new ProfileService(new FileProfileRepository(directory), new Pbkdf2PasswordHasher(), () -> "one");
+    void preservesEarlierProfilesAndDetachedSnapshots() throws IOException,
+            GeneralSecurityException {
+        ProfileService first = new ProfileService(new FileProfileRepository(directory),
+                new Pbkdf2PasswordHasher(), () -> "one");
         PlayerProfile original = first.create("First", PASSWORD.clone());
         List<PlayerProfile> snapshot = first.list();
-        ProfileService second = new ProfileService(new FileProfileRepository(directory), new Pbkdf2PasswordHasher(), () -> "two");
+        ProfileService second = new ProfileService(new FileProfileRepository(directory),
+                new Pbkdf2PasswordHasher(), () -> "two");
         second.create("Second", PASSWORD.clone());
 
         assertEquals(1, snapshot.size());

@@ -46,7 +46,8 @@ class ShowdownPanelTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("outcomes")
     void rendersRealResultWithLocalizedPublicNames(String language, Kind kind,
-            String expected, String title, String pending) throws InterruptedException, InvocationTargetException {
+            String expected, String title, String pending) throws InterruptedException,
+                    InvocationTargetException {
         onEdt(() -> {
             GameState state = state("hand-a", "p", kind);
             GameView view = state.viewFor("p0");
@@ -77,7 +78,8 @@ class ShowdownPanelTest {
     }
 
     @Test
-    void rerenderingInAnotherLanguageReplacesEveryResultMessage() throws InterruptedException, InvocationTargetException {
+    void rerenderingInAnotherLanguageReplacesEveryResultMessage() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GameState state = state("hand-a", "p", Kind.TWO_WAY);
             GameView view = state.viewFor("p0");
@@ -93,7 +95,8 @@ class ShowdownPanelTest {
     }
 
     @Test
-    void clearingAndShowingAnotherHandRemovesThePreviousWinner() throws InterruptedException, InvocationTargetException {
+    void clearingAndShowingAnotherHandRemovesThePreviousWinner() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GameState first = state("hand-a", "p", Kind.SINGLE);
             GameState next = state("hand-b", "p", Kind.UNCONTESTED);
@@ -112,7 +115,8 @@ class ShowdownPanelTest {
     }
 
     @Test
-    void rejectsResultFromAnotherHandWithoutReplacingTheDisplay() throws InterruptedException, InvocationTargetException {
+    void rejectsResultFromAnotherHandWithoutReplacingTheDisplay() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GameState current = state("hand-a", "p", Kind.SINGLE);
             GameState other = state("hand-b", "p", Kind.TWO_WAY);
@@ -125,21 +129,24 @@ class ShowdownPanelTest {
     }
 
     @Test
-    void rejectsWinnerIdsMissingFromTheSuppliedPublicView() throws InterruptedException, InvocationTargetException {
+    void rejectsWinnerIdsMissingFromTheSuppliedPublicView() throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GameState current = state("hand-a", "p", Kind.SINGLE);
             GameState unrelatedPlayers = state("hand-a", "other", Kind.SINGLE);
             ShowdownPanel panel = new ShowdownPanel();
             show(panel, current);
             assertThrows(IllegalArgumentException.class, () -> panel.showResult(
-                    unrelatedPlayers.viewFor("other0"), new ShowdownResolver().resolve(current), "en"));
+                    unrelatedPlayers.viewFor("other0"), new ShowdownResolver().resolve(current),
+                        "en"));
             assertEquals("Winner: Human 1", summary(panel));
         });
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void rejectsNullViewOrResult(boolean nullView) throws InterruptedException, InvocationTargetException {
+    void rejectsNullViewOrResult(boolean nullView) throws InterruptedException,
+            InvocationTargetException {
         onEdt(() -> {
             GameState state = state("hand-a", "p", Kind.SINGLE);
             ShowdownPanel panel = new ShowdownPanel();
@@ -153,7 +160,8 @@ class ShowdownPanelTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "fr-FR"})
-    void rejectsUnsupportedLanguageWithoutReplacingTheDisplay(String language) throws InterruptedException, InvocationTargetException {
+    void rejectsUnsupportedLanguageWithoutReplacingTheDisplay(String language)
+            throws InterruptedException, InvocationTargetException {
         onEdt(() -> {
             GameState state = state("hand-a", "p", Kind.SINGLE);
             ShowdownPanel panel = new ShowdownPanel();
@@ -173,7 +181,9 @@ class ShowdownPanelTest {
         if (kind == Kind.TWO_WAY) hands[1] = "AS AC";
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
-            PlayerStatus status = kind == Kind.UNCONTESTED && seat != 5 ? PlayerStatus.FOLDED : PlayerStatus.ACTIVE;
+            PlayerStatus status =
+                    kind == Kind.UNCONTESTED && seat != 5
+                        ? PlayerStatus.FOLDED : PlayerStatus.ACTIVE;
             PlayerType type = seat < 2 ? PlayerType.HUMAN : PlayerType.BOT;
             players.add(new PlayerState(new Player(prefix + seat, seat, type, 990),
                     status, cards(hands[seat]), 0, 10));
@@ -182,24 +192,33 @@ class ShowdownPanelTest {
                 : cards(kind == Kind.SIX_WAY ? "AC KC QC JC TC" : "2C 3D 4H 8S 9C");
         GamePhase phase = kind == Kind.UNCONTESTED ? GamePhase.PREFLOP : GamePhase.SHOWDOWN;
         return GameState.create(new GameConfig(), handId, phase, players,
-                new SeatOrder(players).positionsFor(0), java.util.Optional.empty(), board, List.of(),
+                new SeatOrder(players).positionsFor(0), java.util.Optional.empty(), board,
+                    List.of(),
                 new BettingProgress(0, 20, Set.of(), Set.of()));
     }
 
     private static List<Card> cards(String text) {
         List<Card> cards = new ArrayList<>();
         for (String token : text.split(" ")) {
-            cards.add(new Card(Rank.values()["23456789TJQKA".indexOf(token.charAt(0))],
-                    Suit.values()["CDHS".indexOf(token.charAt(1))]));
+            Rank rank = Rank.values()["23456789TJQKA".indexOf(token.charAt(0))];
+            Suit suit = Suit.values()["CDHS".indexOf(token.charAt(1))];
+            cards.add(new Card(rank, suit));
         }
         return List.copyOf(cards);
     }
 
-    private static String summary(ShowdownPanel panel) { return find(panel, "resultSummary", JTextArea.class).getText(); }
-    private static String label(ShowdownPanel panel, String name) { return find(panel, name, JLabel.class).getText(); }
+    private static String summary(ShowdownPanel panel) {
+        return find(panel, "resultSummary", JTextArea.class).getText();
+    }
+    private static String label(ShowdownPanel panel, String name) {
+        return find(panel, name, JLabel.class).getText();
+    }
 
-    private static void onEdt(Runnable action) throws InterruptedException, InvocationTargetException {
-        try { SwingUtilities.invokeAndWait(action); }
+    private static void onEdt(Runnable action) throws InterruptedException,
+            InvocationTargetException {
+        try {
+            SwingUtilities.invokeAndWait(action);
+        }
         catch (InvocationTargetException failure) {
             Throwable cause = failure.getCause();
             if (cause instanceof AssertionError) throw (AssertionError) cause;

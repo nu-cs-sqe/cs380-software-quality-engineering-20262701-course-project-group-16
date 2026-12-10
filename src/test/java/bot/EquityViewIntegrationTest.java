@@ -22,7 +22,8 @@ class EquityViewIntegrationTest {
                 .collect(Collectors.toList()), request.getOpponents());
         assertEquals(pots, request.getPots());
         assertEquals(1, request.getSimulations());
-        assertTrue(view.getPlayers().subList(1, 6).stream().allMatch(p -> p.getHoleCards().isEmpty()));
+        assertTrue(view.getPlayers().subList(1,
+                6).stream().allMatch(p -> p.getHoleCards().isEmpty()));
     }
     @Test
     void evC02RetainsAllInsAndExcludesFoldedAndEliminatedSeats() {
@@ -35,13 +36,15 @@ class EquityViewIntegrationTest {
         assertEquals("p1", allIn.getHeroId());
         assertEquals(List.of("p0", "p4", "p5"), allIn.getOpponents());
         for (String inactive : List.of("p2", "p3")) {
-            assertThrows(IllegalArgumentException.class, () -> EquityRequest.fromView(state.viewFor(inactive),
+            assertThrows(IllegalArgumentException.class,
+                    () -> EquityRequest.fromView(state.viewFor(inactive),
                     List.of(new EquityPot("only", 1, Set.of(inactive))), 1));
         }
     }
     @Test
     void evC03HiddenCardAndDeckChangesCannotAffectSeededEstimates() {
-        GameState state = new GameInitializer(new GameConfig(), new Random(1), new Random(2)).start(1);
+        GameState state = new GameInitializer(new GameConfig(), new Random(1),
+                new Random(2)).start(1);
         List<PlayerState> changed = new ArrayList<>(state.getPlayerStates());
         for (int seat = 1; seat <= 2; seat++) {
             PlayerState old = changed.get(seat);
@@ -55,8 +58,10 @@ class EquityViewIntegrationTest {
                 changed, state.getPositions(), state.getCurrentActorId(),
                 state.getCommunityCards(), reversed, state.getBettingProgress());
         String hero = state.getPlayers().get(0).getId();
-        EquityRequest first = EquityRequest.fromView(state.viewFor(hero), pots(state.viewFor(hero)), 5);
-        EquityRequest second = EquityRequest.fromView(altered.viewFor(hero), pots(altered.viewFor(hero)), 5);
+        EquityRequest first = EquityRequest.fromView(state.viewFor(hero),
+                pots(state.viewFor(hero)), 5);
+        EquityRequest second = EquityRequest.fromView(altered.viewFor(hero),
+                pots(altered.viewFor(hero)), 5);
         assertEquals(first.getHoleCards(), second.getHoleCards());
         assertEquals(first.getBoard(), second.getBoard());
         assertEquals(first.getOpponents(), second.getOpponents());
@@ -89,7 +94,8 @@ class EquityViewIntegrationTest {
         }
         Set<String> pending = Set.of("p0", "p4", "p5");
         return GameState.create(new GameConfig(), "mixed", GamePhase.PREFLOP, players,
-                new HandPositions(0, 1, 2), java.util.Optional.of("p0"), List.of(), cards.subList(next, 52),
+                new HandPositions(0, 1, 2), java.util.Optional.of("p0"), List.of(),
+                    cards.subList(next, 52),
                 new BettingProgress(100, 20, pending, pending));
     }
 }

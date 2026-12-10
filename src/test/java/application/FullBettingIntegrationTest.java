@@ -40,7 +40,8 @@ class FullBettingIntegrationTest {
         act(session, ActionType.CALL, 0); // seat0
         assertEquals(1480, view(session).getPot());
         assertEquals(4, session.getResult().orElseThrow().getWinnerIds().size());
-        assertTrue(session.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 0));
+        assertTrue(session.getStatistics().values().stream()
+                .allMatch(s -> s.getHandsPlayed() == 0));
         session.settleHand();
         for (int seat : new int[]{0, 1, 3, 5}) {
             assertEquals(1090, view(session).getPlayers().get(seat).getChipStack());
@@ -85,13 +86,18 @@ class FullBettingIntegrationTest {
     private static SetupSession started() {
         Random dealer = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         Random deck = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return bound - 1; }
+            @Override public int nextInt(int bound) {
+                return bound - 1;
+            }
         };
-        SetupSession session = new SetupSession(new GameInitializer(new GameConfig(), dealer, deck));
+        SetupSession session =
+                new SetupSession(new GameInitializer(new GameConfig(), dealer, deck));
         session.start(6);
         return session;
     }
@@ -106,7 +112,9 @@ class FullBettingIntegrationTest {
         return stats(session, seat).getRates().get(column);
     }
 
-    private static SetupView view(SetupSession session) { return session.getView().orElseThrow(); }
+    private static SetupView view(SetupSession session) {
+        return session.getView().orElseThrow();
+    }
 
     private static void respond(SetupSession session) {
         act(session, session.getAvailableActions().contains(ActionType.CALL)

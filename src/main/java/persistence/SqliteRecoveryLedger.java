@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Successful recovery claims and their history, written inside the caller's transaction. */
@@ -75,8 +76,9 @@ final class SqliteRecoveryLedger {
         }
     }
 
-    static void readHistory(Connection connection, String profileId, List<ChipHistoryEntry> entries)
+    static List<ChipHistoryEntry> readHistory(Connection connection, String profileId)
             throws SQLException {
+        List<ChipHistoryEntry> entries = new ArrayList<>();
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT claimed_at, reward, balance FROM recovery_claims "
                 + "WHERE profile_id = ? ORDER BY rowid DESC")) {
@@ -85,10 +87,12 @@ final class SqliteRecoveryLedger {
                 while (rows.next()) {
                     Instant time = Instant.parse(
                             SqliteProfileRepository.requiredText(rows, "claimed_at"));
-                    entries.add(new ChipHistoryEntry(time, rows.getLong("reward"),
-                            rows.getLong("balance")));
+                    long reward = rows.getLong("reward");
+                    long balance = rows.getLong("balance");
+                    entries.add(new ChipHistoryEntry(time, reward, balance));
                 }
             }
         }
+        return entries;
     }
 }

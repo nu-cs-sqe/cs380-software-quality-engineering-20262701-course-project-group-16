@@ -16,10 +16,12 @@ class FullBettingTest {
         "TURN,19,false", "TURN,20,true", "TURN,21,true", "TURN,960,true", "TURN,961,false",
         "RIVER,19,false", "RIVER,20,true", "RIVER,21,true", "RIVER,960,true", "RIVER,961,false"})
     void openingBetsRespectMinimumAndStackBoundaries(GamePhase phase, long target, boolean legal) {
-        GameState before = PostflopFixtures.build(PostflopFixtures.street(phase), new BettingHistory());
+        GameState before = PostflopFixtures.build(PostflopFixtures.street(phase),
+                new BettingHistory());
         List<Object> original = PostflopFixtures.snapshot(before);
         if (!legal) {
-            assertThrows(IllegalArgumentException.class, () -> money(before, ActionType.BET, target));
+            assertThrows(IllegalArgumentException.class,
+                    () -> money(before, ActionType.BET, target));
         } else {
             BettingResult result = money(before, ActionType.BET, target);
             assertEquals(target, result.getAcceptedAction().getChipsAdded());
@@ -44,7 +46,8 @@ class FullBettingTest {
         GameState before = facingSixty(phase);
         List<Object> original = PostflopFixtures.snapshot(before);
         if (!legal) {
-            assertThrows(IllegalArgumentException.class, () -> money(before, ActionType.RAISE, target));
+            assertThrows(IllegalArgumentException.class,
+                    () -> money(before, ActionType.RAISE, target));
         } else {
             BettingResult result = money(before, ActionType.RAISE, target);
             assertEquals(target - 10, result.getAcceptedAction().getChipsAdded());
@@ -68,8 +71,10 @@ class FullBettingTest {
         assertEquals(40, call.getState().getLastFullRaiseSize());
         assertEquals(ResolvedActionType.CALL, call.getAcceptedAction().getType());
         assertEquals(PlayerStatus.FOLDED, engine.apply(before, request(before, ActionType.FOLD))
-                .getState().getPlayerStates().get(before.getCurrentActorSeat().orElseThrow()).getStatus());
-        assertThrows(IllegalArgumentException.class, () -> engine.apply(before, request(before, ActionType.CHECK)));
+                .getState().getPlayerStates().get(before.getCurrentActorSeat()
+                    .orElseThrow()).getStatus());
+        assertThrows(IllegalArgumentException.class,
+                () -> engine.apply(before, request(before, ActionType.CHECK)));
     }
 
     @Test
@@ -82,7 +87,8 @@ class FullBettingTest {
         assertEquals(expected, bet.getBettingProgress().getPlayersAllowedToRaise());
         assertEquals(3, bet.getCurrentActorSeat().orElseThrow());
         GameState raised = money(bet, ActionType.RAISE, 40).getState();
-        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"), raised.getBettingProgress().getPlayersToAct());
+        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"),
+                raised.getBettingProgress().getPlayersToAct());
         assertEquals(20, raised.getLastFullRaiseSize());
         assertEquals(6000, raised.getTotalChips());
     }
@@ -96,8 +102,11 @@ class FullBettingTest {
         for (int index = 0; index < kinds.length; index++) {
             String actor = state.getCurrentActorId().orElseThrow();
             BettingResult result = money(state, ActionType.RAISE, 40 + index * 20);
-            assertEquals(kinds[index], result.getAcceptedAction().getStatsContext().getPreflopRaiseType());
-            assertEquals(actor, result.getState().getBettingHistory().getFinalPreflopAggressorId().orElseThrow());
+            assertEquals(kinds[index],
+                    result.getAcceptedAction().getStatsContext().getPreflopRaiseType());
+            assertEquals(actor,
+                    result.getState().getBettingHistory().getFinalPreflopAggressorId()
+                        .orElseThrow());
             state = result.getState();
         }
     }
@@ -108,12 +117,15 @@ class FullBettingTest {
         assertThrows(IllegalArgumentException.class, () -> money(unopened, ActionType.RAISE, 40));
         GameState facing = facingSixty(GamePhase.FLOP);
         assertThrows(IllegalArgumentException.class, () -> money(facing, ActionType.BET, 100));
-        assertThrows(IllegalArgumentException.class, () -> money(preflop().build(), ActionType.BET, 40));
+        assertThrows(IllegalArgumentException.class,
+                () -> money(preflop().build(), ActionType.BET, 40));
         FoundationFixtures.Fixture denied = PostflopFixtures.street(GamePhase.FLOP);
         denied.betting = new BettingProgress(0, 20, FoundationFixtures.allIds(), Set.of());
-        assertThrows(IllegalArgumentException.class, () -> money(denied.build(), ActionType.BET, 20));
+        assertThrows(IllegalArgumentException.class,
+                () -> money(denied.build(), ActionType.BET, 20));
         FoundationFixtures.Fixture lone = PostflopFixtures.street(GamePhase.FLOP);
-        for (int seat : new int[]{0, 2, 3, 4, 5}) lone.player(seat, 960, PlayerStatus.FOLDED, 0, 40);
+        for (int seat : new int[]{0, 2, 3, 4, 5}) lone.player(seat, 960, PlayerStatus.FOLDED,
+                0, 40);
         lone.betting = new BettingProgress(0, 20, Set.of("p1"), Set.of("p1"));
         assertThrows(IllegalArgumentException.class, () -> money(lone.build(), ActionType.BET, 20));
         assertEquals(240, unopened.getPot());
@@ -136,7 +148,8 @@ class FullBettingTest {
         PostflopFixtures.contribution(fixture, 0, 60);
         fixture.player(1, 20, PlayerStatus.ACTIVE, 10, 50);
         fixture.player(4, 1890, PlayerStatus.ACTIVE, 0, 40);
-        fixture.betting = new BettingProgress(60, 40, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(60, 40, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState before = fixture.build();
         BettingResult called = engine.apply(before, request(before, ActionType.CALL));
         assertEquals(20, called.getAcceptedAction().getChipsAdded());
@@ -147,7 +160,8 @@ class FullBettingTest {
 
     @Test
     void anOpeningBetChangesTheFollowingMinimumRaise() {
-        GameState bet = money(PostflopFixtures.street(GamePhase.TURN).build(), ActionType.BET, 60).getState();
+        GameState bet = money(PostflopFixtures.street(GamePhase.TURN).build(), ActionType.BET,
+                60).getState();
         assertThrows(IllegalArgumentException.class, () -> money(bet, ActionType.RAISE, 119));
         GameState raised = money(bet, ActionType.RAISE, 120).getState();
         assertEquals(60, raised.getLastFullRaiseSize());
@@ -162,10 +176,12 @@ class FullBettingTest {
         fixture.player(0, 940, PlayerStatus.ACTIVE, 60, 60);
         fixture.player(3, stack, PlayerStatus.ACTIVE, 10, 10);
         fixture.player(4, 1990 - stack, PlayerStatus.ACTIVE, 0, 0);
-        fixture.betting = new BettingProgress(60, 40, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(60, 40, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState before = PostflopFixtures.build(fixture, new BettingHistory("p0", 0));
         BettingResult result = engine.apply(before, request(before, ActionType.CALL));
-        assertEquals(opportunity, result.getAcceptedAction().getStatsContext().hasThreeBetOpportunity());
+        assertEquals(opportunity,
+                result.getAcceptedAction().getStatsContext().hasThreeBetOpportunity());
         assertEquals(50, result.getAcceptedAction().getChipsAdded());
         assertEquals(6000, result.getState().getTotalChips());
     }
@@ -176,14 +192,16 @@ class FullBettingTest {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(GamePhase.FLOP);
         fixture.player(1, stack, PlayerStatus.ACTIVE, 0, 40);
         fixture.player(4, 1920 - stack, PlayerStatus.ACTIVE, 0, 40);
-        fixture.betting = new BettingProgress(0, 40, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(0, 40, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState before = PostflopFixtures.build(fixture, new BettingHistory("p1", 0));
         assertTrue(engine.apply(before, request(before, ActionType.CHECK))
                 .getAcceptedAction().getStatsContext().hasFlopCBetOpportunity());
         if (fullBet) {
             BettingResult result = money(before, ActionType.BET, stack);
             assertEquals(stack, result.getState().getLastFullRaiseSize());
-            assertEquals(stack, result.getState().getBettingHistory().getFlopCBetAmount().orElseThrow());
+            assertEquals(stack,
+                    result.getState().getBettingHistory().getFlopCBetAmount().orElseThrow());
         } else {
             assertTrue(money(before, ActionType.BET, stack).getAcceptedAction().becameAllIn());
         }
@@ -207,7 +225,8 @@ class FullBettingTest {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(GamePhase.FLOP);
         PostflopFixtures.contribution(fixture, 0, 20);
         PostflopFixtures.contribution(fixture, 1, 20);
-        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         GameState matched = PostflopFixtures.build(fixture, new BettingHistory("p0", 20));
         assertFalse(engine.apply(matched, request(matched, ActionType.CHECK))
                 .getAcceptedAction().getStatsContext().hasFacedFlopCBetOpportunity());
@@ -224,17 +243,20 @@ class FullBettingTest {
         fixture.player(2, 0, PlayerStatus.ALL_IN, 15, 15);
         fixture.player(4, 0, PlayerStatus.ELIMINATED, 0, 0);
         fixture.player(5, 0, PlayerStatus.ELIMINATED, 0, 0);
-        fixture.betting = new BettingProgress(20, 20, Set.of("p0", "p1", "p3"), Set.of("p0", "p1", "p3"));
+        fixture.betting = new BettingProgress(20, 20, Set.of("p0", "p1", "p3"),
+                Set.of("p0", "p1", "p3"));
         GameState before = fixture.build();
         GameState after = engine.apply(before, request(before, ActionType.FOLD)).getState();
         assertEquals(20, after.getCurrentBet());
         assertEquals(0, after.getCurrentActorSeat().orElseThrow());
-        assertEquals(20, engine.apply(after, request(after, ActionType.CALL)).getAcceptedAction().getChipsAdded());
+        assertEquals(20, engine.apply(after,
+                request(after, ActionType.CALL)).getAcceptedAction().getChipsAdded());
         GameState lone = engine.apply(after, request(after, ActionType.FOLD)).getState();
         assertEquals(15, lone.getCurrentBet());
         assertEquals(Set.of("p1"), lone.getBettingProgress().getPlayersToAct());
         assertTrue(lone.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
-        assertEquals(5, engine.apply(lone, request(lone, ActionType.CALL)).getAcceptedAction().getChipsAdded());
+        assertEquals(5, engine.apply(lone,
+                request(lone, ActionType.CALL)).getAcceptedAction().getChipsAdded());
         assertEquals(6000, lone.getTotalChips());
     }
 
@@ -242,7 +264,8 @@ class FullBettingTest {
     void closingTheFinalDecisionClearsIndependentRaiseRights() {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(GamePhase.TURN);
         fixture.betting = new BettingProgress(0, 20, Set.of("p1"), Set.of("p0", "p1"));
-        GameState after = engine.apply(fixture.build(), new ActionRequest("p1", ActionType.CHECK)).getState();
+        GameState after = engine.apply(fixture.build(),
+                new ActionRequest("p1", ActionType.CHECK)).getState();
         assertTrue(after.getCurrentActorId().isEmpty());
         assertTrue(after.getBettingProgress().getPlayersToAct().isEmpty());
         assertTrue(after.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
@@ -250,7 +273,8 @@ class FullBettingTest {
     }
 
     private BettingResult money(GameState state, ActionType type, long target) {
-        return engine.apply(state, new ActionRequest(state.getCurrentActorId().orElseThrow(), type, target));
+        return engine.apply(state,
+                new ActionRequest(state.getCurrentActorId().orElseThrow(), type, target));
     }
 
     private static ActionRequest request(GameState state, ActionType type) {
@@ -262,12 +286,14 @@ class FullBettingTest {
         fixture.deal();
         fixture.player(1, 990, PlayerStatus.ACTIVE, 10, 10);
         fixture.player(2, 980, PlayerStatus.ACTIVE, 20, 20);
-        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         return fixture;
     }
 
     private static GameState facingSixty(GamePhase phase) {
-        FoundationFixtures.Fixture fixture = phase == GamePhase.PREFLOP ? preflop() : PostflopFixtures.street(phase);
+        FoundationFixtures.Fixture fixture =
+                phase == GamePhase.PREFLOP ? preflop() : PostflopFixtures.street(phase);
         int actor = phase == GamePhase.PREFLOP ? 3 : 1;
         if (phase == GamePhase.PREFLOP) {
             fixture.player(0, 940, PlayerStatus.ACTIVE, 60, 60);
@@ -276,7 +302,8 @@ class FullBettingTest {
             PostflopFixtures.contribution(fixture, 0, 60);
             PostflopFixtures.contribution(fixture, actor, 10);
         }
-        fixture.betting = new BettingProgress(60, 40, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+        fixture.betting = new BettingProgress(60, 40, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
         return PostflopFixtures.build(fixture, new BettingHistory("p0", 0));
     }
 }

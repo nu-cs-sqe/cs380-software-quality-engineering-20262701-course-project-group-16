@@ -46,7 +46,8 @@ class ShowdownIntegrationTest {
         assertBoundary(initial, showdown, result);
     }
 
-    private static void assertBoundary(GameState initial, GameState showdown, ShowdownResult result) {
+    private static void assertBoundary(GameState initial, GameState showdown,
+            ShowdownResult result) {
         assertFalse(result.isUncontested());
         assertEquals(ShowdownResult.Status.AWAITING_SETTLEMENT, result.getStatus());
         assertEquals(initial.getHandId(), result.getHandId());
@@ -72,16 +73,21 @@ class ShowdownIntegrationTest {
     }
 
     private static GameInitializer initializer() {
-        return new GameInitializer(new GameConfig(), new FirstChoiceRandom(), new LastChoiceRandom());
+        return new GameInitializer(new GameConfig(), new FirstChoiceRandom(),
+                new LastChoiceRandom());
     }
 
     private static final class FirstChoiceRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return 0; }
+        @Override public int nextInt(int bound) {
+            return 0;
+        }
     }
 
     private static final class LastChoiceRandom extends Random {
         private static final long serialVersionUID = 1L;
-        @Override public int nextInt(int bound) { return bound - 1; }
+        @Override public int nextInt(int bound) {
+            return bound - 1;
+        }
     }
 }

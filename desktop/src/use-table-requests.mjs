@@ -38,29 +38,33 @@ export function useTableRequests({
     setSnapshot(latest.current);
   }, [clearPrivate, onTurnChanged]);
 
-  const conceal = useCallback((lockOwner = true) => {
-    const shouldHide = lockOwner && (!soloAccount || privatePending.current);
+  const concealLocally = useCallback(() => {
     flushSync(() => {
       clearPrivate();
       onConcealed(latest.current);
     });
-    if (shouldHide) {
-      const hidden = api.current.request('hide');
-      const pending = hidden.then(response => {
-        if (hiding.current === pending && sameTurn(latest.current, response)) adopt(response);
-      }).catch(() => {
-        if (mounted.current && hiding.current === pending) {
-          setFailure('hide');
-        }
-      });
-      hiding.current = pending;
-    }
-  }, [adopt, clearPrivate, onConcealed, soloAccount]);
+  }, [clearPrivate, onConcealed]);
+
+  const concealAndLockOwnerIfRequired = useCallback(() => {
+    const shouldHide = !soloAccount || privatePending.current;
+    concealLocally();
+    if (!shouldHide) return;
+
+    const hidden = api.current.request('hide');
+    const pending = hidden.then(response => {
+      if (hiding.current === pending && sameTurn(latest.current, response)) adopt(response);
+    }).catch(() => {
+      if (mounted.current && hiding.current === pending) {
+        setFailure('hide');
+      }
+    });
+    hiding.current = pending;
+  }, [adopt, concealLocally, soloAccount]);
 
   useEffect(() => {
     mounted.current = true;
-    const focusLost = () => conceal();
-    const visibility = () => { if (document.hidden) conceal(); };
+    const focusLost = concealAndLockOwnerIfRequired;
+    const visibility = () => { if (document.hidden) concealAndLockOwnerIfRequired(); };
     window.addEventListener('table-conceal', focusLost);
     window.addEventListener('blur', focusLost);
     document.addEventListener('visibilitychange', visibility);
@@ -72,16 +76,16 @@ export function useTableRequests({
       document.removeEventListener('visibilitychange', visibility);
       if (privatePending.current) void api.current.request('hide').catch(() => {});
     };
-  }, [conceal]);
+  }, [concealAndLockOwnerIfRequired]);
 
   useEffect(() => {
     if (!privateHand) return;
     const { ticket, expiresAt } = privateHand;
     const timer = setTimeout(() => {
-      if (gate.current.accepts(ticket, latest.current)) conceal();
+      if (gate.current.accepts(ticket, latest.current)) concealAndLockOwnerIfRequired();
     }, Math.max(0, expiresAt - performance.now()));
     return () => clearTimeout(timer);
-  }, [conceal, privateHand]);
+  }, [concealAndLockOwnerIfRequired, privateHand]);
 
   const refresh = useCallback(async () => {
     const observed = latest.current;
@@ -100,14 +104,14 @@ export function useTableRequests({
     // Count the time spent in transit against the display period.
     const expiresAt = requestedAt + response.validForMillis;
     if (!Number.isFinite(expiresAt) || expiresAt <= performance.now()) {
-      conceal();
+      concealAndLockOwnerIfRequired();
       return false;
     }
     adopt(response);
     setPrivateHand({ cards: response.hole, ticket, expiresAt });
     onRevealed();
     return true;
-  }, [adopt, conceal, onRevealed]);
+  }, [adopt, concealAndLockOwnerIfRequired, onRevealed]);
 
   const applyResponse = useCallback((op, ticket, response, requestedAt) => {
     if (op === 'end') {
@@ -173,8 +177,8 @@ export function useTableRequests({
   }, [execute]);
 
   return {
-    snapshot, hole: privateHand?.cards ?? [], busy, failure, failedSaveHand, conceal, execute,
-    refresh, attemptSettlement,
+    snapshot, hole: privateHand?.cards ?? [], busy, failure, failedSaveHand,
+    concealLocally, concealAndLockOwnerIfRequired, execute, refresh, attemptSettlement,
     dismissFailure: () => setFailure(undefined),
   };
 }

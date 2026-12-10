@@ -54,8 +54,10 @@ class FileProfileRepositoryTest {
         List<StoredProfile> restored = new FileProfileRepository(directory).load();
         assertEquals(3, restored.size());
         for (int index = 0; index < profiles.size(); index++) {
-            assertEquals(profiles.get(index).getProfile().getProfileId(), restored.get(index).getProfile().getProfileId());
-            assertEquals(profiles.get(index).getProfile().getDisplayName(), restored.get(index).getProfile().getDisplayName());
+            assertEquals(profiles.get(index).getProfile().getProfileId(),
+                    restored.get(index).getProfile().getProfileId());
+            assertEquals(profiles.get(index).getProfile().getDisplayName(),
+                    restored.get(index).getProfile().getDisplayName());
         }
         assertThrows(UnsupportedOperationException.class,
                 () -> restored.add(stored("extra", "Extra")));
@@ -199,7 +201,9 @@ class FileProfileRepositoryTest {
         return new StoredProfile(new PlayerProfile(id, name), new PasswordHash(SALT, HASH));
     }
 
-    private Path catalog() { return temporary.resolve("profiles.properties"); }
+    private Path catalog() {
+        return temporary.resolve("profiles.properties");
+    }
 
     private static String header(int count) {
         StringBuilder result = new StringBuilder("formatVersion=2\nprofileCount=" + count + "\n");

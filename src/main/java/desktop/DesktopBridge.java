@@ -78,9 +78,9 @@ final class DesktopBridge {
             case "profiles":
                 return accounts.list();
             case "register":
-                return accounts.authenticate(request, true);
+                return accounts.register(request);
             case "login":
-                return accounts.authenticate(request, false);
+                return accounts.login(request);
             case "overview":
                 return accounts.overview(accounts.require(request.text("id")));
             case "logout":

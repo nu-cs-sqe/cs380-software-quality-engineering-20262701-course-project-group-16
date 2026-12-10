@@ -149,7 +149,9 @@ public final class PlayStats {
         }
         validateCompletion(sawFlop, reachedShowdown, contestedShowdownPayout, uncalledBetRefund);
         long[] delta = summarizeHand(sawFlop, reachedShowdown, contestedShowdownPayout);
-        commitCompletedHand(activeId, addToLifetimeTotals(delta));
+        long[] totalsAfterHand = addToLifetimeTotals(delta);
+
+        commitCompletedHand(activeId, totalsAfterHand);
     }
 
     private long[] addToLifetimeTotals(long[] delta) {
