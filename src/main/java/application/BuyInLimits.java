@@ -23,10 +23,13 @@ public final class BuyInLimits {
             throw new IllegalArgumentException("Choose a buy-in for each selected account only.");
         }
         choices.forEach((id, amount) -> requireAmount(amount, balances.get(id)));
-        long outside = choices.entrySet().stream()
-                .mapToLong(entry -> balances.get(entry.getKey()) - entry.getValue())
+        long largestUnreservedBalance = choices.entrySet().stream()
+                .mapToLong(choice -> balances.get(choice.getKey()) - choice.getValue())
                 .max().orElse(0);
-        if (openingTotal(choices) > FundingCapacity.ceilingForOutsideChips(outside)) {
+        long openingTableTotal = openingTotal(choices);
+        long safeTableCeiling =
+                FundingCapacity.ceilingForOutsideChips(largestUnreservedBalance);
+        if (openingTableTotal > safeTableCeiling) {
             throw new IllegalArgumentException("Funding needs room for winnings and replacements.");
         }
     }
@@ -45,7 +48,8 @@ public final class BuyInLimits {
     /** Validates a chosen buy-in against the current account balance. */
     public static void requireAmount(long amount, long balance) {
         if (amount < MINIMUM || amount > balance) {
-            throw new IllegalArgumentException("Buy-in must be at least 400 and fit the balance.");
+            throw new IllegalArgumentException(
+                    "Buy-in must be at least " + MINIMUM + " and fit the balance.");
         }
     }
 }

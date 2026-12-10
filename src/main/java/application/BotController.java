@@ -5,7 +5,6 @@ import java.util.Optional;
 
 /** Owner-thread live-turn coordinator; the worker never accesses the session. */
 public final class BotController implements AutoCloseable {
-    private static final int SIMULATIONS = 512;
     private final BotSession session;
     private final BotScheduler scheduler;
     private final Runnable changed;
@@ -36,7 +35,7 @@ public final class BotController implements AutoCloseable {
         Optional<BotTurn> turn;
         try {
             session.playDepartureTurns();
-            turn = session.getBotTurn(SIMULATIONS);
+            turn = session.getBotTurn(BotComputer.DEFAULT_LIVE_EQUITY_TRIALS);
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             showFailure(BotFailure.FAILED);
             return;

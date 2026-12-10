@@ -21,6 +21,7 @@ import java.util.function.DoubleSupplier;
 
 /** Worker-confined calculation; it has no session or Swing reference. */
 public final class BotComputer {
+    public static final int DEFAULT_LIVE_EQUITY_TRIALS = 512;
     private final BiFunction<EquityRequest, BooleanSupplier, EquityEstimate> estimate;
     private final DoubleSupplier random;
 

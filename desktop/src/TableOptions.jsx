@@ -1,6 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Recovery from './Recovery.jsx';
-import { chipText, remainingHumans, validTarget } from './table-state.mjs';
+import { chipText, MAX_CHIP_DIGITS, remainingHumans, validTarget } from './table-state.mjs';
+
+const BALANCE_FIELDS = [
+  ['tableChips', 'tableChips'],
+  ['wallet', 'available'],
+  ['balance', 'balance'],
+  ['sessionNet', 'net'],
+];
+
+function hasTopUpRange(funds) {
+  return BigInt(funds.max) >= BigInt(funds.min);
+}
 
 export default function TableOptions({ game, copy, lang, request, execute, refresh, close, busy, error, initialPage }) {
   const dialog = useRef();
@@ -52,15 +63,25 @@ export default function TableOptions({ game, copy, lang, request, execute, refre
     </>}
     {page === 'funds' && person && <>
       <h2>{person.name}</h2>
-      {funds && <dl className="rr-funds">{['tableChips', 'wallet', 'balance', 'sessionNet'].map((label, i) =>
-        <div key={label}><dt>{copy[label]}</dt><dd>{chipText(funds[['tableChips', 'available', 'balance', 'net'][i]], lang)}</dd></div>)}</dl>}
+      {funds && <dl className="rr-funds">
+        {BALANCE_FIELDS.map(([labelKey, fundField]) => (
+          <div key={labelKey}>
+            <dt>{copy[labelKey]}</dt>
+            <dd>{chipText(funds[fundField], lang)}</dd>
+          </div>
+        ))}
+      </dl>}
       {game.paid && funds && <>
         {funds.needsRecovery && <p>{copy.needsRecovery}</p>}
         {funds.needsTopUp && <p>{copy.needsTopUp}</p>}
-        {BigInt(funds.max) >= BigInt(funds.min) && <form className="rr-topup" onSubmit={event => {
-          event.preventDefault(); if (validTarget(amount, funds.min, funds.max)) changeSeat('topup', { amount: BigInt(amount).toString() });
+        {hasTopUpRange(funds) && <form className="rr-topup" onSubmit={event => {
+          event.preventDefault();
+          if (validTarget(amount, funds.min, funds.max)) {
+            const topUpChips = BigInt(amount).toString();
+            changeSeat('topup', { amount: topUpChips });
+          }
         }}>
-          <label>{copy.amount}<input inputMode="numeric" maxLength={19} value={amount}
+          <label>{copy.amount}<input inputMode="numeric" maxLength={MAX_CHIP_DIGITS} value={amount}
             onChange={event => setAmount(event.target.value)} /></label>
           <small>{copy.limits(chipText(funds.min, lang), chipText(funds.max, lang))}</small>
           <button type="submit" className="rr-primary" disabled={busy || !validTarget(amount, funds.min, funds.max)}>{copy.topup}</button>

@@ -84,14 +84,22 @@ public final class PotSettlement {
         long amount = layer.getAmount();
         List<PlayerState> winners = winners(state, eligible);
         // Odd chips go clockwise from the seat immediately left of the dealer.
-        winners.sort(Comparator.comparingInt(player -> Math.floorMod(
-                player.getPlayer().getSeat() - state.getDealerSeat() - 1, GameConfig.SEAT_COUNT)));
+        winners.sort(Comparator.comparingInt(player -> {
+            int winnerSeat = player.getPlayer().getSeat();
+            int firstPayoutSeat = state.getDealerSeat() + 1;
+            int offsetFromFirstPayoutSeat = winnerSeat - firstPayoutSeat;
+            return Math.floorMod(offsetFromFirstPayoutSeat, GameConfig.SEAT_COUNT);
+        }));
+        int winnerCount = winners.size();
+        long equalShare = amount / winnerCount;
+        long oddChipCount = amount % winnerCount;
         for (int index = 0; index < winners.size(); index++) {
-            long share = amount / winners.size() + (index < amount % winners.size() ? 1 : 0);
-            shares.put(winners.get(index).getPlayer().getId(), share);
-            add(payouts, winners.get(index), share);
+            PlayerState winner = winners.get(index);
+            long share = equalShare + (index < oddChipCount ? 1 : 0);
+            shares.put(winner.getPlayer().getId(), share);
+            add(payouts, winner, share);
             if (layer.getEligiblePlayers().size() > 1) {
-                add(contested, winners.get(index), share);
+                add(contested, winner, share);
             }
         }
         return Map.copyOf(shares);
@@ -146,8 +154,10 @@ public final class PotSettlement {
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState state : before.getPlayerStates()) {
             Player old = state.getPlayer();
-            long chips = Math.addExact(old.getChipStack(),
-                    Math.addExact(payouts.get(old.getId()), refunds.get(old.getId())));
+            long stackBeforeAward = old.getChipStack();
+            long chipsCredited = Math.addExact(
+                    payouts.get(old.getId()), refunds.get(old.getId()));
+            long chips = Math.addExact(stackBeforeAward, chipsCredited);
             Player paid = new Player(old.getId(), old.getSeat(), old.getType(), chips);
             PlayerStatus status = paidStatus(state, chips);
             players.add(new PlayerState(paid, status,

@@ -3,6 +3,7 @@ package application;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -38,7 +39,9 @@ public final class RecoveryService {
             return RecoveryOutcome.WRONG_ANSWERS;
         }
         Instant now = clock.instant();
-        return store.grantRecovery(profile.getProfile().getProfileId(), challenge.getId(),
-                now.atZone(clock.getZone()).toLocalDate(), now);
+        String accountId = profile.getProfile().getProfileId();
+        String challengeId = challenge.getId();
+        LocalDate rewardDate = now.atZone(clock.getZone()).toLocalDate();
+        return store.grantRecovery(accountId, challengeId, rewardDate, now);
     }
 }

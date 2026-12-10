@@ -16,9 +16,12 @@ class PotLayoutTest {
         assertEquals(Set.of("p1", "p2"), layout.getLayers().get(1).getEligiblePlayers());
         assertEquals(10, layout.getRefunds().get("p2"));
         assertEquals(6, layout.getRefunds().size());
-        assertEquals(state.getPot(), layout.getLayers().stream()
-                .mapToLong(PotLayout.Layer::getAmount).sum()
-                + layout.getRefunds().values().stream().mapToLong(Long::longValue).sum());
+        long originalPot = state.getPot();
+        long awardableChips = layout.getLayers().stream()
+                .mapToLong(PotLayout.Layer::getAmount).sum();
+        long refundedChips = layout.getRefunds().values().stream()
+                .mapToLong(Long::longValue).sum();
+        assertEquals(originalPot, awardableChips + refundedChips);
         assertEquals(60, state.getPot());
         assertThrows(UnsupportedOperationException.class, () -> layout.getLayers().clear());
         assertThrows(UnsupportedOperationException.class, () -> layout.getRefunds().clear());

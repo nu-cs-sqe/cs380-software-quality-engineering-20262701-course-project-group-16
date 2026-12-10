@@ -15,6 +15,8 @@ import javax.crypto.spec.PBEKeySpec;
 
 /** PBKDF2-HMAC-SHA256: 600,000 iterations, independent 16-byte salts and 256-bit output. */
 public final class Pbkdf2PasswordHasher implements PasswordHasher {
+    private static final int PBKDF2_ITERATIONS = 600_000;
+    private static final int DERIVED_KEY_BITS = PasswordHash.HASH_BYTES * Byte.SIZE;
     private final Consumer<byte[]> saltSource;
     private final PasswordDeriver deriver;
 
@@ -37,7 +39,7 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
         if (!validPassword(password, 15)) {
             throw new IllegalArgumentException("Use 6 to 15 characters for a new password.");
         }
-        byte[] salt = new byte[16];
+        byte[] salt = new byte[PasswordHash.SALT_BYTES];
         saltSource.accept(salt);
         byte[] derived = derive(password, salt);
         try {
@@ -72,7 +74,8 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
     }
 
     private byte[] derive(char[] password, byte[] salt) throws GeneralSecurityException {
-        PBEKeySpec specification = new PBEKeySpec(password, salt, 600000, 256);
+        PBEKeySpec specification = new PBEKeySpec(password, salt, PBKDF2_ITERATIONS,
+                DERIVED_KEY_BITS);
         try {
             return deriver.derive(specification);
         } finally {

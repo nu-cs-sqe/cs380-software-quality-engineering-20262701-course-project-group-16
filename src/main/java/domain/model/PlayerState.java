@@ -31,7 +31,9 @@ public final class PlayerState {
     }
 
     private static void validateHoleCards(List<Card> cards) {
-        if ((cards.size() != 0 && cards.size() != 2)
+        boolean incompleteHolding =
+                cards.size() != 0 && cards.size() != GameConfig.HOLE_CARDS_PER_PLAYER;
+        if (incompleteHolding
                 || new HashSet<>(cards).size() != cards.size()) {
             throw new IllegalArgumentException("Hole cards must be empty or two distinct cards.");
         }

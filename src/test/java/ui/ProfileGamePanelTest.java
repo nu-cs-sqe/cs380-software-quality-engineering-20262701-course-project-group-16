@@ -501,7 +501,7 @@ class ProfileGamePanelTest {
         for (int i = 0; i < 7; i++) profiles.create("Player " + i, PASSWORD.toCharArray());
         GamePanel panel = panel(profiles, session(), 0);
         for (int i = 0; i < 6; i++) {
-            final int index = i;
+            int index = i;
             event(() -> find(panel, "savedProfiles", JComboBox.class).setSelectedIndex(index));
             login(panel, PASSWORD);
         }

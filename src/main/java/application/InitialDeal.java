@@ -2,6 +2,7 @@ package application;
 
 import domain.model.Card;
 import domain.model.Deck;
+import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.PlayerState;
@@ -31,7 +32,7 @@ final class InitialDeal {
     private static List<List<Card>> dealHoleCards(GameState table, Deck deck) {
         int seatCount = table.getConfig().getSeatCount();
         List<List<Card>> hands = emptyHands(seatCount);
-        for (int round = 0; round < 2; round++) {
+        for (int round = 0; round < GameConfig.HOLE_CARDS_PER_PLAYER; round++) {
             dealClockwise(table, hands, deck);
         }
         return hands;

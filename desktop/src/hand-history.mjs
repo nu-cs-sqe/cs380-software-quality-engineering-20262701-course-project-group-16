@@ -27,9 +27,11 @@ export function replayAt(events, index) {
       frame.categories = { ...event.categories };
       frame.pots = event.pots;
       for (const id of Object.keys(frame.stacks)) {
-        const chips = BigInt(event.payouts[id]) + BigInt(event.refunds[id]);
-        frame.stacks[id] += chips;
-        frame.pot -= chips;
+        const payout = BigInt(event.payouts[id]);
+        const refund = BigInt(event.refunds[id]);
+        const creditedChips = payout + refund;
+        frame.stacks[id] += creditedChips;
+        frame.pot -= creditedChips;
       }
     } else if (event.cards || event.kind === 'MUCKED') {
       frame.visibility[event.id] = event.kind;
@@ -57,8 +59,11 @@ export function streetHistory(events) {
 }
 
 export function runoutEvents(events, boardSize) {
-  const end = events.findIndex(event => (event.kind === 'DEAL' && event.board.length > boardSize)
-    || event.kind === 'SHOWDOWN');
+  const endsVisibleRunout = event => {
+    const dealsLaterBoard = event.kind === 'DEAL' && event.board.length > boardSize;
+    return dealsLaterBoard || event.kind === 'SHOWDOWN';
+  };
+  const end = events.findIndex(endsVisibleRunout);
   return end < 0 ? events : events.slice(0,end);
 }
 

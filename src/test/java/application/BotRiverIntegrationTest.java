@@ -160,8 +160,16 @@ class BotRiverIntegrationTest {
                     : PlayerType.BOT, OPENING.get(id) - blind);
             seats.add(new PlayerState(player, PlayerStatus.ACTIVE, holes, blind, blind));
         }
-        List<Card> deck = new ArrayList<>(List.of(undealt.remove(0), BOARD.get(0), BOARD.get(1),
-                BOARD.get(2), undealt.remove(0), BOARD.get(3), undealt.remove(0), BOARD.get(4)));
+        Card flopBurn = undealt.remove(0);
+        Card firstFlopCard = BOARD.get(0);
+        Card secondFlopCard = BOARD.get(1);
+        Card thirdFlopCard = BOARD.get(2);
+        Card turnBurn = undealt.remove(0);
+        Card turn = BOARD.get(3);
+        Card riverBurn = undealt.remove(0);
+        Card river = BOARD.get(4);
+        List<Card> deck = new ArrayList<>(List.of(flopBurn, firstFlopCard, secondFlopCard,
+                thirdFlopCard, turnBurn, turn, riverBurn, river));
         deck.addAll(undealt);
         Set<String> pending = Set.copyOf(PLAYERS);
         return GameState.create(new GameConfig().withTableTotal(totalOpening()), "river-regression",

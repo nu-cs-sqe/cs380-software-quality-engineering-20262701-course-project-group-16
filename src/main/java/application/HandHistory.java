@@ -2,6 +2,7 @@ package application;
 
 import domain.model.AcceptedAction;
 import domain.model.Card;
+import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.PlayerState;
@@ -15,9 +16,6 @@ import java.util.stream.Collectors;
 
 /** Append-only public facts. A reveal contains exactly the cards made public at that event. */
 final class HandHistory {
-    private static final int FLOP_SIZE = 3;
-    private static final int TURN_SIZE = 4;
-    private static final int RIVER_SIZE = 5;
     private final List<Map<String, Object>> events = new ArrayList<>();
     private GamePhase street = GamePhase.PREFLOP;
     private int boardSize;
@@ -55,21 +53,26 @@ final class HandHistory {
     }
 
     void deal(List<Card> dealt) {
-        if (boardSize < FLOP_SIZE && dealt.size() >= FLOP_SIZE) {
-            boardStreet(GamePhase.FLOP, dealt, FLOP_SIZE);
+        if (opensStreet(dealt, GameConfig.FLOP_BOARD_SIZE)) {
+            boardStreet(GamePhase.FLOP, dealt, GameConfig.FLOP_BOARD_SIZE);
         }
-        if (boardSize < TURN_SIZE && dealt.size() >= TURN_SIZE) {
-            boardStreet(GamePhase.TURN, dealt, TURN_SIZE);
+        if (opensStreet(dealt, GameConfig.TURN_BOARD_SIZE)) {
+            boardStreet(GamePhase.TURN, dealt, GameConfig.TURN_BOARD_SIZE);
         }
-        if (boardSize < RIVER_SIZE && dealt.size() >= RIVER_SIZE) {
-            boardStreet(GamePhase.RIVER, dealt, RIVER_SIZE);
+        if (opensStreet(dealt, GameConfig.RIVER_BOARD_SIZE)) {
+            boardStreet(GamePhase.RIVER, dealt, GameConfig.RIVER_BOARD_SIZE);
         }
+    }
+
+    private boolean opensStreet(List<Card> dealt, int streetBoardSize) {
+        return boardSize < streetBoardSize && dealt.size() >= streetBoardSize;
     }
 
     private void boardStreet(GamePhase next, List<Card> dealt, int size) {
         street = next;
         boardSize = size;
-        append("DEAL", Map.of("board", List.copyOf(dealt.subList(0, size))));
+        List<Card> publicBoard = List.copyOf(dealt.subList(0, size));
+        append("DEAL", Map.of("board", publicBoard));
     }
 
     void showdown() {

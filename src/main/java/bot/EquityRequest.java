@@ -50,7 +50,7 @@ public final class EquityRequest {
 
     private static void requireBounds(List<Card> holes, List<Card> board,
             List<String> opponents, List<EquityPot> pots, int simulations) {
-        if (holes.size() != 2 || !Set.of(0, 3, 4, 5).contains(board.size())) {
+        if (holes.size() != GameConfig.HOLE_CARDS_PER_PLAYER || !hasBettingStreetBoard(board)) {
             throw new IllegalArgumentException("Use two hole cards and a valid Hold'em board.");
         }
         if (opponents.size() >= GameConfig.SEAT_COUNT
@@ -58,6 +58,11 @@ public final class EquityRequest {
                 || simulations < 1 || simulations > MAX_SIMULATIONS) {
             throw new IllegalArgumentException("Player, pot or simulation count is out of range.");
         }
+    }
+
+    private static boolean hasBettingStreetBoard(List<Card> board) {
+        return Set.of(0, GameConfig.FLOP_BOARD_SIZE, GameConfig.TURN_BOARD_SIZE,
+                GameConfig.RIVER_BOARD_SIZE).contains(board.size());
     }
 
     private static void requireKnownCards(List<Card> holes, List<Card> board) {

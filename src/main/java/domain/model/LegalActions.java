@@ -42,9 +42,12 @@ public final class LegalActions {
         Wager(ActionType type, long current, long increment, long maximumTarget) {
             this.type = type;
             this.maximumTarget = maximumTarget;
-            minimumFullTarget = increment <= Long.MAX_VALUE - current
+            boolean fullTargetFitsInLong = increment <= Long.MAX_VALUE - current;
+            minimumFullTarget = fullTargetFitsInLong
                     ? OptionalLong.of(current + increment) : OptionalLong.empty();
-            shortAllInTarget = maximumTarget - current < increment
+            long availableIncrease = maximumTarget - current;
+            boolean onlyShortAllInAvailable = availableIncrease < increment;
+            shortAllInTarget = onlyShortAllInAvailable
                     ? OptionalLong.of(maximumTarget) : OptionalLong.empty();
         }
 

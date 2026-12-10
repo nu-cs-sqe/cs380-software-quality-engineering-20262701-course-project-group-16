@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
 import { PlayingCard } from './TableSurface.jsx';
-import { chipText, wagerPresets, wagerPreview, wagerScale } from './table-state.mjs';
-
-// The Java engine accepts chip targets up to Long.MAX_VALUE.
-const MAX_CHIP_DIGITS = 19;
+import { chipText, MAX_CHIP_DIGITS, wagerPresets, wagerPreview, wagerScale } from './table-state.mjs';
 
 function SharedHoleCards({ hole, name, conceal, copy }) {
   return (

@@ -46,9 +46,11 @@ public final class MonteCarloEquityEstimator implements EquityEstimator {
         Map<String, List<Card>> deal = sampler.sample(request);
         Map<String, Integer> comparisons = compareOpponents(request, deal);
         for (EquityPot pot : request.getPots()) {
-            double share = heroPotShare(request.getHeroId(), request.getOpponents(),
+            double trialShare = heroPotShare(request.getHeroId(), request.getOpponents(),
                     pot, comparisons);
-            totals.put(pot.getId(), totals.get(pot.getId()) + share);
+            String potId = pot.getId();
+            double cumulativeShare = totals.get(potId) + trialShare;
+            totals.put(potId, cumulativeShare);
         }
     }
 

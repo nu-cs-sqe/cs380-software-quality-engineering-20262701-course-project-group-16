@@ -58,10 +58,12 @@ final class StatisticsPanel extends JPanel {
             Localizations messages, String language) {
         List<PlayerProfile> loaded = profiles.stream().filter(profile ->
                 stats.containsKey(profile.getProfileId())).collect(Collectors.toList());
-        renderRows(loaded.stream().map(PlayerProfile::getDisplayName).collect(Collectors.toList()),
-                loaded.stream().map(profile -> stats.get(profile.getProfileId()))
-                        .collect(Collectors.toList()),
-                messages, language, "profile.statsNote", "profile.lifetime");
+        List<String> displayNames = loaded.stream().map(PlayerProfile::getDisplayName)
+                .collect(Collectors.toList());
+        List<StatisticsView> lifetimeStats = loaded.stream()
+                .map(profile -> stats.get(profile.getProfileId())).collect(Collectors.toList());
+        renderRows(displayNames, lifetimeStats, messages, language,
+                "profile.statsNote", "profile.lifetime");
     }
 
     private void renderRows(List<String> names, List<StatisticsView> stats, Localizations messages,

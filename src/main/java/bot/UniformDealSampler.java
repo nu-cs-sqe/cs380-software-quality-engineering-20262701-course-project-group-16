@@ -1,6 +1,7 @@
 package bot;
 
 import domain.model.Card;
+import domain.model.GameConfig;
 import domain.model.Rank;
 import domain.model.Suit;
 import java.util.ArrayList;
@@ -48,7 +49,7 @@ public final class UniformDealSampler implements DealSampler {
 
     private List<Card> completeBoard(List<Card> publicBoard, List<Card> unseen) {
         List<Card> board = new ArrayList<>(publicBoard);
-        while (board.size() < 5) {
+        while (board.size() < GameConfig.RIVER_BOARD_SIZE) {
             board.add(draw(unseen));
         }
         return board;

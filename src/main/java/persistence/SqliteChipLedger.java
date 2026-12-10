@@ -71,8 +71,10 @@ final class SqliteChipLedger {
                 "SELECT receipt FROM settled_hands WHERE hand_id = ?")) {
             query.setString(1, handId);
             try (ResultSet row = query.executeQuery()) {
-                if (!row.next() || !receipt.equals(SqliteProfileRepository.requiredText(
-                        row, "receipt"))) {
+                boolean hasRecordedHand = row.next();
+                boolean matchesRecordedReceipt = hasRecordedHand && receipt.equals(
+                        SqliteProfileRepository.requiredText(row, "receipt"));
+                if (!matchesRecordedReceipt) {
                     throw new IOException("Conflicting retry for completed hand: " + handId);
                 }
             }
@@ -108,9 +110,14 @@ final class SqliteChipLedger {
         if (!eventType.equals(ChipHistoryEntry.Type.HAND_SETTLEMENT.name())) {
             throw new SQLException("Invalid event type in hand history.");
         }
-        return new ChipHistoryEntry(SqliteProfileRepository.requiredText(row, "hand_id"),
-                SqliteProfileRepository.requiredText(row, "session_id"),
-                Instant.parse(SqliteProfileRepository.requiredText(row, "settled_at")),
-                row.getLong("chip_change"), row.getLong("balance"), row.getLong("session_net"));
+        String handId = SqliteProfileRepository.requiredText(row, "hand_id");
+        String sessionId = SqliteProfileRepository.requiredText(row, "session_id");
+        Instant settledAt = Instant.parse(SqliteProfileRepository.requiredText(
+                row, "settled_at"));
+        long handNetChange = row.getLong("chip_change");
+        long balanceAfterHand = row.getLong("balance");
+        long sessionNetAfterHand = row.getLong("session_net");
+        return new ChipHistoryEntry(handId, sessionId, settledAt, handNetChange,
+                balanceAfterHand, sessionNetAfterHand);
     }
 }

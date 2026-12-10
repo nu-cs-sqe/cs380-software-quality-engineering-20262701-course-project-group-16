@@ -972,8 +972,11 @@ async function verifyStreetLayout(page, game) {
       && a.top < b.bottom && a.bottom > b.top;
     const center = rect(document.querySelector('.rr-center'));
     const seats = [...document.querySelectorAll('.rr-seat')].map(rect);
-    if (seats.some((seat, index) => overlaps(seat, center)
-        || seats.slice(index + 1).some(other => overlaps(seat, other)))) {
+    const overlapsLaterSeat = (seat, index) =>
+      seats.slice(index + 1).some(other => overlaps(seat, other));
+    const hasSeatCollision = seats.some((seat, index) =>
+      overlaps(seat, center) || overlapsLaterSeat(seat, index));
+    if (hasSeatCollision) {
       errors.push('seat overlaps the board or another seat');
     }
     const controls = document.querySelectorAll('.rr-private .rr-card, .rr-action-buttons button, '

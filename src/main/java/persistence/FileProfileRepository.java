@@ -22,6 +22,9 @@ import java.util.Set;
 
 /** Versioned UTF-8 identity catalog. The application owns single-writer coordination. */
 public final class FileProfileRepository implements ProfileRepository {
+    private static final String FORMAT_VERSION_KEY = "formatVersion";
+    private static final String LEGACY_FORMAT_VERSION = "2";
+    private static final String CURRENT_FORMAT_VERSION = "3";
     private final StatisticsProperties statistics = new StatisticsProperties();
     private final Path directory;
     private final Path catalog;
@@ -47,7 +50,8 @@ public final class FileProfileRepository implements ProfileRepository {
 
     private List<StoredProfile> readProfiles(Properties properties) {
         int count = requireSchema(properties);
-        boolean legacy = "2".equals(requiredProperty(properties, "formatVersion"));
+        boolean legacy = LEGACY_FORMAT_VERSION.equals(requiredProperty(properties,
+                FORMAT_VERSION_KEY));
         List<StoredProfile> profiles = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         long expectedProperties = 2L;
@@ -65,17 +69,20 @@ public final class FileProfileRepository implements ProfileRepository {
     }
 
     private StoredProfile readProfile(Properties properties, String prefix, boolean legacy) {
-        return new StoredProfile(
-                new PlayerProfile(requiredProperty(properties, prefix + ".id"),
-                        requiredProperty(properties, prefix + ".name")),
-                new PasswordHash(requiredProperty(properties, prefix + ".salt"),
-                        requiredProperty(properties, prefix + ".hash")),
-                legacy ? new CompletedStatistics() : statistics.read(properties, prefix));
+        String profileId = requiredProperty(properties, prefix + ".id");
+        String displayName = requiredProperty(properties, prefix + ".name");
+        PlayerProfile identity = new PlayerProfile(profileId, displayName);
+        String encodedSalt = requiredProperty(properties, prefix + ".salt");
+        String encodedHash = requiredProperty(properties, prefix + ".hash");
+        PasswordHash passwordHash = new PasswordHash(encodedSalt, encodedHash);
+        CompletedStatistics lifetimeStats = legacy
+                ? new CompletedStatistics() : statistics.read(properties, prefix);
+        return new StoredProfile(identity, passwordHash, lifetimeStats);
     }
 
     private static int requireSchema(Properties properties) {
-        String version = requiredProperty(properties, "formatVersion");
-        if (!"2".equals(version) && !"3".equals(version)) {
+        String version = requiredProperty(properties, FORMAT_VERSION_KEY);
+        if (!LEGACY_FORMAT_VERSION.equals(version) && !CURRENT_FORMAT_VERSION.equals(version)) {
             throw new IllegalArgumentException("Unsupported profile catalog version.");
         }
         int count = Integer.parseInt(requiredProperty(properties, "profileCount"));
@@ -109,7 +116,7 @@ public final class FileProfileRepository implements ProfileRepository {
 
     private Properties writeProfiles(List<StoredProfile> profiles) {
         Properties properties = new Properties();
-        properties.setProperty("formatVersion", "3");
+        properties.setProperty(FORMAT_VERSION_KEY, CURRENT_FORMAT_VERSION);
         properties.setProperty("profileCount", Integer.toString(profiles.size()));
         Set<String> seen = new HashSet<>();
         for (int index = 0; index < profiles.size(); index++) {

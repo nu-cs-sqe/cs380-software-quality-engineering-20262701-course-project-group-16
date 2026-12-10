@@ -20,7 +20,6 @@ import java.util.Optional;
 
 /** Single-owner table. Every state-changing request identifies its observed hand and revision. */
 final class DesktopTable {
-    private static final int BOT_SIMULATIONS = 512;
     private final SetupSession session = new SetupSession();
     private final BotComputer bots = new BotComputer();
     private final ProfileService profiles;
@@ -257,7 +256,9 @@ final class DesktopTable {
     }
 
     private void disclose(DesktopRequest request) {
-        session.chooseDisclosure(authorizedPlayer(request), showChoice(request));
+        String matchPlayerId = authorizedPlayer(request);
+        boolean showRequested = showChoice(request);
+        session.chooseDisclosure(matchPlayerId, showRequested);
     }
 
     private Map<String, Object> histories() {
@@ -362,7 +363,7 @@ final class DesktopTable {
     }
 
     private void playBot() {
-        BotTurn turn = session.getBotTurn(BOT_SIMULATIONS).orElseThrow(() ->
+        BotTurn turn = session.getBotTurn(BotComputer.DEFAULT_LIVE_EQUITY_TRIALS).orElseThrow(() ->
                 new IllegalStateException("Wait for a bot turn."));
         ActionRequest decision = bots.decide(turn, Thread.currentThread()::isInterrupted);
         if (!session.applyBotDecision(turn, decision)) {

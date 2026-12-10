@@ -136,18 +136,19 @@ export function useTableRequests({
     const ticket = gate.current.begin(turn);
     privatePending.current = privateRequest;
     const stillPrivate = () => gate.current.accepts(ticket, latest.current) && !document.hidden;
+    const mayUseRequest = () => mounted.current && (!privateRequest || stillPrivate());
 
     setBusy(true);
     setFailure(undefined);
     if (op === 'settle') setFailedSaveHand('');
     try {
       await hiding.current;
-      if (!mounted.current || (privateRequest && !stillPrivate())) return false;
+      if (!mayUseRequest()) return false;
       const requestedAt = performance.now();
       const response = await api.current.request(op, {
         ...fields, handId: turn.handId, revision: turn.revision,
       });
-      if (!mounted.current || (privateRequest && !stillPrivate())) return false;
+      if (!mayUseRequest()) return false;
       return applyResponse(op, ticket, response, requestedAt);
     } catch {
       if (!mounted.current) return false;

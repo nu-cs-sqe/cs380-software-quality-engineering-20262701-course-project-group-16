@@ -58,10 +58,11 @@ public final class BotPolicy {
         long cost = request.getLegalActions().getCallCost();
         double commitment = request.getCallValue().riskedChips(cost)
                 / (double) request.getHero().getChipStack();
-        return request.getCallValue().getEquity() - breakEvenCallEquity(request)
-                + personality.equityBias()
-                + (request.isInPosition() ? POSITION_CALL_BONUS : 0)
-                - OPPONENT_PRESSURE * pressure - CALL_COMMITMENT * commitment;
+        double equityEdge = request.getCallValue().getEquity() - breakEvenCallEquity(request);
+        double personalityAdjustedEdge = equityEdge + personality.equityBias();
+        double positionAdjustedEdge =
+                personalityAdjustedEdge + (request.isInPosition() ? POSITION_CALL_BONUS : 0);
+        return positionAdjustedEdge - OPPONENT_PRESSURE * pressure - CALL_COMMITMENT * commitment;
     }
 
     private static double breakEvenCallEquity(PolicyRequest request) {
@@ -116,9 +117,10 @@ public final class BotPolicy {
         long calledRoundTotal = request.getHero().getRoundContribution()
                 + request.getLegalActions().getCallCost();
         long remainingRaiseCapacity = limits.getMaximumTarget() - calledRoundTotal;
-        long desiredWagerChips = Math.round(request.getCallValue().getEligiblePotAfterCall()
+        long desiredRaiseIncrement = Math.round(request.getCallValue().getEligiblePotAfterCall()
                 * personality.potFraction());
-        long target = calledRoundTotal + Math.min(remainingRaiseCapacity, desiredWagerChips);
+        long cappedRaiseIncrement = Math.min(remainingRaiseCapacity, desiredRaiseIncrement);
+        long target = calledRoundTotal + cappedRaiseIncrement;
         return Math.max(limits.getMinimumFullTarget().orElseThrow(), target);
     }
 

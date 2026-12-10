@@ -1,5 +1,11 @@
 import { formatChips, localeCatalog } from './locales.mjs';
 
+// Chip targets are sent to Java as decimal strings bounded by Long.MAX_VALUE.
+export const MAX_CHIP_DIGITS = 19;
+export const FLOP_BOARD_SIZE = 3;
+export const TURN_BOARD_SIZE = 4;
+export const RIVER_BOARD_SIZE = 5;
+
 export function sameTurn(first, second) {
   return first.handId === second.handId && first.revision === second.revision
     && first.actor === second.actor;
@@ -75,8 +81,10 @@ export function continuationNotice(game) {
 
 export function wagerPreview(target, limits, committed, stack) {
   if (!validTarget(target, limits.min, limits.max)) return undefined;
-  const cost = BigInt(target) - BigInt(committed);
-  return {cost: cost.toString(), remaining: (BigInt(stack) - cost).toString()};
+  const addedChips = BigInt(target) - BigInt(committed);
+  const cost = addedChips.toString();
+  const remainingStack = BigInt(stack) - addedChips;
+  return {cost, remaining: remainingStack.toString()};
 }
 
 const QUARTERS_PER_POT = 4n;
@@ -95,7 +103,8 @@ export function wagerPresets(limits, pot, committed) {
   const usedTargets = new Set([allIn]);
   const presets = [];
   for (const { label, quarters } of POT_PRESETS) {
-    const target = calledTo + potAfterCall * quarters / QUARTERS_PER_POT;
+    const raiseIncrement = potAfterCall * quarters / QUARTERS_PER_POT;
+    const target = calledTo + raiseIncrement;
     if (target >= minimum && target <= allIn && !usedTargets.has(target)) {
       presets.push({ label, target: String(target) });
       usedTargets.add(target);
