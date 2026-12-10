@@ -1,5 +1,7 @@
 package bot;
 
+import static application.FundedTableFixture.dealtHand;
+
 import application.GameInitializer;
 import domain.model.*;
 import java.util.*;
@@ -10,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class EquityViewIntegrationTest {
     @Test
     void evC01BuildsFromOwnCardsAndPublicSeatOrder() {
-        GameState state = new GameInitializer().start(Set.of(0, 1));
+        GameState state = dealtHand(new GameInitializer(), Set.of(0, 1));
         String hero = state.getPlayers().get(0).getId();
         GameView view = state.viewFor(hero);
         List<EquityPot> pots = pots(view);
@@ -43,8 +45,8 @@ class EquityViewIntegrationTest {
     }
     @Test
     void evC03HiddenCardAndDeckChangesCannotAffectSeededEstimates() {
-        GameState state = new GameInitializer(new GameConfig(), new Random(1),
-                new Random(2)).start(Set.of(0));
+        GameState state = dealtHand(new GameInitializer(new GameConfig(), new Random(1),
+                new Random(2)), Set.of(0));
         List<PlayerState> changed = new ArrayList<>(state.getPlayerStates());
         for (int seat = 1; seat <= 2; seat++) {
             PlayerState old = changed.get(seat);

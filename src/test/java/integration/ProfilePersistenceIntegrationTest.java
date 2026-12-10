@@ -2,6 +2,7 @@ package integration;
 
 import application.ProfileService;
 import domain.model.PlayerProfile;
+import domain.model.StoredProfile;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.nio.file.Files;
@@ -43,7 +44,7 @@ class ProfilePersistenceIntegrationTest {
         assertTrue(reopened.authenticate("missing", PASSWORD.clone()).isEmpty());
         String catalog = Files.readString(directory.resolve("profiles.properties"));
         assertFalse(catalog.contains("PokerPlayer123"));
-        var records = new FileProfileRepository(directory).load();
+        List<StoredProfile> records = new FileProfileRepository(directory).load();
         assertNotEquals(records.get(0).getPasswordHash().getSaltBase64(),
                 records.get(1).getPasswordHash().getSaltBase64());
         assertEquals("Estella", reopened.authenticate(english.getProfileId(), PASSWORD.clone())

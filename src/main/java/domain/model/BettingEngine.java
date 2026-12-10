@@ -25,7 +25,7 @@ public final class BettingEngine {
      * @throws UnsupportedOperationException for SETUP, SHOWDOWN or COMPLETION
      */
     public GameState advanceStreet(GameState before) {
-        GamePhase next = nextStreet(before.getPhase());
+        GamePhase next = before.getPhase().nextStreet();
         requireClosedRound(before);
         return next == GamePhase.SHOWDOWN ? toShowdown(before) : dealNextStreet(before, next);
     }
@@ -82,17 +82,6 @@ public final class BettingEngine {
         return board;
     }
 
-    private static GamePhase nextStreet(GamePhase phase) {
-        switch (phase) {
-            case PREFLOP: return GamePhase.FLOP;
-            case FLOP: return GamePhase.TURN;
-            case TURN: return GamePhase.RIVER;
-            case RIVER: return GamePhase.SHOWDOWN;
-            default:
-                throw new UnsupportedOperationException("Only a betting street has a next street.");
-        }
-    }
-
     private static void requireClosedRound(GameState before) {
         requireNoPendingDecisions(before);
         requireContestedHand(before);
@@ -122,9 +111,7 @@ public final class BettingEngine {
     private static List<PlayerState> resetRound(List<PlayerState> before) {
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState player : before) {
-            players.add(new PlayerState(player.getPlayer(), player.getStatus(),
-                    player.getHoleCards(),
-                    0, player.getHandContribution()));
+            players.add(player.forNextStreet());
         }
         return players;
     }
@@ -150,9 +137,8 @@ public final class BettingEngine {
     public BettingResult apply(GameState before, ActionRequest request) {
         requireCurrentActor(before, request);
         requireBettingStreet(before);
-        int seat = before.getCurrentActorSeat().orElseThrow();
-        PlayerState actor = before.getPlayerStates().get(seat);
-        AcceptedAction accepted = resolveAction(before, actor, request);
+        PlayerState actor = before.currentActor().orElseThrow();
+        AcceptedAction accepted = new BettingDecision(before, actor).accept(request);
         return applyResolvedAction(before, actor, accepted);
     }
 
@@ -165,11 +151,10 @@ public final class BettingEngine {
     public BettingResult foldDepartingPlayer(GameState before, String playerId) {
         requireBettingStreet(before);
         requireContestedHand(before);
-        PlayerState departing = before.getPlayerStates().stream()
-                .filter(player -> player.getPlayer().getId().equals(playerId) && player.canAct())
-                .findFirst().orElseThrow(() ->
+        PlayerState departing = before.findPlayer(playerId)
+                .filter(PlayerState::canAct).orElseThrow(() ->
                         new IllegalArgumentException("Departure requires an active player."));
-        AcceptedAction fold = resolveAction(before, departing,
+        AcceptedAction fold = new BettingDecision(before, departing).accept(
                 new ActionRequest(playerId, ActionType.FOLD));
         return applyResolvedAction(before, departing, fold);
     }
@@ -178,8 +163,8 @@ public final class BettingEngine {
             AcceptedAction accepted) {
         int seat = actor.getPlayer().getSeat();
         List<PlayerState> players = new ArrayList<>(before.getPlayerStates());
-        players.set(seat, afterAction(actor, accepted));
-        BettingProgress progress = BettingRound.after(before, players, accepted);
+        players.set(seat, actor.afterAction(accepted));
+        BettingProgress progress = new BettingRound(before, accepted).nextProgress(players);
         GameState after = GameState.create(before.getConfig(), before.getHandId(),
                 before.getPhase(), players, before.getPositions(),
                 nextActorAfter(before, players, progress, seat),
@@ -196,12 +181,11 @@ public final class BettingEngine {
 
     /** Queries legal actions for the current actor without constructing a next state. */
     public LegalActions getLegalActions(GameState state) {
-        if (!isBettingStreet(state.getPhase()) || state.getCurrentActorSeat().isEmpty()) {
+        if (state.getPhase().bettingStreet().isEmpty()) {
             return LegalActions.none();
         }
-        PlayerState actor = state.getPlayerStates().get(state.getCurrentActorSeat().orElseThrow());
-        return LegalActions.forDecision(BettingAmounts.callCost(state, actor),
-                BettingAmounts.wager(state, actor));
+        return state.currentActor().map(actor -> new BettingDecision(state, actor).legalActions())
+                .orElseGet(LegalActions::none);
     }
 
     private static void requireCurrentActor(GameState before, ActionRequest request) {
@@ -211,95 +195,9 @@ public final class BettingEngine {
     }
 
     private static void requireBettingStreet(GameState before) {
-        if (!isBettingStreet(before.getPhase())) {
+        if (before.getPhase().bettingStreet().isEmpty()) {
             throw new UnsupportedOperationException("Player actions require a betting street.");
         }
-    }
-
-    private static boolean isBettingStreet(GamePhase phase) {
-        switch (phase) {
-            case PREFLOP:
-            case FLOP:
-            case TURN:
-            case RIVER:
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    private static AcceptedAction resolveAction(GameState state, PlayerState actor,
-            ActionRequest request) {
-        long chipsAdded = BettingAmounts.chipsAdded(state, actor, request);
-        ResolvedActionType type = ResolvedActionType.valueOf(request.getType().name());
-        String handId = state.getHandId();
-        String playerId = actor.getPlayer().getId();
-        BettingStreet street = BettingStreet.valueOf(state.getPhase().name());
-        long roundContributionAfter = actor.getRoundContribution() + chipsAdded;
-        boolean becameAllIn = chipsAdded > 0 && chipsAdded == actor.getPlayer().getChipStack();
-        StatsContext statisticsContext = contextFor(state, actor, type);
-
-        return new AcceptedAction(handId, playerId, street, type, chipsAdded,
-                roundContributionAfter, becameAllIn, statisticsContext);
-    }
-
-    private static StatsContext contextFor(GameState state, PlayerState actor,
-            ResolvedActionType type) {
-        if (state.getPhase() == GamePhase.PREFLOP) {
-            return preflopContext(state, actor, type);
-        }
-        if (state.getPhase() == GamePhase.FLOP) {
-            return flopContext(state, actor);
-        }
-        return new StatsContext(PreflopRaiseType.NONE, false, false, false);
-    }
-
-    private static StatsContext preflopContext(GameState state, PlayerState actor,
-            ResolvedActionType type) {
-        long priorRaises = state.getBettingHistory().getPreflopRaiseCount();
-        PreflopRaiseType level = type == ResolvedActionType.RAISE
-                ? nextRaiseType(priorRaises) : PreflopRaiseType.NONE;
-        boolean opportunity = type != ResolvedActionType.CHECK && priorRaises == 1
-                && BettingAmounts.canWager(state, actor);
-        return new StatsContext(level, opportunity, false, false);
-    }
-
-    private static StatsContext flopContext(GameState state, PlayerState actor) {
-        String playerId = actor.getPlayer().getId();
-        BettingHistory history = state.getBettingHistory();
-        boolean isAggressor = history.getFinalPreflopAggressorId()
-                .filter(playerId::equals).isPresent();
-        boolean opening = isAggressor && state.getCurrentBet() == 0
-                && BettingAmounts.canWager(state, actor);
-        long cBet = history.getFlopCBetAmount().orElse(0);
-        boolean facing = cBet > 0 && !isAggressor && state.getCurrentBet() == cBet
-                && actor.getRoundContribution() < state.getCurrentBet();
-        return new StatsContext(PreflopRaiseType.NONE, false, opening, facing);
-    }
-
-    private static PlayerState afterAction(PlayerState before, AcceptedAction action) {
-        Player player = before.getPlayer();
-        Player after = new Player(player.getId(), player.getSeat(), player.getType(),
-                player.getChipStack() - action.getChipsAdded());
-        PlayerStatus status = before.getStatus();
-        if (action.getType() == ResolvedActionType.FOLD) {
-            status = PlayerStatus.FOLDED;
-        } else if (action.becameAllIn()) {
-            status = PlayerStatus.ALL_IN;
-        }
-        return new PlayerState(after, status, before.getHoleCards(),
-                action.getRoundContributionAfter(),
-                before.getHandContribution() + action.getChipsAdded());
-    }
-
-    private static PreflopRaiseType nextRaiseType(long previousRaises) {
-        if (previousRaises == 0) {
-            return PreflopRaiseType.OPENING_RAISE;
-        }
-        if (previousRaises == 1) {
-            return PreflopRaiseType.THREE_BET;
-        }
-        return previousRaises == 2 ? PreflopRaiseType.FOUR_BET : PreflopRaiseType.LATER_RAISE;
     }
 
     private static Optional<String> nextPendingActor(List<PlayerState> players, Set<String> pending,

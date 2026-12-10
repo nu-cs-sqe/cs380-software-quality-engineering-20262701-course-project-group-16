@@ -1,5 +1,7 @@
 # ProfileMatch BVA
 
+> Historical test evidence for the retired implementation. See the [current test index](README.md).
+
 Application binding from stable match-player IDs to password-verified profiles.
 requireAccounts accepts 1–6 distinct handles from the supplied service. Constructor
 checks the initializer's human count, then maps humans in stable seat order.
@@ -24,7 +26,7 @@ and ProfileService. There is no persistence of cards, stacks or active hands.
 
 Latest verification: full build 1,196 passing tests; Checkstyle/SpotBugs clean;
 new/modified E02 component mutants all killed. See the existing
-[quality record](../quality.md#completed-lifetime-statistics--november-9-2026).
+[quality record](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#completed-lifetime-statistics--november-9-2026).
 These are local results; commit/CI/review/merge gates are not marked complete.
 
 PM-C07/08 are merge regressions added November 16. They combine the real seeded

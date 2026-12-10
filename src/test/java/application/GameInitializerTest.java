@@ -24,9 +24,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class GameInitializerTest {
     @ParameterizedTest
     @MethodSource("openingSeats")
-    void passesRequestedSeatsToSetupAndTheCreatedTableToDealing(
+    void preparingSeatsLeavesCardsUndealtUntilTheFundedTableIsReady(
             Set<Integer> expectedHumanSeats) {
         GameState table = table("table");
+        GameState funded = table("funded");
         GameState result = table("result");
         AtomicInteger setupCalls = new AtomicInteger();
         AtomicInteger dealCalls = new AtomicInteger();
@@ -35,13 +36,15 @@ class GameInitializerTest {
             setupCalls.incrementAndGet();
             return table;
         }, created -> {
-            assertSame(table, created);
+            assertSame(funded, created);
             dealCalls.incrementAndGet();
             return result;
         });
 
-        assertSame(result, initializer.start(expectedHumanSeats));
+        assertSame(table, initializer.prepareTable(expectedHumanSeats));
         assertEquals(1, setupCalls.get());
+        assertEquals(0, dealCalls.get());
+        assertSame(result, initializer.deal(funded));
         assertEquals(1, dealCalls.get());
     }
 
@@ -61,11 +64,11 @@ class GameInitializerTest {
         });
 
         assertSame(invalidSeat, assertThrows(IllegalArgumentException.class,
-                () -> initializer.start(Set.of(-1))));
+                () -> initializer.prepareTable(Set.of(-1))));
     }
 
     @Test
-    void eachStartUsesTheNewlyCreatedTable() {
+    void eachSeatSelectionProducesANewTable() {
         GameState first = table("first");
         GameState second = table("second");
         List<GameState> tables = List.of(first, second);
@@ -73,8 +76,8 @@ class GameInitializerTest {
         GameInitializer initializer = new GameInitializer(
                 seats -> tables.get(calls.getAndIncrement()), created -> created);
 
-        assertSame(first, initializer.start(Set.of(0)));
-        assertSame(second, initializer.start(Set.of(0, 1, 2, 3, 4, 5)));
+        assertSame(first, initializer.prepareTable(Set.of(0)));
+        assertSame(second, initializer.prepareTable(Set.of(0, 1, 2, 3, 4, 5)));
         assertEquals(2, calls.get());
     }
 
@@ -87,7 +90,7 @@ class GameInitializerTest {
         });
 
         IllegalStateException thrown = assertThrows(IllegalStateException.class,
-                () -> initializer.start(Set.of(0, 1)));
+                () -> initializer.deal(table));
         assertSame(failure, thrown);
     }
 

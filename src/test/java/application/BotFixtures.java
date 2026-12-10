@@ -24,9 +24,7 @@ public final class BotFixtures {
     }
 
     public static SetupSession seededTableSession() {
-        Random nextDeal = new Random(380);
-        return new SetupSession(initializer(), new BettingEngine(), new ShowdownResolver(),
-                HandStatistics::start, new NextHand(nextDeal));
+        return new SetupSession(initializer());
     }
 
     static SetupSession started(int humans) {

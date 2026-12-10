@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replayAt, runoutEvents, streetHistory } from '../src/hand-history.mjs';
+import { replayAt, runoutBoardSizes, runoutEvents, runoutView, streetHistory } from '../src/hand-history.mjs';
 
 test('rewinding an award and a voluntary show restores the public information at that step', () => {
   const cards = [{ rank: 'ACE', suit: 'CLUBS' }, { rank: 'KING', suit: 'SPADES' }];
@@ -90,4 +90,36 @@ test('a deferred folded show cannot enter the live runout presentation early', (
   for (const [count,size] of [0,3,4,5].entries()) {
     assert.deepEqual(runoutEvents(events,size),events.slice(0,count+1));
   }
+});
+
+test('runout follows recorded streets and keeps paid seat outcomes behind showdown', () => {
+  const players = [
+    {playerId:'a', status:'ACTIVE'},
+    {playerId:'b', status:'ELIMINATED'},
+    {playerId:'c', status:'ACTIVE'},
+  ];
+  const events = [
+    {kind:'OPEN', street:'PREFLOP', stacks:{a:'10', b:'10', c:'5'}, dealt:['a','b','c']},
+    {kind:'RAISE', street:'PREFLOP', playerId:'a', amount:'10', allIn:true},
+    {kind:'CALL', street:'PREFLOP', playerId:'b', amount:'10', allIn:true},
+    {kind:'FOLD', street:'PREFLOP', playerId:'c', amount:'0'},
+    {kind:'DEAL', street:'FLOP', board:['2C','3D','4S']},
+    {kind:'DEAL', street:'TURN', board:['2C','3D','4S','5D']},
+    {kind:'DEAL', street:'RIVER', board:['2C','3D','4S','5D','6S']},
+    {kind:'SHOWDOWN', street:'SHOWDOWN'},
+    {kind:'VOLUNTARILY_SHOWN', street:'SHOWDOWN', playerId:'c', cards:['4D','5H']},
+  ];
+  const game = {events, players, paid:true, result:{winners:['a']}};
+  assert.deepEqual(runoutBoardSizes(events, 0), [0,3,4,5]);
+  assert.deepEqual(runoutBoardSizes(events, 3), [3,4,5]);
+  assert.deepEqual(runoutBoardSizes(events, 4), [4,5]);
+  const frame = runoutView(game, 3);
+  assert.equal(frame.phase, 'FLOP');
+  assert.deepEqual(frame.board, events[4].board);
+  assert.deepEqual(frame.players.map(seat => seat.status), ['ALL_IN','ALL_IN','FOLDED']);
+  assert.deepEqual(frame.players.map(seat => seat.stack), ['0','0','5']);
+  assert.deepEqual(frame.shown, {});
+  assert.equal(frame.pot, '20');
+  assert.equal(frame.paid, false);
+  assert.equal(frame.result, '');
 });

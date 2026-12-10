@@ -1,5 +1,7 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
 import java.util.Set;
 import static application.BotFixtures.playPassiveBots;
 import domain.model.AcceptedAction;
@@ -10,6 +12,7 @@ import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.PlayStats;
+import domain.model.Player;
 import domain.model.PokerHandEvaluator;
 import domain.model.ResolvedActionType;
 import domain.model.ShowdownResolver;
@@ -258,15 +261,13 @@ class SessionStatisticsIntegrationTest {
     private static SetupSession session(GameConfig config, ShowdownResolver resolver,
             RecordingStatistics statistics) {
         if (config.getStartingChips() < BuyInLimits.MINIMUM) {
-            GameState shortStackDeal = initializer(config).start(Set.of(0, 1, 2, 3, 4, 5));
-            GameInitializer table = new GameInitializer(seats -> shortStackDeal, hand -> hand);
-            NextHand opening = new NextHand(hand -> shortStackDeal);
-            return new SetupSession(table, new BettingEngine(), resolver, statistics::start,
-                    opening);
+            GameState shortStackDeal = dealtHand(initializer(config), Set.of(0, 1, 2, 3, 4, 5));
+            GameInitializer table = new GameInitializer(seats -> shortStackDeal,
+                    fundedTable -> shortStackDeal);
+            return new SetupSession(table, new BettingEngine(), resolver, statistics::start);
         }
-        NextHand opening = new NextHand(new LastChoiceRandom());
         return new SetupSession(initializer(config), new BettingEngine(), resolver,
-                statistics::start, opening);
+                statistics::start);
     }
 
     private static GameInitializer initializer(GameConfig config) {
@@ -289,7 +290,7 @@ class SessionStatisticsIntegrationTest {
                 throw new IllegalStateException("Collector initialization failure");
             }
             RecordedHand hand = new RecordedHand();
-            for (var player : state.getPlayers()) {
+            for (Player player : state.getPlayers()) {
                 PlayStats stats = new PlayStats();
                 stats.beginHand(state.getHandId(), true);
                 hand.collectors.put(player.getId(), stats);

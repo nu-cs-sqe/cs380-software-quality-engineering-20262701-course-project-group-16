@@ -3,7 +3,6 @@ import { formatChips, localeCatalog } from './locales.mjs';
 // Chip targets are sent to Java as decimal strings bounded by Long.MAX_VALUE.
 export const MAX_CHIP_DIGITS = 19;
 export const FLOP_BOARD_SIZE = 3;
-export const TURN_BOARD_SIZE = 4;
 export const RIVER_BOARD_SIZE = 5;
 
 export function sameTurn(first, second) {

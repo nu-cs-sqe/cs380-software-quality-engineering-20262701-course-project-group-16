@@ -38,7 +38,4 @@ ownership, eligibility, local-day limits, and SQLite transactions.
 Renderer tests cover configured and additional locales, validation boundaries,
 and the original English and Chinese prompts and ordered choices. Java
 integration tests verify the protocol, answer validation, and exactly-once
-reward persistence. The historical
-[Java catalog BVA](../bva/Localizations.md) and
-[Swing localization BVA](../bva/GamePanelLocalization.md) document the previous
-implementation and its checkpoints.
+reward persistence.

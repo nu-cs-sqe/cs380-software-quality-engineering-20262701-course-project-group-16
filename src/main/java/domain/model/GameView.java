@@ -1,6 +1,5 @@
 package domain.model;
 
-
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -26,12 +25,15 @@ public final class GameView {
         this.phase = state.getPhase();
         this.positions = state.getPositions();
         this.actor = state.getCurrentActorId();
-        this.players = state.getPlayerStates().stream()
-                .map(player -> new PlayerView(player, player.getPlayer().getId().equals(viewer)))
-                .collect(Collectors.toUnmodifiableList());
+        this.players = playerViews(state.getPlayerStates(), viewer);
         this.community = state.getCommunityCards();
         this.pot = state.getPot();
         this.betting = state.getBettingProgress();
+    }
+
+    private static List<PlayerView> playerViews(List<PlayerState> states, String viewerId) {
+        return states.stream().map(player -> new PlayerView(player, viewerId))
+                .collect(Collectors.toUnmodifiableList());
     }
 
     public String getViewerId() { return viewerId; }

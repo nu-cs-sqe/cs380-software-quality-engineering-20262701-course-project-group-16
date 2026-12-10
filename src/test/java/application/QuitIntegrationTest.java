@@ -1,5 +1,7 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingEngine;
@@ -301,7 +303,7 @@ class QuitIntegrationTest {
         };
         if (config.getStartingChips() < BuyInLimits.MINIMUM) {
             GameInitializer initial = new GameInitializer(config, dealer, new Random(1));
-            return FundedTableFixture.at(initial.start(FundedTableFixture.firstSeats(humans)));
+            return FundedTableFixture.at(dealtHand(initial, FundedTableFixture.firstSeats(humans)));
         }
         SetupSession session = FundedTableFixture.session(config, dealer, new Random(1));
         FundedTableFixture.open(session, humans);

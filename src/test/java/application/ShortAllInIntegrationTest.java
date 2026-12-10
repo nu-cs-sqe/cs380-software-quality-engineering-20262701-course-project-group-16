@@ -1,5 +1,7 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
 import java.util.Set;
 import domain.model.*;
 import java.util.ArrayList;
@@ -132,7 +134,7 @@ class ShortAllInIntegrationTest {
         GameInitializer initializer =
                 new GameInitializer(humans -> restack(setup.create(humans), stacks),
                 new InitialDeal(deck)::deal);
-        GameState hand = initializer.start(Set.of(0, 1, 2, 3, 4, 5));
+        GameState hand = dealtHand(initializer, Set.of(0, 1, 2, 3, 4, 5));
         return FundedTableFixture.at(hand);
     }
 

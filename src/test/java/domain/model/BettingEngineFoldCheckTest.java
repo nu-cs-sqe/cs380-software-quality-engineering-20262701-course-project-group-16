@@ -1,5 +1,7 @@
 package domain.model;
 
+import static application.FundedTableFixture.dealtHand;
+
 import application.GameInitializer;
 import java.util.ArrayList;
 import java.util.List;
@@ -316,7 +318,7 @@ class BettingEngineFoldCheckTest {
     void controlledPreflopSequenceEndsAtPot100WithFiveLiveHands() {
         Random dealer = new SeatZeroRandom();
         GameInitializer opening = new GameInitializer(new GameConfig(), dealer, new Random(7));
-        GameState initial = opening.start(Set.of(0, 1));
+        GameState initial = dealtHand(opening, Set.of(0, 1));
         List<Object> original = snapshot(initial);
         GameState state = initial;
         int[] seats = {3, 4, 5, 0, 1};

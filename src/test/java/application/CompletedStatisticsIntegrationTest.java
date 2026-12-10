@@ -6,6 +6,7 @@ import domain.model.ActionType;
 import domain.model.BettingEngine;
 import domain.model.BettingResult;
 import domain.model.BettingStreet;
+import domain.model.Card;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
@@ -20,9 +21,11 @@ import domain.model.Settlement;
 import domain.model.StatsContext;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Set;
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -74,7 +77,7 @@ class CompletedStatisticsIntegrationTest {
         assertThrows(IllegalStateException.class, session::nextHand);
         assertTrue(view(session).getHoleCards().isEmpty());
         for (int i = 0; i < 5; i++) act(session, ActionType.FOLD);
-        var pending = session.getStatistics();
+        Map<String, StatisticsView> pending = session.getStatistics();
         session.revealCards();
         assertEquals(2, view(session).getHoleCards().size());
         Settlement paid = session.settleHand();
@@ -86,13 +89,13 @@ class CompletedStatisticsIntegrationTest {
         assertEquals(10L, paid.getRefunds().get(ids.get(2)));
         assertEquals(20L, paid.getPayouts().get(ids.get(2)));
         assertEquals(0, pending.get(ids.get(0)).getHandsPlayed());
-        for (var stats : session.getStatistics().values()) {
+        for (StatisticsView stats : session.getStatistics().values()) {
             assertEquals(1, stats.getHandsPlayed());
             assertEquals(0, stats.getRates().get(0).orElseThrow());
             assertTrue(stats.getRates().get(9).isEmpty());
         }
         assertThrows(IllegalStateException.class, session::settleHand);
-        var first = session.getStatistics();
+        Map<String, StatisticsView> first = session.getStatistics();
         String hand = view(session).getHandId();
         session.revealCards();
         session.nextHand();
@@ -117,6 +120,21 @@ class CompletedStatisticsIntegrationTest {
     }
 
     @Test
+    void showdownRequiresFlopParticipationBeforeRecordingAnyTotals() {
+        GameState beforeFlop = headsUpHand();
+        SetupSession session = FundedTableFixture.at(beforeFlop);
+        act(session, ActionType.CHECK);
+        Settlement paid = session.settleHand();
+
+        MatchStatistics totals = MatchStatistics.start(beforeFlop);
+        Supplier<MatchStatistics> completeBeforeFlop =
+                () -> totals.complete(beforeFlop, paid, List.of());
+        assertThrows(IllegalArgumentException.class, completeBeforeFlop::get);
+        assertTrue(totals.snapshot().values().stream()
+                .allMatch(stats -> stats.getHandsPlayed() == 0));
+    }
+
+    @Test
     void realShowdownCountsCallsSeeingFlopAndTiedPayouts() {
         SetupSession session = session();
         FundedTableFixture.open(session, 6);
@@ -127,7 +145,8 @@ class CompletedStatisticsIntegrationTest {
                 .allMatch(s -> s.getHandsPlayed() == 0));
         session.settleHand();
         for (int seat = 0; seat < 6; seat++) {
-            var stats = session.getStatistics().get(view(session).getPlayers().get(seat).getId());
+            StatisticsView stats =
+                    session.getStatistics().get(view(session).getPlayers().get(seat).getId());
             assertEquals(1, stats.getHandsPlayed());
             assertEquals(seat == 2 ? 0 : 100, stats.getRates().get(0).orElseThrow());
             assertEquals(100, stats.getRates().get(8).orElseThrow());
@@ -147,8 +166,9 @@ class CompletedStatisticsIntegrationTest {
         act(session, ActionType.CHECK);
         for (int i = 0; i < 4; i++) act(session, ActionType.FOLD);
         session.settleHand();
-        var pre = session.getStatistics().get(view(session).getPlayers().get(3).getId());
-        var post = session.getStatistics().get(view(session).getPlayers().get(1).getId());
+        StatisticsView pre = session.getStatistics().get(view(session).getPlayers().get(3).getId());
+        StatisticsView post =
+                session.getStatistics().get(view(session).getPlayers().get(1).getId());
         assertTrue(pre.getRates().get(8).isEmpty());
         assertEquals(0, post.getRates().get(8).orElseThrow());
         assertEquals(1, post.getHandsPlayed());
@@ -221,16 +241,16 @@ class CompletedStatisticsIntegrationTest {
 
     private static domain.model.GameState headsUpHand(GameConfig config) {
         List<domain.model.Card> deck = new java.util.ArrayList<>(new domain.model.Deck().deal(52));
-        var first = List.of(new domain.model.Card(domain.model.Rank.ACE, domain.model.Suit.CLUBS),
+        List<Card> first = List.of(new Card(domain.model.Rank.ACE, domain.model.Suit.CLUBS),
                 new domain.model.Card(domain.model.Rank.ACE, domain.model.Suit.DIAMONDS));
-        var second = List.of(new domain.model.Card(domain.model.Rank.KING, domain.model.Suit.CLUBS),
+        List<Card> second = List.of(new Card(domain.model.Rank.KING, domain.model.Suit.CLUBS),
                 new domain.model.Card(domain.model.Rank.QUEEN, domain.model.Suit.HEARTS));
         deck.removeAll(first);
         deck.removeAll(second);
         List<domain.model.PlayerState> players = new java.util.ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
             long stack = seat == 0 ? config.getInitialTotalChips() - 20 : 0;
-            var status = seat == 0 ? domain.model.PlayerStatus.ACTIVE : seat == 1
+            PlayerStatus status = seat == 0 ? PlayerStatus.ACTIVE : seat == 1
                     ? domain.model.PlayerStatus.ALL_IN : domain.model.PlayerStatus.ELIMINATED;
             players.add(new domain.model.PlayerState(new domain.model.Player("p" + seat, seat,
                     domain.model.PlayerType.HUMAN, stack), status,

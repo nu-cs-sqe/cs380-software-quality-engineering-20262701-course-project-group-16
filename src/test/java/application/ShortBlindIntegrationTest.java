@@ -10,10 +10,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ShortBlindIntegrationTest {
+    private static NextHand dealer() {
+        return new NextHand(new InitialDeal(new Random(1))::deal);
+    }
+
     @Test
     void headsUpPlayerCanActuallyCallAShortBigBlind() {
         GameState paid = completed(0, 15, 0, 0, 5985, 0, 0);
-        GameState state = new NextHand(new Random(1)).dealNextRoster(paid, paid.getPlayers());
+        GameState state = dealer().dealNextRoster(paid, paid.getPlayers());
         BettingResult accepted = new BettingEngine().apply(state,
                 new ActionRequest("p3", ActionType.CALL));
         assertEquals(5, accepted.getAcceptedAction().getChipsAdded());
@@ -23,7 +27,7 @@ class ShortBlindIntegrationTest {
     @Test
     void multiwayShortBigBlindKeepsTheFullMinimumCall() {
         GameState paid = completed(5, 5885, 100, 15, 0, 0, 0);
-        GameState state = new NextHand(new Random(1)).dealNextRoster(paid, paid.getPlayers());
+        GameState state = dealer().dealNextRoster(paid, paid.getPlayers());
         assertEquals(20, state.getCurrentBet());
         BettingResult accepted = new BettingEngine().apply(state,
                 new ActionRequest("p0", ActionType.CALL));

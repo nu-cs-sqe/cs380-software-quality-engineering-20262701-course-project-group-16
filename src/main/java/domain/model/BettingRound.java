@@ -7,101 +7,101 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Updates responses and individual raise rights after full wagers or short all-ins. */
+/** Calculates betting obligations after one accepted action. */
 final class BettingRound {
-    private BettingRound() { }
+    private final BettingProgress previous;
+    private final AcceptedAction action;
+    private final long wagerTarget;
+    private final long lastFullRaiseSize;
+    private final boolean fullWager;
 
-    static BettingProgress after(GameState before, List<PlayerState> players,
-            AcceptedAction action) {
-        boolean isWager = action.getType() == ResolvedActionType.BET
-                || action.getType() == ResolvedActionType.RAISE;
-        long roundTarget = isWager
-                ? action.getRoundContributionAfter() : before.getCurrentBet();
-        long raiseIncrease = roundTarget - before.getCurrentBet();
-        long minimumFullRaise = before.getCurrentBet() == 0 ? before.getConfig().getBigBlind()
-                : before.getLastFullRaiseSize();
-        boolean fullWager = isWager && raiseIncrease >= minimumFullRaise;
-        long lastFullRaiseSize = isWager
-                ? Math.max(minimumFullRaise, raiseIncrease) : before.getLastFullRaiseSize();
+    BettingRound(GameState before, AcceptedAction action) {
+        this.previous = before.getBettingProgress();
+        this.action = action;
+        ResolvedActionType type = action.getType();
+        if (type == ResolvedActionType.BET || type == ResolvedActionType.RAISE) {
+            wagerTarget = action.getRoundContributionAfter();
+            long increase = wagerTarget - previous.getCurrentBet();
+            long minimum = before.minimumFullIncrease();
+            fullWager = increase >= minimum;
+            lastFullRaiseSize = Math.max(increase, minimum);
+        } else {
+            wagerTarget = previous.getCurrentBet();
+            lastFullRaiseSize = previous.getLastFullRaiseSize();
+            fullWager = false;
+        }
+    }
 
-        Set<String> activePlayers = activeIds(players);
-        Map<String, Long> lastDecisions = decisionTargets(before, action, activePlayers);
-        // Response obligations and raise rights differ after a short all-in.
-        Set<String> pendingDecisions = pendingAfter(before, players, roundTarget, fullWager);
-        Set<String> raiseEligiblePlayers = rightsAfter(before, activePlayers, lastDecisions,
-                roundTarget, lastFullRaiseSize, fullWager);
-        pendingDecisions.remove(action.getPlayerId());
-        raiseEligiblePlayers.remove(action.getPlayerId());
+    BettingProgress nextProgress(List<PlayerState> players) {
+        List<PlayerState> active = players.stream().filter(PlayerState::canAct)
+                .collect(Collectors.toList());
+        Map<String, Long> decisions = lastDecisionTargets(active);
+        List<PlayerState> opponents = active.stream()
+                .filter(player -> !player.getPlayer().getId().equals(action.getPlayerId()))
+                .collect(Collectors.toList());
+        if (active.size() < 2) {
+            return progressWithoutRaiseOpponent(players, opponents, decisions);
+        }
+        Set<String> pending = playersToAct(opponents);
+        Set<String> raiseRights = pending.isEmpty() ? Set.of() : playersAllowedToRaise(opponents);
+        return new BettingProgress(wagerTarget, lastFullRaiseSize,
+                pending, raiseRights, decisions);
+    }
 
-        if (activePlayers.size() == 1) {
-            raiseEligiblePlayers.clear();
-            PlayerState loneActor = players.stream().filter(PlayerState::canAct)
-                    .findFirst().orElseThrow();
-            if (hasMatchedLiveOpponents(loneActor, players)) {
-                pendingDecisions.clear();
+    private Map<String, Long> lastDecisionTargets(List<PlayerState> active) {
+        Map<String, Long> targets = new HashMap<>();
+        for (PlayerState player : active) {
+            String id = player.getPlayer().getId();
+            if (id.equals(action.getPlayerId())) {
+                targets.put(id, action.getRoundContributionAfter());
+            } else if (previous.getLastDecisionTargets().containsKey(id)) {
+                targets.put(id, previous.getLastDecisionTargets().get(id));
             }
         }
-        if (pendingDecisions.isEmpty()) {
-            raiseEligiblePlayers.clear();
-        }
-        if (activePlayers.size() < 2) {
-            roundTarget = players.stream().mapToLong(PlayerState::getRoundContribution)
-                    .max().orElseThrow();
-        }
-
-        return new BettingProgress(roundTarget, lastFullRaiseSize, pendingDecisions,
-                raiseEligiblePlayers, lastDecisions);
+        return targets;
     }
 
-    private static Set<String> activeIds(List<PlayerState> players) {
-        return players.stream().filter(PlayerState::canAct)
-                .map(player -> player.getPlayer().getId()).collect(Collectors.toSet());
-    }
-
-    private static Map<String, Long> decisionTargets(GameState before, AcceptedAction action,
-            Set<String> activePlayers) {
-        Map<String, Long> decisionTargets = new HashMap<>(
-                before.getBettingProgress().getLastDecisionTargets());
-        decisionTargets.keySet().retainAll(activePlayers);
-        if (activePlayers.contains(action.getPlayerId())) {
-            decisionTargets.put(action.getPlayerId(), action.getRoundContributionAfter());
-        }
-        return decisionTargets;
-    }
-
-    private static Set<String> pendingAfter(GameState before, List<PlayerState> players,
-            long roundTarget, boolean fullWager) {
-        Set<String> pendingDecisions =
-                new HashSet<>(before.getBettingProgress().getPlayersToAct());
-        pendingDecisions.retainAll(activeIds(players));
-        for (PlayerState player : players) {
-            if (player.canAct()
-                    && (fullWager || player.getRoundContribution() < roundTarget)) {
-                pendingDecisions.add(player.getPlayer().getId());
+    private Set<String> playersToAct(List<PlayerState> opponents) {
+        Set<String> pending = new HashSet<>();
+        for (PlayerState player : opponents) {
+            String id = player.getPlayer().getId();
+            if (previous.getPlayersToAct().contains(id)
+                    || player.getRoundContribution() < wagerTarget) {
+                pending.add(id);
             }
         }
-        return pendingDecisions;
+        return pending;
     }
 
-    private static Set<String> rightsAfter(GameState before, Set<String> activePlayers,
-            Map<String, Long> decisionTargets, long roundTarget, long lastFullRaiseSize,
-            boolean fullWager) {
-        Set<String> raiseEligiblePlayers = new HashSet<>(fullWager ? activePlayers
-                : before.getBettingProgress().getPlayersAllowedToRaise());
-        raiseEligiblePlayers.retainAll(activePlayers);
-        decisionTargets.forEach((playerId, lastDecisionTarget) -> {
-            long increaseSinceLastDecision = roundTarget - lastDecisionTarget;
-            if (increaseSinceLastDecision >= lastFullRaiseSize) {
-                raiseEligiblePlayers.add(playerId);
+    private Set<String> playersAllowedToRaise(List<PlayerState> opponents) {
+        Set<String> rights = new HashSet<>();
+        for (PlayerState player : opponents) {
+            String id = player.getPlayer().getId();
+            if (fullWager || previous.getPlayersAllowedToRaise().contains(id)
+                    || cumulativeRaisesReopenFor(id)) {
+                rights.add(id);
             }
-        });
-        return raiseEligiblePlayers;
+        }
+        return rights;
     }
 
-    private static boolean hasMatchedLiveOpponents(PlayerState actor, List<PlayerState> players) {
-        long highestOpposingBet = players.stream().filter(PlayerState::isParticipating)
-                .filter(player -> player != actor).mapToLong(PlayerState::getRoundContribution)
-                .max().orElse(0);
-        return actor.getRoundContribution() >= highestOpposingBet;
+    private boolean cumulativeRaisesReopenFor(String id) {
+        Map<String, Long> targets = previous.getLastDecisionTargets();
+        return targets.containsKey(id) && wagerTarget - targets.get(id) >= lastFullRaiseSize;
+    }
+
+    private BettingProgress progressWithoutRaiseOpponent(List<PlayerState> players,
+            List<PlayerState> opponents, Map<String, Long> decisions) {
+        long highestContribution = players.stream().mapToLong(PlayerState::getRoundContribution)
+                .max().orElseThrow();
+        // Folded chips count toward the recorded wager. Only live bets can require a response.
+        long liveBet = players.stream().filter(PlayerState::isParticipating)
+                .mapToLong(PlayerState::getRoundContribution).max().orElse(0);
+        Set<String> pending = opponents.stream()
+                .filter(player -> player.getRoundContribution() < liveBet)
+                .map(player -> player.getPlayer().getId())
+                .collect(Collectors.toSet());
+        return new BettingProgress(highestContribution, lastFullRaiseSize, pending,
+                Set.of(), decisions);
     }
 }

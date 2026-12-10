@@ -4,8 +4,10 @@ import persistence.SqlFixture;
 import domain.model.StoredProfile;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.security.GeneralSecurityException;
 import java.time.Clock;
 import java.time.Instant;
@@ -144,9 +146,9 @@ class RecoveryIntegrationTest {
     }
 
     private void executeFixture(String sql) throws SQLException {
-        try (var connection = DriverManager.getConnection(
+        try (Connection connection = DriverManager.getConnection(
                 "jdbc:sqlite:" + directory.resolve("profiles.db"));
-                var statement = connection.createStatement()) {
+                Statement statement = connection.createStatement()) {
             statement.execute(sql);
         }
     }

@@ -1,5 +1,7 @@
 package integration;
 
+import static application.FundedTableFixture.dealtHand;
+
 import java.util.Set;
 import application.GameInitializer;
 import domain.model.AcceptedAction;
@@ -135,7 +137,7 @@ class AllInCallIntegrationTest {
                 return 0;
             }
         };
-        return new GameInitializer(config, dealer, new Random(7)).start(Set.of(0, 1));
+        return dealtHand(new GameInitializer(config, dealer, new Random(7)), Set.of(0, 1));
     }
 
     private static GameState withShortStack(GameState before) {

@@ -1,5 +1,7 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
 import static application.BotFixtures.playPassiveBots;
 import bot.EquityRequest;
 import bot.learning.OpponentBeliefs;
@@ -86,7 +88,7 @@ class SessionBotIntegrationTest {
 
     @Test
     void sb04RestartIdentityRejectsOldResultsEvenWithIdenticalPlayersAndHandId() {
-        GameState fixed = BotFixtures.initializer().start(Set.of(0));
+        GameState fixed = dealtHand(BotFixtures.initializer(), Set.of(0));
         SetupSession session = FundedTableFixture.withOpening(fixed);
         FundedTableFixture.openFixedHand(session, fixed);
         BotTurn first = session.getBotTurn(64).orElseThrow();
@@ -157,7 +159,7 @@ class SessionBotIntegrationTest {
     }
     @Test
     void sb08ShortBlindPreviewSeparatesOldRefundFromNewCallingCost() {
-        GameState base = BotFixtures.initializer().start(Set.of(0));
+        GameState base = dealtHand(BotFixtures.initializer(), Set.of(0));
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState old : base.getPlayerStates()) {
             int seat = old.getPlayer().getSeat();
@@ -198,7 +200,7 @@ class SessionBotIntegrationTest {
     void sb09RejectsHandAndActorMismatchEvenAtTheSameRevision() {
         SetupSession session = BotFixtures.started(1);
         BotTurn current = session.getBotTurn(1).orElseThrow();
-        GameState other = BotFixtures.initializer().start(Set.of(0));
+        GameState other = dealtHand(BotFixtures.initializer(), Set.of(0));
         BotTurn wrongHand = copyTurn(current, other.viewFor(other.getPlayers().get(3).getId()));
         assertFalse(session.isCurrentBotTurn(wrongHand));
         GameState same = GameState.create(other.getConfig(), current.getView().getHandId(),
@@ -213,7 +215,7 @@ class SessionBotIntegrationTest {
 
     @Test
     void sb10ClosedOpeningRoundAdvancesWithoutInventingAnAction() {
-        GameState closed = BotFixtures.initializer().start(Set.of(0));
+        GameState closed = dealtHand(BotFixtures.initializer(), Set.of(0));
         BettingEngine engine = new BettingEngine();
         for (int seat = 0; seat < 6; seat++) {
             String actor = closed.getCurrentActorId().orElseThrow();

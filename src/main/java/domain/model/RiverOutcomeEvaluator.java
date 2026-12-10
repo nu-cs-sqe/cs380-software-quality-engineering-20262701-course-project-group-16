@@ -9,8 +9,7 @@ import java.util.stream.IntStream;
 
 /** Exact river guarantees derived from public cards and the acting player's own holding. */
 public final class RiverOutcomeEvaluator {
-    private static final int FIRST_HOLE_INDEX = GameConfig.RIVER_BOARD_SIZE;
-    private static final int SECOND_HOLE_INDEX = FIRST_HOLE_INDEX + 1;
+    private static final int SECOND_HOLE_INDEX = GameConfig.RIVER_BOARD_SIZE + 1;
 
     public enum Outcome {
         BOARD_LOCKED_TIE, GUARANTEED_WIN, GUARANTEED_TIE, GUARANTEED_NON_LOSS, GUARANTEED_LOSS,
@@ -21,8 +20,7 @@ public final class RiverOutcomeEvaluator {
         List<Card> own = requireRiverHolding(board, holeCards);
         List<Card> unseen = Deck.standardCards();
         unseen.removeAll(board);
-        int boardRank = PokerHandEvaluator.bestFive(board);
-        if (candidateRanks(board, unseen, cancelled).noneMatch(rank -> rank > boardRank)) {
+        if (isBoardLocked(board, unseen, cancelled)) {
             return Outcome.BOARD_LOCKED_TIE;
         }
 
@@ -30,6 +28,12 @@ public final class RiverOutcomeEvaluator {
         IntSummaryStatistics possible = candidateRanks(board, unseen, cancelled)
                 .summaryStatistics();
         return classify(PokerHandEvaluator.bestFive(own), possible);
+    }
+
+    private static boolean isBoardLocked(List<Card> board, List<Card> unseen,
+            BooleanSupplier cancelled) {
+        int boardRank = PokerHandEvaluator.bestFive(board);
+        return candidateRanks(board, unseen, cancelled).noneMatch(rank -> rank > boardRank);
     }
 
     private static List<Card> requireRiverHolding(List<Card> board, List<Card> holeCards) {

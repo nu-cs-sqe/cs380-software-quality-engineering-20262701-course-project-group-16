@@ -66,3 +66,27 @@ export function runoutEvents(events, boardSize) {
   const end = events.findIndex(endsVisibleRunout);
   return end < 0 ? events : events.slice(0,end);
 }
+
+export function runoutBoardSizes(events, from) {
+  const deals = events.filter(event => event.kind === 'DEAL' && event.board.length > from);
+  return [from, ...deals.map(event => event.board.length)];
+}
+
+function statusDuringRunout(player, frame) {
+  const id = player.playerId;
+  if (player.status === 'DEPARTED' || !frame.dealt.includes(id)) return player.status;
+  if (frame.statuses[id] === 'FOLD') return 'FOLDED';
+  return frame.statuses[id] === 'ALL_IN' ? 'ALL_IN' : 'ACTIVE';
+}
+
+export function runoutView(game, boardSize) {
+  const events = runoutEvents(game.events, boardSize);
+  const frame = replayAt(events, events.length - 1);
+  const visibility = Object.fromEntries(frame.dealt.map(id => [id, frame.visibility[id] || 'HIDDEN']));
+  const players = game.players.map(player => ({
+    ...player, status: statusDuringRunout(player, frame),
+    stack: String(frame.stacks[player.playerId]), round: '0',
+  }));
+  return { ...game, board: frame.board, phase: frame.street, result: '', actor: -1, paid: false,
+    shown: frame.shown, visibility, categories: frame.categories, events, players, pot: String(frame.pot) };
+}

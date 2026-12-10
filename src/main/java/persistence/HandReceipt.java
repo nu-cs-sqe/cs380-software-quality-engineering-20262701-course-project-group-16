@@ -2,42 +2,51 @@ package persistence;
 
 import application.HandCompletion;
 import domain.model.Statistic;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
 /** Deterministic saved payload used to distinguish a retry from a conflicting hand. */
 final class HandReceipt {
-    private HandReceipt() { }
+    private final StringBuilder receipt = new StringBuilder();
+    private final String handId;
+
+    private HandReceipt(String handId) {
+        this.handId = handId;
+    }
 
     static String encode(HandCompletion hand) {
-        StringBuilder receipt = new StringBuilder();
-        field(receipt, hand.getSessionId());
+        return new HandReceipt(hand.getHandId()).encodePayload(hand);
+    }
+
+    private String encodePayload(HandCompletion hand) {
+        appendField(hand.getSessionId());
         receipt.append('|');
-        for (var entry : new TreeMap<>(hand.getAccounts()).entrySet()) {
-            encodeAccount(receipt, hand.getHandId(), entry.getKey(), entry.getValue());
+        Map<String, HandCompletion.AccountChange> accounts = new TreeMap<>(hand.getAccounts());
+        for (Map.Entry<String, HandCompletion.AccountChange> entry : accounts.entrySet()) {
+            appendAccount(entry.getKey(), entry.getValue());
         }
         receipt.append('|');
-        for (var entry : new TreeMap<>(hand.getBotChanges()).entrySet()) {
-            field(receipt, entry.getKey());
-            field(receipt, entry.getValue());
+        Map<String, Long> botChanges = new TreeMap<>(hand.getBotChanges());
+        for (Map.Entry<String, Long> entry : botChanges.entrySet()) {
+            appendField(entry.getKey());
+            appendField(entry.getValue());
         }
         return receipt.toString();
     }
 
-    private static void encodeAccount(StringBuilder receipt, String handId, String id,
-            HandCompletion.AccountChange change) {
-        requireAccountResult(handId, id, change);
-        field(receipt, id);
-        field(receipt, change.getBalanceBefore());
-        field(receipt, change.getStartingStack());
-        field(receipt, change.getEndingStack());
+    private void appendAccount(String id, HandCompletion.AccountChange change) {
+        requireAccountResult(id, change);
+        appendField(id);
+        appendField(change.getBalanceBefore());
+        appendField(change.getStartingStack());
+        appendField(change.getEndingStack());
         for (Statistic statistic : Statistic.values()) {
-            field(receipt, change.getStatistics().getCounts().get(statistic));
+            appendField(change.getStatistics().getCounts().get(statistic));
         }
     }
 
-    private static void requireAccountResult(String handId, String id,
-            HandCompletion.AccountChange change) {
+    private void requireAccountResult(String id, HandCompletion.AccountChange change) {
         if (id.isBlank() || !id.equals(change.getAccountId())
                 || !change.getStatistics().getCompletedHandIds().equals(Set.of(handId))) {
             throw new IllegalArgumentException("Account and completed hand identities must match.");
@@ -48,7 +57,7 @@ final class HandReceipt {
         }
     }
 
-    private static void field(StringBuilder receipt, Object value) {
+    private void appendField(Object value) {
         String text = value.toString();
         receipt.append(text.length()).append(':').append(text);
     }

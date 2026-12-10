@@ -4,6 +4,7 @@ import domain.model.AcceptedAction;
 import domain.model.CompletedStatistics;
 import domain.model.BettingStreet;
 import domain.model.GameState;
+import domain.model.HandParticipation;
 import domain.model.PlayStats;
 import domain.model.Player;
 import domain.model.PlayerState;
@@ -66,15 +67,25 @@ final class MatchStatistics {
         String handId = hand.getHandId();
         for (PlayerState player : hand.getPlayerStates()) {
             String id = player.getPlayer().getId();
-            boolean sawFlop = !hand.getCommunityCards().isEmpty()
-                    && !player.getHoleCards().isEmpty() && !preflopFolders.contains(id);
+            HandParticipation stage = participationFor(hand, player, preflopFolders, contested);
             PlayStats collector = players.get(id);
-            boolean reachedShowdown = contested && player.isParticipating();
             long contestedPayout = paid.getContestedPayouts().get(id);
             long uncalledRefund = paid.getRefunds().get(id);
-            collector.completeHand(handId, sawFlop, reachedShowdown,
-                    contestedPayout, uncalledRefund);
+            collector.completeHand(handId, stage, contestedPayout, uncalledRefund);
         }
+    }
+
+    private static HandParticipation participationFor(GameState hand, PlayerState player,
+            Set<String> preflopFolders, boolean contested) {
+        boolean sawFlop = !hand.getCommunityCards().isEmpty() && !player.getHoleCards().isEmpty()
+                && !preflopFolders.contains(player.getPlayer().getId());
+        if (contested && player.isParticipating()) {
+            if (!sawFlop) {
+                throw new IllegalArgumentException("Showdown requires flop participation.");
+            }
+            return HandParticipation.SHOWDOWN;
+        }
+        return sawFlop ? HandParticipation.FLOP_WITHOUT_SHOWDOWN : HandParticipation.NO_FLOP;
     }
 
     MatchStatistics addHand(MatchStatistics hand) {

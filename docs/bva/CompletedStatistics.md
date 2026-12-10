@@ -9,14 +9,17 @@ completed totals consume the accepted ledger once per paid hand.
 
 | ID | Methods | State/input | Expected output | Implemented test |
 | --- | --- | --- | --- | --- |
-| CS01 | settleHand; getStatistics; nextHand; getSettlement; start | Before start, unfinished, result, paid, second hand, new match | Reject early/duplicate settlement and early continuation; six stable IDs, carried stacks, new hand ID, cumulative1→2 hands, immutable old snapshots, new match resets | Yes; CompletedStatisticsIntegrationTest.settlementCompletesOnceAndNextHandKeepsIdentityChipsAndTotals |
+| CS01 | settleHand; getStatistics; nextHand; getSettlement; startSeatedTable | Before start, unfinished, result, paid, second hand, new match | Reject early/duplicate settlement and early continuation; six stable IDs, carried stacks, new hand ID, cumulative1→2 hands, immutable old snapshots, new match resets | Yes; CompletedStatisticsIntegrationTest.settlementCompletesOnceAndNextHandKeepsIdentityChipsAndTotals |
 | CS02 | submitAction; settleHand; statistics snapshots | Real six-player call/check showdown; shared-board tie | Pending totals0; paid hands1, callersVPIP100/BB0, WTSD100/W$SD100 from true tied payouts, total6000 | Yes; CompletedStatisticsIntegrationTest.realShowdownCountsCallsSeeingFlopAndTiedPayouts |
 | CS03 | settleHand; statistics snapshots | One preflop fold, later flop folds and uncontested finish | Preflop folder WTSD unavailable, postflop folder WTSD0; nobody has a showdown payout | Yes; CompletedStatisticsIntegrationTest.preflopAndPostflopFoldersHaveDifferentFlopParticipation |
 | CS04 | PlayStats.copy; recordAction; completeHand | Completed ID plus pending call copied, each branch continues independently | Preserve totals/pending actions/completed-ID protection without aliasing mutable totals/collections | Yes; PlayStatsCopyTest.copyKeepsTotalsPendingActionsAndCompletedIdsIndependent |
-| NH01 | NextHand.start | Paid six-seat hand | Move dealer0→1, blinds2/3, actor4, preserve IDs/stacks, fresh two-card hands and40-card deck | Yes; NextHandTest.rotatesDealerAndDealsOnlySurvivingFixedSeatsWithCarriedStacks |
-| NH02 | NextHand.start; InitialDeal.deal | Heads-up; dealer3 has5, BB0 has5995 | Cap SB5 all-in, BB20; no unnecessary decision;48 remaining cards; four eliminated seats retain IDs and get no cards | Yes; NextHandTest.headsUpShortSmallBlindRunsOutWithoutInventingAnAction |
-| NH03 | NextHand.start | Heads-up; SB3 has5985, BB0 has15 | BB all-in15; lone active SB must respond to5 owed | Yes; NextHandTest.loneActiveSmallBlindStillRespondsToShortAllInBigBlind |
-| NH04 | NextHand.start | Unfinished state or paid state with only one funded seat | Reject continuation without replacing players | Yes; NextHandTest.refusesUnfinishedHandAndFinishedMatch |
+| NH01 | NextHand.dealNextRoster | Paid six-seat hand | Move dealer0→1, blinds2/3, actor4, preserve IDs/stacks, fresh two-card hands and40-card deck | Yes; NextHandTest.rotatesDealerAndDealsOnlySurvivingFixedSeatsWithCarriedStacks |
+| NH02 | NextHand.dealNextRoster; InitialDeal.deal | Heads-up; dealer3 has5, BB0 has5995 | Cap SB5 all-in, BB20; no unnecessary decision;48 remaining cards; four eliminated seats retain IDs and get no cards | Yes; NextHandTest.headsUpShortSmallBlindRunsOutWithoutInventingAnAction |
+| NH03 | NextHand.dealNextRoster | Heads-up; SB3 has5985, BB0 has15 | BB all-in15; lone active SB must respond to5 owed | Yes; NextHandTest.loneActiveSmallBlindStillRespondsToShortAllInBigBlind |
+| NH04 | NextHand.dealNextRoster | Paid roster with only one funded seat | Reject the deal because two seats are required for hand positions | Yes; NextHandTest.cannotAssignPositionsWithOnlyOneFundedSeat |
+| NH05 | NextHand.dealOpeningRoster | Reversed roster, dealer 0, SB1 has 10 and BB2 has 19 | Original IDs post 10 and 19 all-in, actor is p3, target remains 20, pot is 29 and table total is 6000 | NextHandTest.reorderedRosterPostsBlindsAndSelectsActorByPhysicalSeat |
+| NH06 | NextHand.dealOpeningRoster and NextHand.dealNextRoster | Six funded seats, opening button at seat 0, then a continuation using the same seeded dealer | Opening button stays at 0 and continuation rotates to 1. Both deals produce the expected small-blind cards and remaining deck. | NextHandTest.fundedOpeningKeepsTheButtonAndContinuationRotatesIt |
+| NH07 | SetupSession.startSeatedTable and SetupSession.nextHand | Open six funded seats, fold to one player, settle, and continue | The shared dealer records exactly the published opening hand ID and then exactly one more ID for the published continuation. | FundedLifecycleIntegrationTest.openingAndContinuingAFundedTableEachDealExactlyThePublishedHand |
 
 TDD: all four initial completed-statistics/copy cases failed at the missing
 boundary; all four continuation cases also failed before implementation.
@@ -28,8 +31,8 @@ closing the game discards it. Unsupported BET/RAISE never creates a statistic.
 
 | ID | Methods | State/input | Expected output | Implemented test |
 | --- | --- | --- | --- | --- |
-| SB01 | NextHand.start; BettingEngine.apply | Heads-up BB15 all-in, SB10 with chips left, blinds10/20 | SB can CALL5; close round without a fake extra decision | Yes; ShortBlindIntegrationTest.headsUpPlayerCanActuallyCallAShortBigBlind |
-| SB02 | NextHand.start; GameState validation; BettingEngine.apply | Three players, BB15 all-in, two active opponents | Nominal current target20, first full-stack call adds20 | Yes; ShortBlindIntegrationTest.multiwayShortBigBlindKeepsTheFullMinimumCall |
+| SB01 | NextHand.dealNextRoster; BettingEngine.apply | Heads-up BB15 all-in, SB10 with chips left, blinds10/20 | SB can CALL5; close round without a fake extra decision | Yes; ShortBlindIntegrationTest.headsUpPlayerCanActuallyCallAShortBigBlind |
+| SB02 | NextHand.dealNextRoster; GameState validation; BettingEngine.apply | Three players, BB15 all-in, two active opponents | Nominal current target20, first full-stack call adds20 | Yes; ShortBlindIntegrationTest.multiwayShortBigBlindKeepsTheFullMinimumCall |
 | SB03 | BettingEngine.apply/advanceStreet; PotSettlement.settle | FLOP contributions20/20/5; short player all-in; one active folds | Last matched active has no extra fold decision; runout and settlement preserve6000 | Yes; ShortBlindIntegrationTest.foldingClosesTheMatchedLoneActiveDecisionBeforeAnEligibleSidePotCanBeLost |
 
 All three regressions failed before the betting fix. Allow a nominal preflop

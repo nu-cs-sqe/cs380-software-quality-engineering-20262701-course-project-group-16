@@ -20,10 +20,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NextHandTest {
+    private static NextHand dealer() {
+        return new NextHand(new InitialDeal(new Random(1))::deal);
+    }
+
     @Test
     void rotatesDealerAndDealsOnlySurvivingFixedSeatsWithCarriedStacks() {
         GameState before = completed(1000, 1000, 1000, 1000, 1000, 1000);
-        GameState next = new NextHand(new Random(1)).dealNextRoster(before, before.getPlayers());
+        GameState next = dealer().dealNextRoster(before, before.getPlayers());
         assertEquals(1, next.getDealerSeat());
         assertEquals(2, next.getSmallBlindSeat());
         assertEquals(3, next.getBigBlindSeat());
@@ -41,7 +45,7 @@ class NextHandTest {
     @Test
     void fundedOpeningKeepsTheButtonAndContinuationRotatesIt() {
         GameState before = completed(1000, 1000, 1000, 1000, 1000, 1000);
-        NextHand dealer = new NextHand(new Random(1));
+        NextHand dealer = dealer();
         List<Player> roster = before.getPlayers();
         GameState opening = dealer.dealOpeningRoster(before, roster);
         assertEquals(0, opening.getDealerSeat());
@@ -63,9 +67,31 @@ class NextHandTest {
     }
 
     @Test
+    void reorderedRosterPostsBlindsAndSelectsActorByPhysicalSeat() {
+        GameState before = completed(1000, 10, 19, 1000, 1000, 2971);
+        List<Player> roster = new ArrayList<>(before.getPlayers());
+        java.util.Collections.reverse(roster);
+
+        GameState next = dealer().dealOpeningRoster(before, roster);
+
+        PlayerState small = next.getPlayerStates().get(1);
+        PlayerState big = next.getPlayerStates().get(2);
+        assertEquals("p1", small.getPlayer().getId());
+        assertEquals("p2", big.getPlayer().getId());
+        assertEquals(10, small.getRoundContribution());
+        assertEquals(19, big.getHandContribution());
+        assertEquals(PlayerStatus.ALL_IN, small.getStatus());
+        assertEquals(PlayerStatus.ALL_IN, big.getStatus());
+        assertEquals("p3", next.getCurrentActorId().orElseThrow());
+        assertEquals(20, next.getCurrentBet());
+        assertEquals(29, next.getPot());
+        assertEquals(6000, next.getTotalChips());
+    }
+
+    @Test
     void headsUpShortSmallBlindRunsOutWithoutInventingAnAction() {
         GameState paid = completed(5995, 0, 0, 5, 0, 0);
-        GameState next = new NextHand(new Random(1)).dealNextRoster(paid, paid.getPlayers());
+        GameState next = dealer().dealNextRoster(paid, paid.getPlayers());
         assertEquals(3, next.getDealerSeat());
         assertEquals(3, next.getSmallBlindSeat());
         assertEquals(0, next.getBigBlindSeat());
@@ -81,7 +107,7 @@ class NextHandTest {
     @Test
     void loneActiveSmallBlindStillRespondsToShortAllInBigBlind() {
         GameState paid = completed(15, 0, 0, 5985, 0, 0);
-        GameState next = new NextHand(new Random(1)).dealNextRoster(paid, paid.getPlayers());
+        GameState next = dealer().dealNextRoster(paid, paid.getPlayers());
         assertEquals(3, next.getCurrentActorSeat().orElseThrow());
         assertEquals(15, next.getCurrentBet());
         assertTrue(next.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
@@ -90,7 +116,7 @@ class NextHandTest {
 
     @Test
     void cannotAssignPositionsWithOnlyOneFundedSeat() {
-        NextHand service = new NextHand(new Random(1));
+        NextHand service = dealer();
         GameState paid = completed(6000, 0, 0, 0, 0, 0);
         assertThrows(IllegalStateException.class,
                 () -> service.dealNextRoster(paid, paid.getPlayers()));

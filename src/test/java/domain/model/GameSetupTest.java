@@ -353,7 +353,7 @@ class GameSetupTest {
     }
 
     @Test
-    void selectedSeatOverloadRejectsAnAllBotTableBeforeDrawingTheDealer() {
+    void rejectsAnAllBotTableBeforeDrawingTheDealer() {
         DealerRandom random = new DealerRandom(0);
         GameSetup setup = new GameSetup(new GameConfig(), random);
 

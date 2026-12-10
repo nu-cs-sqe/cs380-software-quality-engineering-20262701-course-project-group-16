@@ -1,5 +1,7 @@
 package domain.model;
 
+import static application.FundedTableFixture.dealtHand;
+
 import java.util.Set;
 import application.GameInitializer;
 import java.util.Random;
@@ -120,7 +122,8 @@ class BettingEngineTest {
                 return 0;
             }
         };
-        return new GameInitializer(new GameConfig(), dealer, new Random(7)).start(Set.of(0, 1));
+        return dealtHand(
+                new GameInitializer(new GameConfig(), dealer, new Random(7)), Set.of(0, 1));
     }
 
     private static ActionRequest callFromSeat(GameState state, int seat) {

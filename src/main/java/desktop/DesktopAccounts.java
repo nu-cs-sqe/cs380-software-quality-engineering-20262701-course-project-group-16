@@ -1,23 +1,12 @@
 package desktop;
 
-import application.AuthenticatedProfile;
-import application.BuyInLimits;
-import application.ChipHistoryEntry;
-import application.ProfileOverview;
-import application.ProfileService;
-import application.StatisticsView;
+import application.*;
 import domain.model.PlayerProfile;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.function.Supplier;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.time.*;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /** Owns password-verified handles for this child process only. */

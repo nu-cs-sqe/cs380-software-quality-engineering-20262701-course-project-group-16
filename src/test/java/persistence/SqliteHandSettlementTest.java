@@ -1,9 +1,11 @@
 package persistence;
 
+import application.AuthenticatedProfile;
 import application.ChipHistoryEntry;
 import application.HandCompletion;
 import application.HandCompletionFixture;
 import application.PasswordHasher;
+import application.ProfileOverview;
 import application.ProfileService;
 import application.RecoveryOutcome;
 import domain.model.CompletedStatistics;
@@ -28,6 +30,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import security.Pbkdf2PasswordHasher;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SqliteHandSettlementTest {
@@ -220,12 +224,12 @@ class SqliteHandSettlementTest {
         String password = "PokerPlayer123";
         String firstId = service.create("First", password.toCharArray()).getProfileId();
         String secondId = service.create("Second", password.toCharArray()).getProfileId();
-        var first = service.login(firstId, password.toCharArray()).orElseThrow();
-        var second = service.login(secondId, password.toCharArray()).orElseThrow();
+        AuthenticatedProfile first = service.login(firstId, password.toCharArray()).orElseThrow();
+        AuthenticatedProfile second = service.login(secondId, password.toCharArray()).orElseThrow();
         CompletedStatistics stats = completed("paid");
         repository.save(HandCompletionFixture.hand("paid", "session",
                 Map.of(firstId, HandCompletionFixture.change(firstId, 2_000, -25, stats))));
-        var overview = service.getOverview(first);
+        ProfileOverview overview = service.getOverview(first);
         assertEquals(1_975, overview.getBalance());
         assertEquals(-25, overview.getHistory().get(0).getChange());
         assertThrows(UnsupportedOperationException.class, () -> overview.getHistory().clear());
@@ -352,7 +356,7 @@ class SqliteHandSettlementTest {
     private static CompletedStatistics completed(String handId) {
         PlayStats stats = new PlayStats();
         stats.beginHand(handId, true);
-        stats.completeHand(handId, false, false, 0, 0);
+        stats.completeHand(handId, NO_FLOP, 0, 0);
         return stats.completedSnapshot();
     }
 

@@ -1,5 +1,7 @@
 package integration;
 
+import static application.FundedTableFixture.dealtHand;
+
 import java.util.Set;
 import application.GameInitializer;
 import domain.model.AcceptedAction;
@@ -30,7 +32,7 @@ class CheckThroughHandIntegrationTest {
             boolean foldOnFlop, int expectedActions) {
         Random dealer = new SeatZeroRandom();
         GameInitializer opening = new GameInitializer(new GameConfig(), dealer, new Random(7));
-        GameState initial = opening.start(Set.of(0, 1));
+        GameState initial = dealtHand(opening, Set.of(0, 1));
         GameState state = initial;
         List<AcceptedAction> accepted = new ArrayList<>();
         int[] preflopSeats = {3, 4, 5, 0, 1, 2};

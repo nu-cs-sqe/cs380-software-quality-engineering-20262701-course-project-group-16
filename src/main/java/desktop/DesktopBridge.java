@@ -1,31 +1,19 @@
 package desktop;
 
-import application.AuthenticatedProfile;
-import application.BotScheduler;
-import application.ProfileService;
-import application.RecoveryOutcome;
-import application.RecoveryService;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParseException;
-import com.google.gson.Strictness;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import application.*;
+import com.google.gson.*;
+import java.io.*;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
-import java.time.Clock;
-import java.time.Instant;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
 import java.util.function.Supplier;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.Executor;
-import java.util.concurrent.ThreadLocalRandom;
 import persistence.SqliteProfileRepository;
 
 /** One process-local session, accessed serially through the desktop shell's private pipes. */
 final class DesktopBridge {
-    private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
+    private final Gson json = new GsonBuilder().setStrictness(Strictness.STRICT).create();
     private final DesktopAccounts accounts;
     private final DesktopRecovery recovery;
     private final DesktopTable table;
@@ -48,7 +36,7 @@ final class DesktopBridge {
     String respond(String line) {
         try {
             Object data = dispatch(parse(line));
-            return JSON.toJson(Map.of("ok", true, "data", data));
+            return json.toJson(Map.of("ok", true, "data", data));
         } catch (JsonParseException malformed) {
             return error("Enter a valid JSON request.");
         } catch (IOException | UncheckedIOException | GeneralSecurityException unavailable) {
@@ -56,10 +44,10 @@ final class DesktopBridge {
         } catch (ArithmeticException outsideRange) {
             return error("The amount is outside the supported range.");
         } catch (DesktopTable.StaleCommand stale) {
-            return JSON.toJson(Map.of("ok", false, "error", stale.getMessage(),
+            return json.toJson(Map.of("ok", false, "error", stale.getMessage(),
                     "code", "STALE_COMMAND"));
         } catch (DesktopAccounts.AuthenticationRequired required) {
-            return JSON.toJson(Map.of(
+            return json.toJson(Map.of(
                     "ok", false, "error", required.getMessage(), "code", "AUTH_REQUIRED"));
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             return error(Optional.ofNullable(invalid.getMessage()).orElse("Invalid request."));
@@ -68,14 +56,14 @@ final class DesktopBridge {
         }
     }
 
-    private static DesktopRequest parse(String line) {
-        JsonElement parsed = Optional.ofNullable(JSON.fromJson(line, JsonElement.class))
+    private DesktopRequest parse(String line) {
+        JsonElement parsed = Optional.ofNullable(json.fromJson(line, JsonElement.class))
                 .orElseThrow(() -> new IllegalArgumentException("A request is required."));
         return new DesktopRequest(parsed);
     }
 
-    private static String error(String message) {
-        return JSON.toJson(Map.of("ok", false, "error", message));
+    private String error(String message) {
+        return json.toJson(Map.of("ok", false, "error", message));
     }
 
     private Object dispatch(DesktopRequest request) throws IOException, GeneralSecurityException {

@@ -1,5 +1,7 @@
 package integration;
 
+import static application.FundedTableFixture.dealtHand;
+
 import application.FundedTableFixture;
 import application.GameInitializer;
 import application.SetupSession;
@@ -87,7 +89,7 @@ class SetupSessionIntegrationTest {
         session.selectViewer(hidden.getPlayers().get(1).getId());
         session.revealCards();
         SetupView revealed = view(session);
-        GameState reference = initializer().start(Set.of(0, 1));
+        GameState reference = dealtHand(initializer(), Set.of(0, 1));
         assertEquals(reference.getPlayerStates().get(1).getHoleCards(), revealed.getHoleCards());
         assertEquals(1, revealed.getViewerSeat());
         assertTrue(hidden.getHoleCards().isEmpty());

@@ -1,5 +1,7 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
 import static application.BotFixtures.playPassiveBots;
 import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
@@ -355,7 +357,7 @@ class SessionBettingTest {
 
     private static SetupSession started(GameConfig config, int humans) {
         if (config.getStartingChips() < BuyInLimits.MINIMUM) {
-            GameState hand = initializer(config).start(FundedTableFixture.firstSeats(humans));
+            GameState hand = dealtHand(initializer(config), FundedTableFixture.firstSeats(humans));
             return FundedTableFixture.at(hand);
         }
         SetupSession session = session(config);

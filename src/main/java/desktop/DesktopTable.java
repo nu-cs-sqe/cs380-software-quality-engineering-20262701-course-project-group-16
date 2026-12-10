@@ -1,25 +1,11 @@
 package desktop;
 
-import application.BotController;
-import application.BotScheduler;
-import application.ProfileService;
-import application.ReviewedHand;
-import application.SetupSession;
-import application.SetupView;
-import application.TableAccountStore;
-import domain.model.ActionRequest;
-import domain.model.ActionType;
-import domain.model.Player;
+import application.*;
+import domain.model.*;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
+import java.util.*;
+import java.util.concurrent.*;
 
 /** Single-owner table. Every state-changing request identifies its observed hand and revision. */
 final class DesktopTable {

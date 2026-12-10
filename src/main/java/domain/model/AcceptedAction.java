@@ -1,4 +1,5 @@
 package domain.model;
+
 /**
  * Immutable accepted engine result, with resolved all-in meaning and explicit stats context.
  * Construct only after engine legality checks; construction validates structural consistency.

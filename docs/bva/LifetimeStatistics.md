@@ -43,7 +43,7 @@ regression, not a claimed feature RED cycle.
 
 Latest verification: full build 1,196 passing tests; Checkstyle/SpotBugs clean;
 new/modified E02 component mutants all killed. See the existing
-[quality record](../quality.md#completed-lifetime-statistics--november-9-2026).
+[quality record](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#completed-lifetime-statistics--november-9-2026).
 These are local results; commit/CI/review/merge gates are not marked complete.
 
 ## Storage-boundary regression — November 16, 2026

@@ -1,23 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  chipText, FLOP_BOARD_SIZE, RIVER_BOARD_SIZE, seatedNames, TURN_BOARD_SIZE,
-} from './table-state.mjs';
+import { chipText, seatedNames } from './table-state.mjs';
 import { useTableRequests } from './use-table-requests.mjs';
 import { localeCatalog } from './locales.mjs';
 import BettingControls from './BettingControls.jsx';
 import { CardBacks, Results, SettlementSummary, TableSurface } from './TableSurface.jsx';
 import { CardDecision, HandReview, TableHistory } from './HandReview.jsx';
-import { replayAt, runoutEvents } from './hand-history.mjs';
+import { runoutBoardSizes, runoutView } from './hand-history.mjs';
 import OwnerHand from './OwnerHand.jsx';
 import TableOptions from './TableOptions.jsx';
 import './table.css';
 
-const RUNOUT_STREETS = [
-  { phase: 'PREFLOP', boardSize: 0 },
-  { phase: 'FLOP', boardSize: FLOP_BOARD_SIZE },
-  { phase: 'TURN', boardSize: TURN_BOARD_SIZE },
-  { phase: 'RIVER', boardSize: RIVER_BOARD_SIZE },
-];
 const RUNOUT_STEP_DELAY_MS = 1200;
 const HANDOFF_CURTAIN_DELAY_MS = 750;
 
@@ -126,10 +118,9 @@ function TurnStrip({ game, actor, hole, copy, lang, request, busy, execute, conc
 }
 
 function Runout({ game, copy, lang, onFinish }) {
-  const streets = RUNOUT_STREETS.filter(street => street.boardSize >= game.runout.from);
+  const boardSizes = runoutBoardSizes(game.events, game.runout.from);
   const [step, setStep] = useState(0);
-  const { boardSize, phase } = streets[step];
-  const lastStep = step === streets.length - 1;
+  const lastStep = step === boardSizes.length - 1;
   const advance = useCallback(() => {
     if (lastStep) {
       onFinish(game.handId);
@@ -141,15 +132,7 @@ function Runout({ game, copy, lang, onFinish }) {
     const timer = setTimeout(advance, RUNOUT_STEP_DELAY_MS);
     return () => clearTimeout(timer);
   }, [advance]);
-  const events = runoutEvents(game.events, boardSize);
-  const frame = replayAt(events, events.length - 1);
-  const visibility = Object.fromEntries(frame.dealt.map(id => [id, frame.visibility[id] || 'HIDDEN']));
-  const players = game.players.map(player => ({
-    ...player, stack: String(frame.stacks[player.playerId]), round: '0',
-  }));
-  const publicGame = { ...game, board: game.board.slice(0, boardSize), phase, result: '',
-    shown: frame.shown, visibility, categories: frame.categories, events, actor: -1,
-    paid: false, pot: String(frame.pot), players };
+  const publicGame = runoutView(game, boardSizes[step]);
   return (
     <>
       <TableSurface game={publicGame} copy={copy} lang={lang} />

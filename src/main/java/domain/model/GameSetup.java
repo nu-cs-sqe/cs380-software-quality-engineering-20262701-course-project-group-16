@@ -26,16 +26,14 @@ public final class GameSetup {
     /** Starts with a random button and one bot in each unselected physical seat. */
     public GameState create(Set<Integer> humanSeats) {
         requireHumanCount(humanSeats.size());
-        if (humanSeats.stream().anyMatch(seat -> seat < 0 || seat >= GameConfig.SEAT_COUNT)) {
+        if (humanSeats.stream().anyMatch(seat -> !SeatOrder.isValidSeat(seat))) {
             throw new IllegalArgumentException("Choose a seat on this table.");
         }
         String matchId = UUID.randomUUID().toString();
-        List<PlayerState> players = createPlayers(matchId, humanSeats);
-        int dealer = dealerRandom.nextInt(players.size());
-        SeatOrder seats = new SeatOrder(players);
+        SeatOrder seats = new SeatOrder(createPlayers(matchId, humanSeats));
+        int dealer = dealerRandom.nextInt(config.getSeatCount());
         HandPositions positions = seats.positionsFor(dealer);
-        postBlind(players, positions.getSmallBlindSeat(), config.getSmallBlind());
-        postBlind(players, positions.getBigBlindSeat(), config.getBigBlind());
+        List<PlayerState> players = postBlinds(seats, positions, config);
         int actorSeat = seats.firstPreflopActor(dealer).orElseThrow();
         BettingProgress betting = initialBettingProgress(players);
         return GameState.create(config, matchId + ":hand:1", GamePhase.SETUP, players, positions,
@@ -66,12 +64,16 @@ public final class GameSetup {
         return players;
     }
 
-    private static void postBlind(List<PlayerState> players, int seat, long amount) {
-        Player before = players.get(seat).getPlayer();
-        long posted = Math.min(before.getChipStack(), amount);
-        long remaining = before.getChipStack() - posted;
-        Player after = new Player(before.getId(), seat, before.getType(), remaining);
-        PlayerStatus status = remaining == 0 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE;
-        players.set(seat, new PlayerState(after, status, List.of(), posted, posted));
+    /** Posts the two opening blinds and returns the players in physical seat order. */
+    public static List<PlayerState> postBlinds(SeatOrder seats, HandPositions positions,
+            GameConfig config) {
+        List<PlayerState> players = new ArrayList<>(seats.playersBySeat());
+        postBlind(players, positions.getSmallBlindSeat(), config.getSmallBlind());
+        postBlind(players, positions.getBigBlindSeat(), config.getBigBlind());
+        return List.copyOf(players);
+    }
+
+    private static void postBlind(List<PlayerState> players, int seat, long blind) {
+        players.set(seat, PlayerState.postingBlind(players.get(seat).getPlayer(), blind));
     }
 }

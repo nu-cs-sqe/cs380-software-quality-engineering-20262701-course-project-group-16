@@ -77,7 +77,7 @@ Profile selection UI remains later work.
 ## TDD status
 
 See [service TDD observations](ProfileService.md#tdd-status) and the latest
-[quality results](../quality.md#local-password-accounts--november-9-2026).
+[quality results](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#local-password-accounts--november-9-2026).
 Regression cases FP-C26–30 were added after implementation; no new RED cycle is claimed.
 
 ## Required catalog values — November 16, 2026

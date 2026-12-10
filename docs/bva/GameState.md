@@ -126,5 +126,10 @@ Readability follow-up (November 15): validation now names board/hand-card
 rules, aggressor/c-bet provenance, betting amounts, eligible decision makers,
 actor consistency and terminal betting separately. Existing GS/history cases
 exercise those rules through the same public factories; validation order and
-rejection behavior are preserved. The enum-default miss is now located in
-hasBoardSizeForPhase, not a newly uncovered behavior.
+rejection behavior are preserved. At that revision, the enum-default miss
+was in `hasBoardSizeForPhase`.
+
+Snapshot construction now uses the immutable roster indexed by `SeatOrder`.
+GS-14–GS-19 and GS-35–GS-38 cover seat uniqueness, order, ownership and
+position assignment. GS-44–GS-58 and the paid-hand board-size cases exercise
+`GamePhase.acceptsBoardSize` through the snapshot factory.

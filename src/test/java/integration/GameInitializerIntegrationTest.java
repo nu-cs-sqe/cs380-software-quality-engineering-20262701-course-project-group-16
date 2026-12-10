@@ -1,5 +1,7 @@
 package integration;
 
+import static application.FundedTableFixture.dealtHand;
+
 import application.FundedTableFixture;
 import application.GameInitializer;
 
@@ -27,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class GameInitializerIntegrationTest {
     @Test
     void defaultInitializerStartsADealtMatch() {
-        GameState state = new GameInitializer().start(Set.of(0, 1));
+        GameState state = dealtHand(new GameInitializer(), Set.of(0, 1));
 
         assertEquals(GamePhase.PREFLOP, state.getPhase());
         assertEquals(2, state.getPlayers().stream()
@@ -57,7 +59,7 @@ class GameInitializerIntegrationTest {
         GameInitializer initializer = new GameInitializer(
                 new GameConfig(), new FixedDealerRandom(dealer), new Random(7));
 
-        GameState state = initializer.start(FundedTableFixture.firstSeats(humanCount));
+        GameState state = dealtHand(initializer, FundedTableFixture.firstSeats(humanCount));
 
         int smallBlind = (dealer + 1) % 6;
         int bigBlind = (dealer + 2) % 6;
@@ -109,7 +111,7 @@ class GameInitializerIntegrationTest {
                 new GameConfig(), mustNotBeUsed, mustNotBeUsed);
 
         Set<Integer> invalidSeats = FundedTableFixture.firstSeats(humanCount);
-        assertThrows(IllegalArgumentException.class, () -> initializer.start(invalidSeats));
+        assertThrows(IllegalArgumentException.class, () -> dealtHand(initializer, invalidSeats));
     }
 
     @Test
@@ -117,7 +119,7 @@ class GameInitializerIntegrationTest {
         GameInitializer initializer = new GameInitializer(
                 new GameConfig(2, 1, 2), new FixedDealerRandom(0), new Random(7));
 
-        GameState state = initializer.start(Set.of(0));
+        GameState state = dealtHand(initializer, Set.of(0));
 
         assertEquals(GamePhase.PREFLOP, state.getPhase());
         assertFullInventory(state);
@@ -140,7 +142,7 @@ class GameInitializerIntegrationTest {
         GameInitializer initializer = new GameInitializer(
                 new GameConfig(), new FixedDealerRandom(5), new Random(7));
         Random expectedRandom = new Random(7);
-        GameState first = initializer.start(Set.of(0));
+        GameState first = dealtHand(initializer, Set.of(0));
         List<List<Card>> firstHands = new ArrayList<>();
         first.getPlayerStates().forEach(player -> firstHands.add(player.getHoleCards()));
         List<Card> firstRemainder = List.copyOf(first.getRemainingDeck());
@@ -148,8 +150,8 @@ class GameInitializerIntegrationTest {
         assertDealOrder(first, shuffledCards(expectedRandom));
 
         Set<Integer> tooManySeats = Set.of(0, 1, 2, 3, 4, 5, 6);
-        assertThrows(IllegalArgumentException.class, () -> initializer.start(tooManySeats));
-        GameState second = initializer.start(Set.of(0, 1, 2, 3, 4, 5));
+        assertThrows(IllegalArgumentException.class, () -> dealtHand(initializer, tooManySeats));
+        GameState second = dealtHand(initializer, Set.of(0, 1, 2, 3, 4, 5));
 
         assertEquals(GamePhase.PREFLOP, second.getPhase());
         assertFullInventory(first);

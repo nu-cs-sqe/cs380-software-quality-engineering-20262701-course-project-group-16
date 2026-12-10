@@ -31,12 +31,13 @@ public final class ShowdownResolver {
     public ShowdownResult resolve(GameState state, Set<String> withdrawn) {
         requireDecisionFreeHand(state);
         List<PlayerState> eligible = eligibleContenders(state, withdrawn);
-        if (eligible.size() == 1) {
-            return new ShowdownResult(state.getHandId(),
-                    List.of(eligible.get(0).getPlayer().getId()), true);
+        boolean uncontested = eligible.size() == 1;
+        if (!uncontested) {
+            requireShowdownPhase(state);
         }
-        requireShowdownPhase(state);
-        return new ShowdownResult(state.getHandId(), contestedWinnerIds(state, eligible), false);
+        List<String> winnerIds = winners(state, eligible).stream()
+                .map(seat -> seat.getPlayer().getId()).collect(Collectors.toList());
+        return new ShowdownResult(state.getHandId(), winnerIds, uncontested);
     }
 
     private static void requireDecisionFreeHand(GameState state) {
@@ -52,22 +53,29 @@ public final class ShowdownResolver {
         List<PlayerState> eligible = state.getPlayerStates().stream()
                 .filter(PlayerState::isParticipating).collect(Collectors.toList());
         if (!withdrawn.isEmpty()) {
-            if (state.getPhase() != GamePhase.SHOWDOWN || eligible.stream()
-                    .anyMatch(seat -> seat.getStatus() == PlayerStatus.ALL_IN)) {
-                throw new IllegalStateException("Only a non-all-in showdown permits mucking.");
-            }
-            int claimantsBeforeWithdrawal = eligible.size();
-            eligible.removeIf(seat -> withdrawn.contains(seat.getPlayer().getId()));
-            int removedClaimants = claimantsBeforeWithdrawal - eligible.size();
-
-            if (removedClaimants != withdrawn.size()) {
-                throw new IllegalArgumentException("Only live hands can withdraw a claim.");
-            }
+            requireMuckingAllowed(state, eligible);
+            removeWithdrawnHands(eligible, withdrawn);
         }
         if (eligible.isEmpty()) {
             throw new IllegalStateException("At least one eligible player is required.");
         }
         return eligible;
+    }
+
+    private static void requireMuckingAllowed(GameState state, List<PlayerState> eligible) {
+        if (state.getPhase() != GamePhase.SHOWDOWN || eligible.stream()
+                .anyMatch(seat -> seat.getStatus() == PlayerStatus.ALL_IN)) {
+            throw new IllegalStateException("Only a non-all-in showdown permits mucking.");
+        }
+    }
+
+    private static void removeWithdrawnHands(List<PlayerState> eligible, Set<String> withdrawn) {
+        int claimantsBeforeWithdrawal = eligible.size();
+        eligible.removeIf(seat -> withdrawn.contains(seat.getPlayer().getId()));
+        int removedClaimants = claimantsBeforeWithdrawal - eligible.size();
+        if (removedClaimants != withdrawn.size()) {
+            throw new IllegalArgumentException("Only live hands can withdraw a claim.");
+        }
     }
 
     private static void requireShowdownPhase(GameState state) {
@@ -76,20 +84,19 @@ public final class ShowdownResolver {
         }
     }
 
-    private List<String> contestedWinnerIds(GameState state, List<PlayerState> eligible) {
-        List<Card> best = holding(state, eligible.get(0));
-        List<String> winners = new ArrayList<>();
-        winners.add(eligible.get(0).getPlayer().getId());
+    /** Returns a new list of tied winners in the order the eligible seats were supplied. */
+    List<PlayerState> winners(GameState state, List<PlayerState> eligible) {
+        List<PlayerState> winners = new ArrayList<>();
+        winners.add(eligible.get(0));
         for (int index = 1; index < eligible.size(); index++) {
-            PlayerState player = eligible.get(index);
-            List<Card> candidate = holding(state, player);
-            int comparison = evaluator.compare(candidate, best);
+            PlayerState candidate = eligible.get(index);
+            int comparison = evaluator.compare(holding(state, candidate),
+                    holding(state, winners.get(0)));
             if (comparison > 0) {
                 winners.clear();
-                winners.add(player.getPlayer().getId());
-                best = candidate;
-            } else if (comparison == 0) {
-                winners.add(player.getPlayer().getId());
+            }
+            if (comparison >= 0) {
+                winners.add(candidate);
             }
         }
         return winners;

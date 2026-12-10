@@ -1,12 +1,10 @@
 package application;
 
-import domain.model.BettingEngine;
 import domain.model.GameConfig;
 import domain.model.GameState;
 import domain.model.Player;
 import domain.model.PlayerProfile;
 import domain.model.PlayerType;
-import domain.model.ShowdownResolver;
 import domain.model.StoredProfile;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,7 +12,6 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -25,9 +22,12 @@ public final class FundedTableFixture {
     private FundedTableFixture() { }
 
     public static SetupSession session(GameConfig config, Random button, Random deck) {
-        GameInitializer initializer = new GameInitializer(config, button, new Random(380));
-        return new SetupSession(initializer, new BettingEngine(), new ShowdownResolver(),
-                HandStatistics::start, new NextHand(deck));
+        return new SetupSession(new GameInitializer(config, button, deck));
+    }
+
+    /** Arranges a dealt snapshot for isolated engine tests with artificial chip stacks. */
+    public static GameState dealtHand(GameInitializer initializer, Set<Integer> humanSeats) {
+        return initializer.deal(initializer.prepareTable(humanSeats));
     }
 
     public static void open(SetupSession session, int humanCount) {
@@ -61,15 +61,12 @@ public final class FundedTableFixture {
 
     static SetupSession withOpening(GameState hand) {
         AtomicBoolean openingRequested = new AtomicBoolean();
+        InitialDeal laterDeal = new InitialDeal(new Random(380));
         GameInitializer table = new GameInitializer(seats -> {
             openingRequested.set(true);
             return hand;
-        }, UnaryOperator.identity());
-        InitialDeal laterDeal = new InitialDeal(new Random(380));
-        NextHand dealing = new NextHand(readyToDeal -> openingRequested.getAndSet(false)
-                ? hand : laterDeal.deal(readyToDeal));
-        return new SetupSession(table, new BettingEngine(), new ShowdownResolver(),
-                HandStatistics::start, dealing);
+        }, readyToDeal -> openingRequested.getAndSet(false) ? hand : laterDeal.deal(readyToDeal));
+        return new SetupSession(table);
     }
 
     static void openFixedHand(SetupSession session, GameState hand) {

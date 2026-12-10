@@ -1,11 +1,12 @@
 package domain.model;
 
 import static domain.model.GameConfig.SEAT_COUNT;
-import java.util.List;
+
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.OptionalInt;
 import java.util.HashSet;
+import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -16,6 +17,10 @@ public final class SeatOrder {
     /** @throws IllegalArgumentException unless all six seats and IDs are present exactly once */
     public SeatOrder(List<PlayerState> players) {
         bySeat = indexPlayers(players);
+    }
+
+    List<PlayerState> playersBySeat() {
+        return bySeat;
     }
 
     private static List<PlayerState> indexPlayers(List<PlayerState> players) {
@@ -84,8 +89,16 @@ public final class SeatOrder {
         return OptionalInt.empty();
     }
 
+    static boolean isValidSeat(int seat) {
+        return seat >= 0 && seat < SEAT_COUNT;
+    }
+
+    static int clockwiseOffsetAfter(int anchor, int seat) {
+        return Math.floorMod(seat - anchor - 1, SEAT_COUNT);
+    }
+
     private static void requireSeat(int seat) {
-        if (seat < 0 || seat >= SEAT_COUNT) {
+        if (!isValidSeat(seat)) {
             throw new IllegalArgumentException("Seat must be between zero and five.");
         }
     }

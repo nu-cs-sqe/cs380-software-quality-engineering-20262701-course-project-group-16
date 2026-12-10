@@ -2,6 +2,7 @@ package application;
 
 import bot.MonteCarloEquityEstimator;
 import bot.UniformDealSampler;
+import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingProgress;
@@ -95,7 +96,8 @@ class BotRiverIntegrationTest {
         ActionRequest decision = bot.decide(turn, () -> false);
         assertEquals(ActionType.CALL, decision.getType());
         assertTrue(session.applyBotDecision(turn, decision));
-        var accepted = session.getAcceptedActions().get(session.getAcceptedActions().size() - 1);
+        AcceptedAction accepted =
+                session.getAcceptedActions().get(session.getAcceptedActions().size() - 1);
         assertEquals(cost, accepted.getChipsAdded());
         assertTrue(accepted.becameAllIn());
     }

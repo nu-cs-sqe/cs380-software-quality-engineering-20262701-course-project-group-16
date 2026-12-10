@@ -108,7 +108,8 @@ class BotRiverDecisionsTest {
         }
         EquityRequest scenario = EquityRequest.fromView(captured.getView(), pots, 1);
         BotTurn turn = replaceScenario(captured, scenario, refund, captured.getPersonality());
-        assertEquals(expected, BotComputer.actionForKnownOutcome(turn, Outcome.GUARANTEED_LOSS));
+        assertEquals(expected,
+                new BotRiverDecision(turn).actionForKnownOutcome(Outcome.GUARANTEED_LOSS));
     }
 
     private static void assertLockedDecision(BotTurn turn, ActionType expected, long seed) {
@@ -160,8 +161,8 @@ class BotRiverDecisionsTest {
                 seats, new SeatOrder(seats).positionsFor(players - 1), Optional.of(HERO), board,
                 List.of(), new BettingProgress(bet, Math.max(bet, config.getBigBlind()),
                         pending, pending));
-        return BotTable.start(river).capture(river, new BettingEngine().getLegalActions(river),
-                1, 1);
+        return BotTurnCapture.capture(river, new BettingEngine().getLegalActions(river), 1, 1,
+                BotTable.start(river));
     }
 
     private static PlayerState riverSeat(int index, int players, long bet, long stack,

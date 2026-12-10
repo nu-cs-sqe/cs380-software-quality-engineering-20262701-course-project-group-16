@@ -14,7 +14,10 @@ unavailable policy when calls=0, even with positive bets/raises. With a positive
 denominator and no qualifying action, the result is numeric zero. No rounding
 or display strings are returned.
 
-All cases have IDs matching PlayStatsTest. The helper fixtures are described in
+Completion cases use NO_FLOP, FLOP_WITHOUT_SHOWDOWN, or SHOWDOWN. Historical
+fixture pairs (saw flop, reached showdown) describe the same three stages.
+PS-I05 exercises inconsistent engine observations in CompletedStatisticsIntegrationTest.
+The other case IDs refer to PlayStatsTest. The helper fixtures are described in
 the statistics requirements document. In action tuples, pre/post/raise helpers
 create accepted actions; opportunity flags are explicit engine context. The
 symbols bet/raise/call/check/fold in AF cases are single FLOP observations with
@@ -75,7 +78,7 @@ or a multi-hand sequence. Public constructor and all public methods are covered.
 | PS-I02 | completeHand(), all getters | Populated two-hand seed; pending hand inputs=true, actions(), false, false, Long.MIN_VALUE, 0L | IllegalArgumentException; all existing totals unchanged; corrected completion succeeds once | Yes |
 | PS-I03 | completeHand(), all getters | Populated two-hand seed; pending hand inputs=true, actions(), false, false, 0L, -1L | IllegalArgumentException; all existing totals unchanged; corrected completion succeeds once | Yes |
 | PS-I04 | completeHand(), all getters | Populated two-hand seed; pending hand inputs=true, actions(), false, false, 0L, Long.MIN_VALUE | IllegalArgumentException; all existing totals unchanged; corrected completion succeeds once | Yes |
-| PS-I05 | completeHand(), all getters | Populated two-hand seed; pending hand inputs=true, actions(), false, true, 0L, 0L | IllegalArgumentException; all existing totals unchanged; corrected completion succeeds once | Yes |
+| PS-I05 | MatchStatistics.complete | Contested hand with no flop | Reject before publishing statistics. The completion API has no stage for showdown without seeing the flop. | Yes |
 | PS-I06 | completeHand(), all getters | Populated two-hand seed; pending hand inputs=true, actions(), true, false, 1L, 0L | IllegalArgumentException; all existing totals unchanged; corrected completion succeeds once | Yes |
 | PS-I07 | completeHand(), all getters | Populated two-hand seed; pending hand inputs=true, actions(), false, false, 1L, 0L | IllegalArgumentException; all existing totals unchanged; corrected completion succeeds once | Yes |
 | PS-I08 | completeHand(), all getters | Populated two-hand seed; pending hand inputs=false, actions(), true, false, 0L, 0L | IllegalArgumentException; all existing totals unchanged; corrected completion succeeds once | Yes |
@@ -164,6 +167,9 @@ addToLifetimeTotals before commitCompletedHand publishes them and clears the
 pending hand. Postflop action counts and c-bet opportunities have separate named
 operations. Existing PS cases remain unchanged; 39 expected-rate rows now use
 OptionalDouble explicitly instead of nullable expected values.
+
+`HandTally` counts each postflop action and marks hand-level indicators once.
+`PlayStats.completeHand` checks the new lifetime totals before publishing them.
 
 ## Completed persistence boundary
 

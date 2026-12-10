@@ -101,7 +101,7 @@ class DesktopBridgeIntegrationTest {
         Map<String, Object> selection = Map.of("accountId", owner, "buyIn", "500", "seat", seat);
         reject("start", "seats", List.of(selection, selection));
         JsonObject game = ok("start", "seats", List.of(selection));
-        var seats = game.getAsJsonArray("players");
+        JsonArray seats = game.getAsJsonArray("players");
         assertEquals(owner, seats.get(seat).getAsJsonObject().get("accountId").getAsString());
         assertEquals(5, seats.asList().stream().map(value -> value.getAsJsonObject())
                 .filter(player -> "BOT".equals(player.get("type").getAsString())).count());
@@ -123,7 +123,7 @@ class DesktopBridgeIntegrationTest {
         }
         JsonObject game = ok("start", "seats", List.of(seatFive,
                 Map.of("accountId", second, "buyIn", "600", "seat", 2)));
-        var seats = game.getAsJsonArray("players");
+        JsonArray seats = game.getAsJsonArray("players");
         assertEquals(first, seats.get(5).getAsJsonObject().get("accountId").getAsString());
         assertEquals(second, seats.get(2).getAsJsonObject().get("accountId").getAsString());
         rejectTurn(game, "inspect", "accountId", first);
@@ -132,7 +132,7 @@ class DesktopBridgeIntegrationTest {
 
     @Test
     void idleSeatExpiresAtThirtyMinutesAndOnlyItsOwnerCanResumeIt() {
-        var time = new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.EPOCH);
+        AtomicReference<Instant> time = new AtomicReference<>(Instant.EPOCH);
         bridge = new DesktopBridge(directory, time::get, botJobs, payments::add, Runnable::run);
         String owner = register("Sage").get("accountId").getAsString();
         JsonObject game = ok("start", "seats", List.of(Map.of("accountId", owner, "buyIn", "400")));
@@ -169,7 +169,7 @@ class DesktopBridgeIntegrationTest {
         JsonObject paid = completeAutomaticPayment(game);
         rejectTurn(paid, "retrySettlement");
         assertEquals(paid, ok("state"));
-        for (var winner : paid.getAsJsonObject("result").getAsJsonArray("winners")) {
+        for (JsonElement winner : paid.getAsJsonObject("result").getAsJsonArray("winners")) {
             assertEquals(5, paid.getAsJsonObject("winningCards")
                     .getAsJsonArray(winner.getAsString()).size());
         }
@@ -493,7 +493,7 @@ class DesktopBridgeIntegrationTest {
         assertEquals("10", winner.getAsJsonObject("refunds").get(winnerId).getAsString());
         assertEquals("400", winner.getAsJsonObject("before").get(winnerId).getAsString());
         long total = 0;
-        for (var item : paid.getAsJsonArray("players")) {
+        for (JsonElement item : paid.getAsJsonArray("players")) {
             JsonObject seat = item.getAsJsonObject();
             String id = seat.get("accountId").getAsString();
             JsonObject details = ok("overview", "accountId", id);
@@ -723,7 +723,8 @@ class DesktopBridgeIntegrationTest {
         quiz.getAsJsonArray("questions").forEach(item -> answers.add(
                 correct.get(item.getAsJsonObject().get("id").getAsString())));
         String url = "jdbc:sqlite:" + directory.resolve("profiles.db");
-        try (var db = DriverManager.getConnection(url); var statement = db.createStatement()) {
+        try (Connection db = DriverManager.getConnection(url);
+                Statement statement = db.createStatement()) {
             statement.executeUpdate(SqlFixture.CORRUPT_CLAIM_TIME);
             reject("claim", "accountId", id, "challengeId", challenge, "answers", answers);
             statement.executeUpdate(SqlFixture.RESTORE_CLAIM_TIME);
@@ -764,8 +765,8 @@ class DesktopBridgeIntegrationTest {
     void stdioContinuesThroughMalformedLineAndExitsAtEof() throws IOException {
         String input = "{\n{\"op\":\"profiles\"}\n";
         StringWriter sink = new StringWriter();
-        try (var reader = new BufferedReader(new StringReader(input));
-                var writer = new BufferedWriter(sink)) {
+        try (BufferedReader reader = new BufferedReader(new StringReader(input));
+                BufferedWriter writer = new BufferedWriter(sink)) {
             serve(bridge, reader, writer);
         }
         String[] replies = sink.toString().split("\\R");
@@ -944,7 +945,7 @@ class DesktopBridgeIntegrationTest {
             assertEquals(6 - count, plan.get("bots").getAsInt());
             assertEquals(count, plan.getAsJsonArray("seats").size());
             if (count == 1) {
-                var only = plan.getAsJsonArray("seats").get(0).getAsJsonObject();
+                JsonObject only = plan.getAsJsonArray("seats").get(0).getAsJsonObject();
                 assertEquals(0, only.get("seat").getAsInt());
                 assertNotEquals(visitor, only.get("accountId").getAsString());
                 assertEquals("400", only.get("buyIn").getAsString());
@@ -1038,7 +1039,7 @@ class DesktopBridgeIntegrationTest {
                 .getAsJsonObject().getAsJsonArray("events");
         int tabled = 0;
         int deals = 0;
-        for (var item : events) {
+        for (JsonElement item : events) {
             String kind = item.getAsJsonObject().get("kind").getAsString();
             if (kind.equals("SHOWDOWN_REVEALED")) {
                 tabled++;
@@ -1074,7 +1075,7 @@ class DesktopBridgeIntegrationTest {
         int mucked = 0;
         while (game.has("showActor")) {
             String player = game.get("showActor").getAsString();
-            var seats = game.getAsJsonArray("players");
+            JsonArray seats = game.getAsJsonArray("players");
             String account = seats.asList().stream().map(value -> value.getAsJsonObject())
                     .filter(seat -> seat.get("playerId").getAsString().equals(player)).findFirst()
                     .orElseThrow().get("accountId").getAsString();
@@ -1179,7 +1180,7 @@ class DesktopBridgeIntegrationTest {
             throws IOException {
         ExecutorService owner = Executors.newSingleThreadExecutor();
         try {
-            DesktopMain.serve(desktop, reader, writer, owner);
+            new DesktopMain(desktop, owner).serve(reader, writer);
         } finally {
             owner.shutdownNow();
         }

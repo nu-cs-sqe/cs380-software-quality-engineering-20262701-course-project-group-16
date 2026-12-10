@@ -1,5 +1,7 @@
 # Bilingual completed-statistics UI BVA
 
+> Historical test evidence for the retired implementation. See the [current test index](README.md).
+
 GamePanel owns the existing session; StatisticsPanel renders immutable snapshots
 in a non-editable, horizontally scrollable table. Every label/format lives in the
 translation resources. No cards or mutable collectors reach the table.

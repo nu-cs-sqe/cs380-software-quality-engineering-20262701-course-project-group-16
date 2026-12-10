@@ -1,5 +1,6 @@
 package persistence;
 
+import application.AuthenticatedProfile;
 import application.ProfileService;
 import domain.model.CompletedStatistics;
 import domain.model.PasswordHash;
@@ -17,6 +18,8 @@ import java.sql.Statement;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SqliteProfileRepositoryTest {
@@ -55,7 +58,8 @@ class SqliteProfileRepositoryTest {
         SqliteProfileRepository reopened = new SqliteProfileRepository(directory);
         ProfileService service = new ProfileService(reopened);
         assertTrue(service.login(player.getProfileId(), "wrong".toCharArray()).isEmpty());
-        var account = service.login(player.getProfileId(), PASSWORD.toCharArray()).orElseThrow();
+        AuthenticatedProfile account =
+                service.login(player.getProfileId(), PASSWORD.toCharArray()).orElseThrow();
         assertEquals(2, service.getLifetimeStatistics(account).getHandsPlayed());
         assertEquals(0, service.getChipBalance(account));
         assertEquals(1, reopened.load().size());
@@ -72,7 +76,8 @@ class SqliteProfileRepositoryTest {
         PlayerProfile player = service.create("O'Brien", PASSWORD.toCharArray());
         assertTrue(Files.isRegularFile(data.resolve("profiles.db")));
         ProfileService reopened = new ProfileService(new SqliteProfileRepository(data));
-        var account = reopened.login(player.getProfileId(), PASSWORD.toCharArray()).orElseThrow();
+        AuthenticatedProfile account =
+                reopened.login(player.getProfileId(), PASSWORD.toCharArray()).orElseThrow();
         assertEquals("O'Brien", account.getProfile().getDisplayName());
         assertEquals(2_000, reopened.getChipBalance(account));
         assertThrows(IllegalArgumentException.class, () -> service.getChipBalance(account));
@@ -213,7 +218,7 @@ class SqliteProfileRepositoryTest {
     private static CompletedStatistics completed(String id) {
         PlayStats stats = new PlayStats();
         stats.beginHand(id, true);
-        stats.completeHand(id, false, false, 0, 0);
+        stats.completeHand(id, NO_FLOP, 0, 0);
         return stats.completedSnapshot();
     }
 }

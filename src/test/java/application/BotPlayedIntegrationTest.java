@@ -1,5 +1,7 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
 import domain.model.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -29,7 +31,7 @@ class BotPlayedIntegrationTest {
 
     @Test
     void bp02CappedAllInCallExcludesIneligibleSidePotsAndMatchesSettlement() {
-        GameState base = BotFixtures.initializer().start(Set.of(0));
+        GameState base = dealtHand(BotFixtures.initializer(), Set.of(0));
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState old : base.getPlayerStates()) {
             int seat = old.getPlayer().getSeat();

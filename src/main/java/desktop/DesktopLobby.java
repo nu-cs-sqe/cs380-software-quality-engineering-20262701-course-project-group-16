@@ -1,15 +1,10 @@
 package desktop;
 
-import application.AuthenticatedProfile;
-import application.BuyInLimits;
-import application.TableAccountStore;
+import application.*;
 import com.google.gson.JsonElement;
 import domain.model.GameConfig;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /** Resolves lobby choices into the funded human seats used to start a table. */
 final class DesktopLobby {

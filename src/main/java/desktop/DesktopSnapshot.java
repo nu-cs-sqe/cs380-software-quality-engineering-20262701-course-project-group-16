@@ -1,22 +1,9 @@
 package desktop;
 
-import application.SetupSession;
-import application.SetupView;
-import application.TableFunds;
-import domain.model.AcceptedAction;
-import domain.model.Card;
-import domain.model.HandPositions;
-import domain.model.LegalActions;
-import domain.model.Player;
-import domain.model.PlayerType;
-import domain.model.Settlement;
-import domain.model.ShowdownResult;
+import application.*;
+import domain.model.*;
 import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -105,7 +92,7 @@ final class DesktopSnapshot {
         Optional.ofNullable(bindings.get(id)).ifPresent(accountId ->
                 fields.put("accountId", accountId));
         fields.put("type", player.getType());
-        fields.put("role", role(seat, view.getPositions()));
+        fields.put("role", role(seat));
         fields.put("status", session.hasDeparted(id) ? "DEPARTED" : view.getStatuses().get(seat));
         fields.put("stack", Long.toString(player.getChipStack()));
         fields.put("round", Long.toString(view.getRoundContribution(seat)));
@@ -141,7 +128,8 @@ final class DesktopSnapshot {
                 "target", Long.toString(action.getRoundContributionAfter()));
     }
 
-    private static String role(int seat, HandPositions positions) {
+    private String role(int seat) {
+        HandPositions positions = view.getPositions();
         List<String> roles = new ArrayList<>();
         if (seat == positions.getDealerSeat()) {
             roles.add("BTN");

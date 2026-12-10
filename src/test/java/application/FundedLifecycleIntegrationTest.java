@@ -13,6 +13,7 @@ import java.util.Queue;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,6 +24,32 @@ import static org.junit.jupiter.api.Assertions.*;
 class FundedLifecycleIntegrationTest {
     private static final char[] PASSWORD = "PokerPlayer123".toCharArray();
     @TempDir Path directory;
+
+    @Test
+    void openingAndContinuingAFundedTableEachDealExactlyThePublishedHand() {
+        List<String> dealtHands = new ArrayList<>();
+        InitialDeal realDealer = new InitialDeal(new Random(380));
+        UnaryOperator<GameState> recordDeal = table -> {
+            dealtHands.add(table.getHandId());
+            return realDealer.deal(table);
+        };
+        GameInitializer initializer = new GameInitializer(new GameSetup()::create, recordDeal);
+        SetupSession session = new SetupSession(initializer);
+
+        FundedTableFixture.open(session, GameConfig.SEAT_COUNT);
+        String opening = session.getView().orElseThrow().getHandId();
+        List<String> openingDeals = List.copyOf(dealtHands);
+        for (int folder = 1; folder < GameConfig.SEAT_COUNT; folder++) {
+            act(session, ActionType.FOLD);
+        }
+        session.settleHand();
+        session.nextHand();
+        String continuation = session.getView().orElseThrow().getHandId();
+        assertNotEquals(opening, continuation);
+        assertAll(
+                () -> assertEquals(List.of(opening), openingDeals),
+                () -> assertEquals(List.of(opening, continuation), dealtHands));
+    }
 
     @Test
     void pmC01CompletedShowdownSurvivesRestartWhileNewMatchesResetStacks()

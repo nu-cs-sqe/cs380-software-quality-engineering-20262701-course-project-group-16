@@ -1,5 +1,6 @@
 package application;
 
+import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingEngine;
@@ -56,7 +57,7 @@ class ReviewedHandTest {
 
         ReviewedHand review = session.beginReview(true, false);
         assertThrows(IllegalStateException.class, () -> session.beginReview(false, true));
-        var fold = session.foldAndShow(folder);
+        AcceptedAction fold = session.foldAndShow(folder);
         assertEquals(ResolvedActionType.FOLD, fold.getType());
         assertEquals(folder, fold.getPlayerId());
         assertEquals(List.of(fold), session.getAcceptedActions());
@@ -180,7 +181,7 @@ class ReviewedHandTest {
         assertEquals(Optional.of(ReviewedHand.Disclosure.DEFERRED), review.disclosure(folder));
         session.showCards(folder);
         assertTrue(review.shown().isEmpty());
-        var earlier = review.events();
+        List<Map<String, Object>> earlier = review.events();
         while (session.getResult().isEmpty()) {
             session.submitAction(new ActionRequest(current(session), ActionType.FOLD));
         }
@@ -210,7 +211,7 @@ class ReviewedHandTest {
 
         Set<String> mucked = showFirstAndMuckOthers(session, review, claimant);
         List<Card> board = session.getView().orElseThrow().getCommunityCards();
-        var evaluator = new PokerHandEvaluator();
+        PokerHandEvaluator evaluator = new PokerHandEvaluator();
         assertTrue(mucked.stream().anyMatch(id -> evaluator.compare(
                 holding(board, review.ownerCards(id)), holding(board, review.ownerCards(claimant)))
                 > 0), "This deal must have a stronger hand among the mucked hands");
@@ -358,7 +359,7 @@ class ReviewedHandTest {
         assertFalse(review.shown().containsKey(folded));
         Settlement paid = session.settleHand();
         assertEquals(0L, paid.getPayouts().get(folded));
-        var evaluator = new PokerHandEvaluator();
+        PokerHandEvaluator evaluator = new PokerHandEvaluator();
         List<Card> board = session.getView().orElseThrow().getCommunityCards();
         review.winningCards().forEach((id, best) -> {
             assertEquals(5, best.size());

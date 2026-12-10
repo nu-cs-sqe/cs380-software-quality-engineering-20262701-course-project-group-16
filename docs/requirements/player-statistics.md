@@ -1,9 +1,8 @@
 # Player statistics
 
-These are the project's statistics conventions. `PlayStats` aggregates the
-completed hands of one player/profile. Profile storage remains future work. The application records pending actions,
-then aggregates only after real settlement. River Room shows immutable completed
-totals, preserved across hands within the same in-memory match.
+Java calculates match and lifetime statistics from completed hands. Settling
+a funded hand saves the human players' lifetime totals in SQLite. React displays
+the published values and formats percentages for the selected locale.
 
 ## Required results
 
@@ -91,9 +90,10 @@ thread. The class deliberately does not expose mutable counters or collections.
 2. `recordAction(StatsAction)` supplies immutable observations once per engine
    action. Rejected observations are ignored; all observations must still be
    structurally valid. Only accepted actions enter the pending hand.
-3. `completeHand(handId, sawFlop, reachedShowdown, contestedShowdownPayout,
+3. `completeHand(handId, participation, contestedShowdownPayout,
    uncalledBetRefund)` is called only after the engine has actually completed the
-   hand. Payout and refund amounts are separate nonnegative values. Completion
+   hand. Participation is NO_FLOP, FLOP_WITHOUT_SHOWDOWN, or SHOWDOWN and
+   includes all-in runouts. Payout and refund amounts are separate nonnegative values. Completion
    atomically applies all counters and marks the ID complete.
 
 `StatsAction` uses `ResolvedActionType`: FORCED_POST, CHECK, CALL, BET, RAISE,
@@ -126,9 +126,8 @@ Invalid input preserves lifetime totals and the active hand for correction.
 Completed IDs cannot be aggregated twice, including previously nonparticipating
 hands. Counter additions are checked for overflow before any totals change.
 
-Application shutdown discards pending hands. A future profile store must persist
-completed counters and deduplication identity state, not serialize pending hands
-or save an unfinished match. Such persistence is not implemented in this step.
+SQLite stores completed counters and hand IDs for deduplication. Pending observations
+belong to the open session and are discarded when it closes.
 
 ## Verification
 
@@ -143,27 +142,8 @@ course template. Checkpoint results and commits are recorded in the single weekl
 
 ## Application delivery
 
-SetupSession prepares one HandStatistics recorder for a successfully initialized
-hand. Each player has a separate PlayStats collector with participation taken
-from dealt cards. After an accepted request, closed-round advancement and final
-comparison must succeed before the action is delivered once and session state
-is published. Rejected requests, legal-action queries, forced blinds, viewer
-changes and automatic board runout create no voluntary observations.
-
-The package factory permits capturing deliveries and injecting failures in tests.
-A recorder must reject invalid data before mutation; PlayStats validates before
-appending. Failed starts retain the previous session/collector. Successful
-restarts discard pending records and create a new hand. MatchStatistics consumes the accepted ledger once per paid hand. It copies
-completed collectors, begins the current hand, records its accepted observations,
-and supplies verified flop/showdown participation, contested awards and refunds
-to completeHand. Publication follows successful completion for every player, so
-an invalid hand cannot partly change match totals. Comparison alone still does
-not complete statistics. See [completed statistics BVA](../bva/CompletedStatistics.md).
-
-Next hand retains IDs and completed collectors for continuing players. Seats
-without cards do not gain hands played. Starting a new table resets session
-statistics. Completed account statistics persist locally, and closing discards
-unfinished play. VPIP/PFR/WTSD/W$SD reflect actual supported
-play. Bet/raise rates reflect accepted actions. Leaving records at most one
-ordinary fold for the current hand and no observations for undealt future
-hands. Rates without a qualifying denominator remain unavailable.
+`MatchStatistics` replays the accepted actions into per-player collectors.
+`PlayStats.completeHand` records participation, contested payout and refund.
+A failed completion leaves the published totals intact. Seats without cards
+gain no hands played. The next hand retains match totals for continuing players.
+[Settlement boundaries](../bva/CompletedStatistics.md)

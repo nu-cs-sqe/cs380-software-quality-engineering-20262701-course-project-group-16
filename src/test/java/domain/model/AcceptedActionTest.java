@@ -1,5 +1,7 @@
 package domain.model;
 
+import static domain.model.HandParticipation.FLOP_WITHOUT_SHOWDOWN;
+import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -198,7 +200,7 @@ class AcceptedActionTest {
         AcceptedAction blind = event("h", "p", BettingStreet.PREFLOP,
                 ResolvedActionType.FORCED_POST, 10, 10, true, none());
         stats.recordAction(blind.toStatsAction());
-        stats.completeHand("h", false, false, 0, 0);
+        stats.completeHand("h", NO_FLOP, 0, 0);
         assertEquals(1, stats.getHandsPlayed());
         assertEquals(0, stats.getVpipPercent().orElseThrow());
         assertEquals(0, stats.getPfrPercent().orElseThrow());
@@ -214,7 +216,7 @@ class AcceptedActionTest {
                 true, new StatsContext(PreflopRaiseType.NONE, false, true, false));
         stats.recordAction(raise.toStatsAction());
         stats.recordAction(cbet.toStatsAction());
-        stats.completeHand("h", true, false, 0, 0);
+        stats.completeHand("h", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertEquals(100, stats.getVpipPercent().orElseThrow());
         assertEquals(100, stats.getPfrPercent().orElseThrow());
         assertEquals(100, stats.getThreeBetPercent().orElseThrow());

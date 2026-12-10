@@ -1,18 +1,9 @@
 package desktop;
 
-import application.AuthenticatedProfile;
-import application.RecoveryChallenge;
-import application.RecoveryOutcome;
-import application.RecoveryQuestion;
-import application.RecoveryService;
+import application.*;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
+import java.util.*;
+import java.util.stream.*;
 
 /** Projects a challenge for its account and keeps the answer key in the engine. */
 final class DesktopRecovery {
