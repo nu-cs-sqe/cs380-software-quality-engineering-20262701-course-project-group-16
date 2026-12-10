@@ -107,7 +107,8 @@ class ProfileGamePanelTest {
             throws InterruptedException, InvocationTargetException {
         GamePanel panel = panel(service(), session(), language);
         event(() -> {
-            assertEquals(language == 0 ? "Profiles" : "账号", find(panel, "sections", JTabbedPane.class).getTitleAt(0));
+            assertEquals(language == 0 ? "Profiles" : "账号",
+                    find(panel, "sections", JTabbedPane.class).getTitleAt(0));
             assertFalse(find(panel, "start", JButton.class).isEnabled());
             assertEquals(0, find(panel, "joinedProfiles", JList.class).getModel().getSize());
             assertNotEquals(0, find(panel, "createPassword", JPasswordField.class).getEchoChar());
@@ -176,8 +177,10 @@ class ProfileGamePanelTest {
         event(() -> {
             assertEquals("1", find(reopened, "lifetimeTable", JTable.class).getValueAt(0, 1));
             find(reopened, "start", JButton.class).doClick();
-            assertEquals(1000, restarted.getView().orElseThrow().getPlayers().get(0).getChipStack());
-            assertTrue(restarted.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 0));
+            assertEquals(1000, restarted.getView().orElseThrow().getPlayers().get(0)
+                    .getChipStack());
+            assertTrue(restarted.getStatistics().values().stream()
+                    .allMatch(s -> s.getHandsPlayed() == 0));
         });
     }
 
@@ -476,7 +479,8 @@ class ProfileGamePanelTest {
     @ParameterizedTest
     @ValueSource(ints = {0, 1})
     void uiAc04WrongPasswordIsLocalizedAndDuplicateLoginIsDisabled(int language)
-            throws IOException, GeneralSecurityException, InterruptedException, InvocationTargetException {
+            throws IOException, GeneralSecurityException, InterruptedException,
+                    InvocationTargetException {
         ProfileService profiles = service();
         profiles.create("Player", PASSWORD.toCharArray());
         GamePanel panel = panel(profiles, session(), language);
@@ -485,7 +489,8 @@ class ProfileGamePanelTest {
             assertEquals(0, find(panel, "joinedProfiles", JList.class).getModel().getSize());
             assertTrue(find(panel, "profileError", JLabel.class).getText()
                     .contains(language == 0 ? "Incorrect password" : "密码错误"));
-            assertEquals(0, find(panel, "loginPassword", JPasswordField.class).getPassword().length);
+            assertEquals(0, find(panel, "loginPassword",
+                    JPasswordField.class).getPassword().length);
         });
         login(panel, PASSWORD);
         event(() -> {
@@ -496,7 +501,8 @@ class ProfileGamePanelTest {
 
     @Test
     void uiAc05AtMostSixProfilesCanBeSelectedForTheNextMatch()
-            throws IOException, GeneralSecurityException, InterruptedException, InvocationTargetException {
+            throws IOException, GeneralSecurityException, InterruptedException,
+                    InvocationTargetException {
         ProfileService profiles = service();
         for (int i = 0; i < 7; i++) profiles.create("Player " + i, PASSWORD.toCharArray());
         GamePanel panel = panel(profiles, session(), 0);
@@ -519,8 +525,10 @@ class ProfileGamePanelTest {
     @ValueSource(ints = {0, 1})
     void uiAc06InvalidRegistrationNeverSavesAnAccount(int language)
             throws InterruptedException, InvocationTargetException, IOException {
-        GamePanel panel = panel(new ProfileService(new FileProfileRepository(directory)), session(), language);
-        for (String[] input : List.of(new String[]{"", PASSWORD}, new String[]{"Player", "a".repeat(5)},
+        GamePanel panel = panel(new ProfileService(new FileProfileRepository(directory)), session(),
+                language);
+        for (String[] input : List.of(new String[]{"", PASSWORD},
+                new String[]{"Player", "a".repeat(5)},
                 new String[]{"Player", "a".repeat(16)})) {
             event(() -> {
                 find(panel, "profileName", JTextField.class).setText(input[0]);
@@ -533,7 +541,8 @@ class ProfileGamePanelTest {
                         .contains(language == 0 ? "6 to 15" : "6到15"));
                 assertTrue(find(panel, "profileError", JLabel.class).getText()
                         .contains(language == 0 ? "nonblank name" : "非空名称"));
-                assertEquals(0, find(panel, "createPassword", JPasswordField.class).getPassword().length);
+                assertEquals(0, find(panel, "createPassword",
+                    JPasswordField.class).getPassword().length);
                 assertEquals(0, find(panel, "savedProfiles", JComboBox.class).getItemCount());
             });
         }
@@ -557,9 +566,12 @@ class ProfileGamePanelTest {
             event(() -> {
                 assertTrue(Boolean.TRUE.equals(panel.getClientProperty("profileBusy")));
                 assertFalse(find(panel, "start", JButton.class).isEnabled());
-                assertEquals(0, find(panel, "createPassword", JPasswordField.class).getPassword().length);
+                assertEquals(0, find(panel, "createPassword",
+                    JPasswordField.class).getPassword().length);
             });
-        } finally { hasher.release.countDown(); }
+        } finally {
+            hasher.release.countDown();
+        }
         idle(panel);
         assertFalse(hasher.buffers.isEmpty());
         for (char[] buffer : hasher.buffers) assertArrayEquals(new char[buffer.length], buffer);
@@ -666,7 +678,8 @@ class ProfileGamePanelTest {
         find(panel, "humanCount", JTextField.class).postActionEvent();
         assertTrue(session.getSettlement().isEmpty());
         assertEquals(pot, session.getView().orElseThrow().getPot());
-        assertTrue(session.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 0));
+        assertTrue(session.getStatistics().values().stream()
+                .allMatch(s -> s.getHandsPlayed() == 0));
         assertEquals("--", find(panel, "hole0", JLabel.class).getText());
         assertTrue(find(panel, "status", JLabel.class).getText()
                 .contains(language == 0 ? "Saving hand result" : "正在保存本手结果"));
@@ -680,10 +693,12 @@ class ProfileGamePanelTest {
         event(() -> {
             find(panel, "createPassword", JPasswordField.class).setText(PASSWORD);
             selectLanguage(panel, "简体中文");
-            assertEquals(0, find(panel, "createPassword", JPasswordField.class).getPassword().length);
+            assertEquals(0, find(panel, "createPassword",
+                    JPasswordField.class).getPassword().length);
             find(panel, "loginPassword", JPasswordField.class).setText(PASSWORD);
             find(panel, "start", JButton.class).doClick();
-            assertEquals(0, find(panel, "loginPassword", JPasswordField.class).getPassword().length);
+            assertEquals(0, find(panel, "loginPassword",
+                    JPasswordField.class).getPassword().length);
             find(panel, "reveal", JButton.class).doClick();
             panel.hidePrivateCards();
             assertEquals("--", find(panel, "hole0", JLabel.class).getText());
@@ -720,9 +735,11 @@ class ProfileGamePanelTest {
             for (String name : List.of("createProfile", "loginProfile", "reloadProfiles")) {
                 JButton button = find(panel, name, JButton.class);
                 assertTrue(button.getWidth() > 0 && button.getHeight() > 0, name);
-                assertTrue(button.getX() >= 0 && button.getX() + button.getWidth() <= button.getParent().getWidth(), name);
+                assertTrue(button.getX() >= 0 && button.getX()
+                    + button.getWidth() <= button.getParent().getWidth(), name);
                 assertTrue(button.getFontMetrics(button.getFont()).stringWidth(button.getText())
-                        + button.getInsets().left + button.getInsets().right <= button.getWidth(), name);
+                        + button.getInsets().left + button.getInsets().right <= button.getWidth(),
+                            name);
             }
         });
     }
@@ -765,7 +782,8 @@ class ProfileGamePanelTest {
 
     @Test
     void uiAc15SameNameAccountsRemainDistinctInThePicker()
-            throws IOException, GeneralSecurityException, InterruptedException, InvocationTargetException {
+            throws IOException, GeneralSecurityException, InterruptedException,
+                    InvocationTargetException {
         ProfileService profiles = service();
         profiles.create("Player", PASSWORD.toCharArray());
         profiles.create("Player", PASSWORD.toCharArray());
@@ -823,7 +841,8 @@ class ProfileGamePanelTest {
     }
 
     private ProfileService service() {
-        java.util.concurrent.atomic.AtomicInteger ids = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger ids =
+                new java.util.concurrent.atomic.AtomicInteger();
         return new ProfileService(new FileProfileRepository(directory), new FixedHasher(),
                 () -> "profile-" + ids.incrementAndGet());
     }
@@ -831,7 +850,9 @@ class ProfileGamePanelTest {
     private static SetupSession session() {
         Random dealer = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         return new SetupSession(new GameInitializer(new GameConfig(), dealer, new Random(12)));
     }
@@ -892,19 +913,25 @@ class ProfileGamePanelTest {
         }
     }
 
-    private static <T> T edt(Supplier<T> action) throws InterruptedException, InvocationTargetException {
+    private static <T> T edt(Supplier<T> action) throws InterruptedException,
+            InvocationTargetException {
         AtomicReference<T> value = new AtomicReference<>();
         event(() -> value.set(action.get()));
         return value.get();
     }
 
-    private static void event(Runnable action) throws InterruptedException, InvocationTargetException {
+    private static void event(Runnable action) throws InterruptedException,
+            InvocationTargetException {
         SwingUtilities.invokeAndWait(action);
     }
 
     private static void layout(Container parent) {
         parent.doLayout();
-        for (Component child : parent.getComponents()) if (child instanceof Container) layout((Container) child);
+        for (Component child : parent.getComponents()) {
+            if (child instanceof Container) {
+                layout((Container) child);
+            }
+        }
     }
 
     private static class FixedHasher implements PasswordHasher {
@@ -927,8 +954,14 @@ class ProfileGamePanelTest {
         @Override public PasswordHash hash(char[] password) throws GeneralSecurityException {
             buffers.add(password);
             entered.countDown();
-            try { assertTrue(release.await(10, TimeUnit.SECONDS)); }
-            catch (InterruptedException failure) { Thread.currentThread().interrupt(); throw new AssertionError(failure); }
+            try {
+
+                assertTrue(release.await(10, TimeUnit.SECONDS));
+            }
+            catch (InterruptedException failure) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(failure);
+            }
             return super.hash(password);
         }
     }
@@ -944,8 +977,11 @@ class ProfileGamePanelTest {
     private static final class FailingRepository implements ProfileRepository {
         private final ProfileRepository delegate;
         private volatile boolean fail;
-        private FailingRepository(ProfileRepository delegate) { this.delegate = delegate; }
-        @Override public List<StoredProfile> load() throws IOException { return delegate.load(); }
+        private FailingRepository(ProfileRepository delegate) {
+            this.delegate = delegate;
+        }
+        @Override public List<StoredProfile> load() throws IOException { return delegate.load();
+        }
 
         @Override
         public void insert(StoredProfile profile) throws IOException {

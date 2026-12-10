@@ -12,7 +12,10 @@ class UniformDealSamplerTest {
     @ValueSource(ints = {0, 3, 4, 5})
     void usC01DealsUniqueCardsToAllSixPlayersAndCompletesEachStreet(int boardSize) {
         List<Integer> bounds = new ArrayList<>();
-        UniformDealSampler sampler = new UniformDealSampler(bound -> { bounds.add(bound); return bound - 1; });
+        UniformDealSampler sampler = new UniformDealSampler(bound -> {
+            bounds.add(bound);
+            return bound - 1;
+        });
         EquityRequest request = new EquityRequest("hero", EquityFixtures.HOLE,
                 EquityFixtures.BOARD.subList(0, boardSize), EquityFixtures.opponents(5),
                 List.of(new EquityPot("main", 1, Set.of("hero", "p1"))), 1);
@@ -47,8 +50,10 @@ class UniformDealSamplerTest {
     @Test
     void usC03RejectsInvalidDependenciesRequestsAndRandomIndices() {
         EquityRequest request = EquityFixtures.request(1, 1);
-        assertThrows(IllegalArgumentException.class, () -> new UniformDealSampler(b -> -1).sample(request));
-        assertThrows(IllegalArgumentException.class, () -> new UniformDealSampler(b -> b).sample(request));
+        assertThrows(IllegalArgumentException.class,
+                () -> new UniformDealSampler(b -> -1).sample(request));
+        assertThrows(IllegalArgumentException.class,
+                () -> new UniformDealSampler(b -> b).sample(request));
         assertEquals(2, new UniformDealSampler().sample(request).size());
     }
 }

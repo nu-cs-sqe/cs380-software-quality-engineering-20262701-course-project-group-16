@@ -107,8 +107,12 @@ class BotWorkerTest {
     void bw05CalculationAndSchedulingFailuresAreDeliveredToTheOwner() {
         Harness harness = new Harness(10);
         for (Runnable failure : List.<Runnable>of(
-                () -> { throw new IllegalStateException("failed"); },
-                () -> { throw new CancellationException("unexpected cancellation"); })) {
+                () -> {
+                    throw new IllegalStateException("failed");
+                },
+                () -> {
+                    throw new CancellationException("unexpected cancellation");
+                })) {
             harness.problem = Optional.of(failure);
             harness.start();
             harness.runJob();
@@ -204,8 +208,14 @@ class BotWorkerTest {
             return action(turn);
         }
 
-        void start() { worker.start(turn(), actions::add, errors::add); }
-        void runJob() { jobs.remove(0).run(); }
-        void runOwner() { owner.remove(0).run(); }
+        void start() {
+            worker.start(turn(), actions::add, errors::add);
+        }
+        void runJob() {
+            jobs.remove(0).run();
+        }
+        void runOwner() {
+            owner.remove(0).run();
+        }
     }
 }

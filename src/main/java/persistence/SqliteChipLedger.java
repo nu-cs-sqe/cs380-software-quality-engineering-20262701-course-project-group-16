@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Hand identities and chip events written inside the caller's SQLite transaction. */
@@ -93,8 +94,9 @@ final class SqliteChipLedger {
         }
     }
 
-    static void readHistory(Connection connection, String profileId, List<ChipHistoryEntry> entries)
+    static List<ChipHistoryEntry> readHistory(Connection connection, String profileId)
             throws SQLException {
+        List<ChipHistoryEntry> entries = new ArrayList<>();
         try (PreparedStatement query = connection.prepareStatement(SELECT_HISTORY)) {
             query.setString(1, profileId);
             try (ResultSet rows = query.executeQuery()) {
@@ -103,6 +105,7 @@ final class SqliteChipLedger {
                 }
             }
         }
+        return entries;
     }
 
     private static ChipHistoryEntry readEntry(ResultSet row) throws SQLException {

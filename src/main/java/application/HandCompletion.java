@@ -39,8 +39,8 @@ public final class HandCompletion {
             this.startingStack = startingStack;
             this.endingStack = endingStack;
             this.statistics = statistics;
-            this.balanceAfter = Math.addExact(balanceBefore,
-                    Math.subtractExact(endingStack, startingStack));
+            long handNetChange = getNetChange();
+            this.balanceAfter = Math.addExact(balanceBefore, handNetChange);
         }
 
         public String getAccountId() { return accountId; }

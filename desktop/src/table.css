@@ -260,9 +260,12 @@
   .rr-game .rr-table-layout { height: 320px; }
   .rr-game .rr-rail { inset: 13% 2%; }
   .rr-game .rr-seat { width: 28%; }
-  .rr-game .pos-0 { left: 19%; top: 82%; } .rr-game .pos-1 { left: 19%; top: 19%; }
-  .rr-game .pos-2 { left: 50%; top: 15%; } .rr-game .pos-3 { left: 81%; top: 19%; }
-  .rr-game .pos-4 { left: 81%; top: 82%; } .rr-game .pos-5 { left: 50%; top: 87%; }
+  .rr-game .pos-0 { left: 19%; top: 82%; }
+  .rr-game .pos-1 { left: 19%; top: 19%; }
+  .rr-game .pos-2 { left: 50%; top: 15%; }
+  .rr-game .pos-3 { left: 81%; top: 19%; }
+  .rr-game .pos-4 { left: 81%; top: 82%; }
+  .rr-game .pos-5 { left: 50%; top: 87%; }
   .rr-game .rr-seatplate { padding: 5px; min-height: 38px; }
   .rr-game .rr-seat-number { width: 18px; height: 18px; font-size: 9px; }
   .rr-game .rr-cardbacks { transform: translateX(-50%) scale(.75); top: -18px; }

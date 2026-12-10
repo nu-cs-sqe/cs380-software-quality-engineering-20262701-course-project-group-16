@@ -174,7 +174,9 @@ class BotControllerTest {
                     value.getPersonality()));
         }
 
-        @Override public List<AcceptedAction> playDepartureTurns() { return List.of(); }
+        @Override public List<AcceptedAction> playDepartureTurns() {
+            return List.of();
+        }
     }
 
     private static final class FakeScheduler implements BotScheduler {
@@ -196,8 +198,14 @@ class BotControllerTest {
                     ActionType.CALL));
         }
 
-        void fail(int index, BotFailure reason) { failures.get(index).accept(reason); }
-        @Override public void cancel() { cancels++; }
-        @Override public void close() { closes++; }
+        void fail(int index, BotFailure reason) {
+            failures.get(index).accept(reason);
+        }
+        @Override public void cancel() {
+            cancels++;
+        }
+        @Override public void close() {
+            closes++;
+        }
     }
 }

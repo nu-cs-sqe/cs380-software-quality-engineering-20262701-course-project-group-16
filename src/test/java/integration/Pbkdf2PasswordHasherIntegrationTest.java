@@ -16,7 +16,8 @@ class Pbkdf2PasswordHasherIntegrationTest {
 
     @Test
     @DisplayName("PW-C01: matches an independently computed PBKDF2 reference vector")
-    void matchesIndependentReferenceVectorAndPreservesCallerPassword() throws GeneralSecurityException {
+    void matchesIndependentReferenceVectorAndPreservesCallerPassword()
+            throws GeneralSecurityException {
         Pbkdf2PasswordHasher hasher = fixedSalt();
         char[] password = "PokerPlayer123".toCharArray();
         char[] original = password.clone();

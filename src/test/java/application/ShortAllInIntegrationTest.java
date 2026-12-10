@@ -42,7 +42,8 @@ class ShortAllInIntegrationTest {
         assertEquals(58, view(session).getPlayers().get(4).getChipStack());
         assertEquals(1008, view(session).getPlayers().get(3).getChipStack());
         assertEquals(2897, view(session).getPlayers().get(5).getChipStack());
-        assertTrue(session.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 1));
+        assertTrue(session.getStatistics().values().stream()
+                .allMatch(s -> s.getHandsPlayed() == 1));
         session.nextHand();
         assertEquals(GamePhase.PREFLOP, view(session).getPhase());
         assertTrue(session.getAcceptedActions().isEmpty());
@@ -69,7 +70,8 @@ class ShortAllInIntegrationTest {
         session.settleHand();
         assertEquals(GamePhase.COMPLETION, view(session).getPhase());
         assertEquals(6000, total(session));
-        assertTrue(session.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 1));
+        assertTrue(session.getStatistics().values().stream()
+                .allMatch(s -> s.getHandsPlayed() == 1));
     }
 
     @Test
@@ -91,7 +93,8 @@ class ShortAllInIntegrationTest {
         act(session, ActionType.CALL, 0); // seat2 closes the round
         assertEquals(GamePhase.SHOWDOWN, view(session).getPhase());
         assertEquals(267, view(session).getPot());
-        assertTrue(session.getStatistics().values().stream().allMatch(s -> s.getHandsPlayed() == 0));
+        assertTrue(session.getStatistics().values().stream()
+                .allMatch(s -> s.getHandsPlayed() == 0));
         session.settleHand();
         assertEquals(100, statistics(session, 3, "cBet").orElseThrow());
         assertEquals(0, statistics(session, 4, "foldCBet").orElseThrow());
@@ -104,20 +107,26 @@ class ShortAllInIntegrationTest {
 
     private static OptionalDouble statistics(SetupSession session, int seat, String metric) {
         String id = view(session).getPlayers().get(seat).getId();
-        return session.getStatistics().get(id).getRates().get(StatisticsView.METRICS.indexOf(metric));
+        return session.getStatistics().get(id)
+                .getRates().get(StatisticsView.METRICS.indexOf(metric));
     }
 
     private static SetupSession started(long... stacks) {
         Random dealer = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         Random deck = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return bound - 1; }
+            @Override public int nextInt(int bound) {
+                return bound - 1;
+            }
         };
         GameSetup setup = new GameSetup(new GameConfig(), dealer);
-        GameInitializer initializer = new GameInitializer(humans -> restack(setup.create(humans), stacks),
+        GameInitializer initializer =
+                new GameInitializer(humans -> restack(setup.create(humans), stacks),
                 new InitialDeal(deck)::deal);
         SetupSession session = new SetupSession(initializer);
         session.start(6);
@@ -129,12 +138,14 @@ class ShortAllInIntegrationTest {
         for (PlayerState before : state.getPlayerStates()) {
             Player old = before.getPlayer();
             long remaining = stacks[old.getSeat()] - before.getHandContribution();
-            players.add(new PlayerState(new Player(old.getId(), old.getSeat(), old.getType(), remaining),
+            players.add(new PlayerState(new Player(old.getId(), old.getSeat(), old.getType(),
+                    remaining),
                     remaining == 0 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE, List.of(),
                     before.getRoundContribution(), before.getHandContribution()));
         }
         java.util.Set<String> pending = new java.util.HashSet<>();
-        players.stream().filter(PlayerState::canAct).forEach(p -> pending.add(p.getPlayer().getId()));
+        players.stream().filter(PlayerState::canAct).forEach(p -> pending.add(p.getPlayer()
+                .getId()));
         return GameState.create(state.getConfig(), state.getHandId(), state.getPhase(), players,
                 state.getPositions(), state.getCurrentActorId(), List.of(), List.of(),
                 new BettingProgress(20, 20, pending, pending));
@@ -143,7 +154,8 @@ class ShortAllInIntegrationTest {
     private static AcceptedAction act(SetupSession session, ActionType type, long target) {
         SetupView before = view(session);
         String actor = before.getPlayers().get(before.getCurrentActorSeat()).getId();
-        AcceptedAction result = session.submitAction(type == ActionType.BET || type == ActionType.RAISE
+        AcceptedAction result =
+                session.submitAction(type == ActionType.BET || type == ActionType.RAISE
                 ? new ActionRequest(actor, type, target) : new ActionRequest(actor, type));
         assertEquals(6000, total(session));
         assertTrue(view(session).getHoleCards().isEmpty());
@@ -151,8 +163,11 @@ class ShortAllInIntegrationTest {
     }
 
     private static long total(SetupSession session) {
-        return view(session).getPot() + view(session).getPlayers().stream().mapToLong(p -> p.getChipStack()).sum();
+        return view(session).getPot()
+                + view(session).getPlayers().stream().mapToLong(p -> p.getChipStack()).sum();
     }
 
-    private static SetupView view(SetupSession session) { return session.getView().orElseThrow(); }
+    private static SetupView view(SetupSession session) {
+        return session.getView().orElseThrow();
+    }
 }

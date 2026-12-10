@@ -45,7 +45,8 @@ class SetupSessionIntegrationTest {
         assertTrue(view.getHoleCards().isEmpty());
         assertEquals(40, view.getRemainingCardCount());
         assertEquals(30, view.getPot());
-        assertEquals(6000, view.getPlayers().stream().mapToLong(player -> player.getChipStack()).sum() + view.getPot());
+        assertEquals(6000, view.getPlayers().stream()
+                .mapToLong(player -> player.getChipStack()).sum() + view.getPot());
     }
 
     @ParameterizedTest
@@ -133,7 +134,8 @@ class SetupSessionIntegrationTest {
         assertNotEquals(first.getPlayers().get(0).getId(), second.getPlayers().get(0).getId());
         assertEquals(0, second.getViewerSeat());
         assertTrue(second.getHoleCards().isEmpty());
-        assertEquals(1, second.getPlayers().stream().filter(player -> player.getType() == PlayerType.HUMAN).count());
+        assertEquals(1, second.getPlayers().stream()
+                .filter(player -> player.getType() == PlayerType.HUMAN).count());
         assertEquals(2, first.getHoleCards().size());
     }
 
@@ -142,11 +144,15 @@ class SetupSessionIntegrationTest {
         return session.getView().orElseThrow();
     }
 
-    private static SetupSession session() { return new SetupSession(initializer()); }
+    private static SetupSession session() {
+        return new SetupSession(initializer());
+    }
 
     private static GameInitializer initializer() {
         Random dealer = new Random() {
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         return new GameInitializer(new GameConfig(), dealer, new Random(7));
     }

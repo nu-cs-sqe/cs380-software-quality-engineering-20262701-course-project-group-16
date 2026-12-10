@@ -12,14 +12,17 @@ class GameConfigTest {
         assertAll(() -> assertEquals(1000, c.getStartingChips()),
             () -> assertEquals(10, c.getSmallBlind()), () -> assertEquals(20, c.getBigBlind()),
             () -> assertEquals(6, c.getSeatCount()), () -> assertEquals(0, c.getAnte()),
-            () -> assertFalse(c.isBlindIncreaseEnabled()), () -> assertEquals(6000, c.getInitialTotalChips()));
+            () -> assertFalse(c.isBlindIncreaseEnabled()),
+                    () -> assertEquals(6000, c.getInitialTotalChips()));
     }
 
     @Test
     void GC_02() {
         GameConfig c = new GameConfig(2, 1, 2);
-        assertEquals(2, c.getStartingChips()); assertEquals(1, c.getSmallBlind());
-        assertEquals(2, c.getBigBlind()); assertEquals(12, c.getInitialTotalChips());
+        assertEquals(2, c.getStartingChips());
+        assertEquals(1, c.getSmallBlind());
+        assertEquals(2, c.getBigBlind());
+        assertEquals(12, c.getInitialTotalChips());
     }
 
     @Test
@@ -46,7 +49,8 @@ class GameConfigTest {
 
     @Test
     void GC_07() {
-        assertThrows(IllegalArgumentException.class, () -> new GameConfig(Long.MAX_VALUE / 6 + 1, 10, 20));
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameConfig(Long.MAX_VALUE / 6 + 1, 10, 20));
     }
 
     @Test
@@ -116,8 +120,11 @@ class GameConfigTest {
 
     @Test
     void GC_21() {
-        GameConfig first = new GameConfig(); new GameConfig(2000, 20, 40);
-        assertEquals(1000, first.getStartingChips()); assertEquals(10, first.getSmallBlind()); assertEquals(20, first.getBigBlind());
+        GameConfig first = new GameConfig();
+        new GameConfig(2000, 20, 40);
+        assertEquals(1000, first.getStartingChips());
+        assertEquals(10, first.getSmallBlind());
+        assertEquals(20, first.getBigBlind());
     }
 
 }

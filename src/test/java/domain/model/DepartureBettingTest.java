@@ -132,7 +132,9 @@ class DepartureBettingTest {
     private static GameState opening(GameConfig config) {
         Random dealer = new Random() {
             private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         return new GameInitializer(config, dealer, new Random(380)).start(6);
     }

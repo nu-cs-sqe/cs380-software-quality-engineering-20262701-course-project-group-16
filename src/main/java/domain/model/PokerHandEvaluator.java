@@ -74,9 +74,10 @@ public final class PokerHandEvaluator implements HandEvaluator {
                     for (int fourthIndex = thirdIndex + 1; fourthIndex < count - 1;
                             fourthIndex++) {
                         for (int fifthIndex = fourthIndex + 1; fifthIndex < count; fifthIndex++) {
-                            best = Math.max(best, rankFive(cards.get(firstIndex),
+                            int candidateScore = rankFive(cards.get(firstIndex),
                                     cards.get(secondIndex), cards.get(thirdIndex),
-                                    cards.get(fourthIndex), cards.get(fifthIndex)));
+                                    cards.get(fourthIndex), cards.get(fifthIndex));
+                            best = Math.max(best, candidateScore);
                         }
                     }
                 }

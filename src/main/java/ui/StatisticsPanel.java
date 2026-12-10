@@ -39,11 +39,6 @@ final class StatisticsPanel extends JPanel {
         add(scroll, BorderLayout.CENTER);
     }
 
-    void render(List<Player> players, Map<String, StatisticsView> stats,
-            Localizations messages, String language) {
-        render(players, stats, Map.of(), messages, language);
-    }
-
     void render(List<Player> players, Map<String, StatisticsView> stats, Map<String, String> names,
             Localizations messages, String language) {
         List<String> labels = players.stream().map(player -> names.getOrDefault(player.getId(),

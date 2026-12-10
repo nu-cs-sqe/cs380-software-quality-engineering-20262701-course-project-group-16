@@ -35,11 +35,24 @@ public final class PotSettlement {
         Map<String, Long> payouts = zeroAmounts(state);
         PotLayout layout = PotLayout.from(state);
         Map<String, Long> refunds = layout.getRefunds();
-        Map<String, Long> contested = zeroAmounts(state);
-        List<Map<String, Long>> pots = distributeLayers(state, layout.getLayers(), claimants,
-                payouts, contested);
-        return new Settlement(completedState(state, payouts, refunds), payouts, refunds,
-                contested, pots);
+        Map<String, Long> contestedPayouts = zeroAmounts(state);
+        List<Map<String, Long>> pots = new ArrayList<>();
+        for (PotLayout.Layer layer : layout.getLayers()) {
+            List<PlayerState> eligible = eligibleClaimants(claimants, layer);
+            Map<String, Long> shares = calculateShares(state, eligible, layer.getAmount());
+            boolean countsAsContested = layer.getEligiblePlayers().size() > 1;
+            for (Map.Entry<String, Long> award : shares.entrySet()) {
+                String playerId = award.getKey();
+                long share = award.getValue();
+                creditShare(payouts, playerId, share);
+                if (countsAsContested) {
+                    creditShare(contestedPayouts, playerId, share);
+                }
+            }
+            pots.add(Map.copyOf(shares));
+        }
+        GameState paidState = completedState(state, payouts, refunds);
+        return new Settlement(paidState, payouts, refunds, contestedPayouts, pots);
     }
 
     private static void requireReady(GameState state) {
@@ -60,28 +73,20 @@ public final class PotSettlement {
         return amounts;
     }
 
-    private List<Map<String, Long>> distributeLayers(GameState state, List<PotLayout.Layer> layers,
-            List<PlayerState> claimants,
-            Map<String, Long> payouts, Map<String, Long> contested) {
-        List<Map<String, Long>> pots = new ArrayList<>();
-        for (PotLayout.Layer layer : layers) {
-            List<PlayerState> eligible = claimants.stream()
-                    .filter(player -> layer.getEligiblePlayers()
-                            .contains(player.getPlayer().getId()))
-                    .collect(Collectors.toList());
-            if (eligible.isEmpty()) {
-                throw new IllegalStateException("A pot must have a remaining claimant.");
-            }
-            pots.add(payLayer(state, eligible, layer, payouts, contested));
+    private static List<PlayerState> eligibleClaimants(List<PlayerState> claimants,
+            PotLayout.Layer layer) {
+        Set<String> eligibleIds = layer.getEligiblePlayers();
+        List<PlayerState> eligible = claimants.stream()
+                .filter(player -> eligibleIds.contains(player.getPlayer().getId()))
+                .collect(Collectors.toList());
+        if (eligible.isEmpty()) {
+            throw new IllegalStateException("A pot must have a remaining claimant.");
         }
-        return pots;
+        return eligible;
     }
 
-    private Map<String, Long> payLayer(GameState state, List<PlayerState> eligible,
-            PotLayout.Layer layer,
-            Map<String, Long> payouts, Map<String, Long> contested) {
-        Map<String, Long> shares = new LinkedHashMap<>();
-        long amount = layer.getAmount();
+    private Map<String, Long> calculateShares(GameState state, List<PlayerState> eligible,
+            long layerChips) {
         List<PlayerState> winners = winners(state, eligible);
         // Odd chips go clockwise from the seat immediately left of the dealer.
         winners.sort(Comparator.comparingInt(player -> {
@@ -91,18 +96,15 @@ public final class PotSettlement {
             return Math.floorMod(offsetFromFirstPayoutSeat, GameConfig.SEAT_COUNT);
         }));
         int winnerCount = winners.size();
-        long equalShare = amount / winnerCount;
-        long oddChipCount = amount % winnerCount;
-        for (int index = 0; index < winners.size(); index++) {
-            PlayerState winner = winners.get(index);
+        long equalShare = layerChips / winnerCount;
+        long oddChipCount = layerChips % winnerCount;
+        Map<String, Long> shares = new LinkedHashMap<>();
+        for (int index = 0; index < winnerCount; index++) {
+            String playerId = winners.get(index).getPlayer().getId();
             long share = equalShare + (index < oddChipCount ? 1 : 0);
-            shares.put(winner.getPlayer().getId(), share);
-            add(payouts, winner, share);
-            if (layer.getEligiblePlayers().size() > 1) {
-                add(contested, winner, share);
-            }
+            shares.put(playerId, share);
         }
-        return Map.copyOf(shares);
+        return shares;
     }
 
     private List<PlayerState> winners(GameState state, List<PlayerState> eligible) {
@@ -128,9 +130,9 @@ public final class PotSettlement {
         return cards;
     }
 
-    private static void add(Map<String, Long> amounts, PlayerState player, long amount) {
-        String id = player.getPlayer().getId();
-        amounts.put(id, Math.addExact(amounts.get(id), amount));
+    private static void creditShare(Map<String, Long> totals, String playerId, long share) {
+        long updatedTotal = Math.addExact(totals.get(playerId), share);
+        totals.put(playerId, updatedTotal);
     }
 
     private static PlayerStatus paidStatus(PlayerState state, long chips) {

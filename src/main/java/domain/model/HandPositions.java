@@ -35,8 +35,12 @@ public final class HandPositions {
             return false;
         }
         int anchor = preflop ? bigBlindSeat : dealerSeat;
-        return activeSeats.stream().max(Comparator.comparingInt(
-                actor -> Math.floorMod(actor - anchor - 1, SEAT_COUNT))).orElseThrow() == seat;
+        int firstActionSeat = anchor + 1;
+        int lastActiveSeat = activeSeats.stream()
+                .max(Comparator.comparingInt(actor ->
+                        Math.floorMod(actor - firstActionSeat, SEAT_COUNT)))
+                .orElseThrow();
+        return lastActiveSeat == seat;
     }
 
     private static void requireDecisionSeats(int seat, Set<Integer> activeSeats) {

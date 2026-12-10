@@ -24,10 +24,15 @@ function SeatSelection({t, seats, positions, slot, choose, busy}) {
   </section>;
 }
 
+function humanSlotStatus(seat, t) {
+  if (seat.buyIn) return t.ready;
+  return seat.id ? t.signed : t.waiting;
+}
+
 function PlayerSlots({t, seats, count, slot, busy, onSelect}) {
   return <div className="rr-slots">{seats.map((seat, index) => {
     const human = index < count;
-    const status = !human ? t.automatic : seat.buyIn ? t.ready : seat.id ? t.signed : t.waiting;
+    const status = human ? humanSlotStatus(seat, t) : t.automatic;
     const name = human ? seat.name || t.slot(index + 1) : t.computer;
     const content = <>
       <span className={'rr-slot-icon' + (human ? '' : ' rr-bot')} aria-hidden="true">

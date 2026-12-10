@@ -23,6 +23,7 @@ final class BettingRound {
         boolean fullWager = isWager && raiseIncrease >= minimumFullRaise;
         long lastFullRaiseSize = isWager
                 ? Math.max(minimumFullRaise, raiseIncrease) : before.getLastFullRaiseSize();
+
         Set<String> activePlayers = activeIds(players);
         Map<String, Long> lastDecisions = decisionTargets(before, action, activePlayers);
         // Response obligations and raise rights differ after a short all-in.
@@ -31,7 +32,15 @@ final class BettingRound {
                 roundTarget, lastFullRaiseSize, fullWager);
         pendingDecisions.remove(action.getPlayerId());
         raiseEligiblePlayers.remove(action.getPlayerId());
-        closeMatchedLoneActor(players, pendingDecisions, raiseEligiblePlayers);
+
+        if (activePlayers.size() == 1) {
+            raiseEligiblePlayers.clear();
+            PlayerState loneActor = players.stream().filter(PlayerState::canAct)
+                    .findFirst().orElseThrow();
+            if (hasMatchedLiveOpponents(loneActor, players)) {
+                pendingDecisions.clear();
+            }
+        }
         if (pendingDecisions.isEmpty()) {
             raiseEligiblePlayers.clear();
         }
@@ -39,6 +48,7 @@ final class BettingRound {
             roundTarget = players.stream().mapToLong(PlayerState::getRoundContribution)
                     .max().orElseThrow();
         }
+
         return new BettingProgress(roundTarget, lastFullRaiseSize, pendingDecisions,
                 raiseEligiblePlayers, lastDecisions);
     }
@@ -88,20 +98,10 @@ final class BettingRound {
         return raiseEligiblePlayers;
     }
 
-    private static void closeMatchedLoneActor(List<PlayerState> players,
-            Set<String> pendingDecisions,
-            Set<String> raiseEligiblePlayers) {
-        List<PlayerState> activePlayers = players.stream().filter(PlayerState::canAct)
-                .collect(Collectors.toList());
-        if (activePlayers.size() == 1) {
-            raiseEligiblePlayers.clear();
-            PlayerState actor = activePlayers.get(0);
-            long opposingBet = players.stream().filter(PlayerState::isParticipating)
-                    .filter(player -> player != actor).mapToLong(PlayerState::getRoundContribution)
-                    .max().orElse(0);
-            if (actor.getRoundContribution() >= opposingBet) {
-                pendingDecisions.clear();
-            }
-        }
+    private static boolean hasMatchedLiveOpponents(PlayerState actor, List<PlayerState> players) {
+        long highestOpposingBet = players.stream().filter(PlayerState::isParticipating)
+                .filter(player -> player != actor).mapToLong(PlayerState::getRoundContribution)
+                .max().orElse(0);
+        return actor.getRoundContribution() >= highestOpposingBet;
     }
 }

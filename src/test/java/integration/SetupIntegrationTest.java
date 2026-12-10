@@ -44,8 +44,10 @@ class SetupIntegrationTest {
         Deck reference = new Deck(new Random(7));
         reference.shuffle();
         List<Card> order = reference.deal(52);
-        assertEquals(List.of(order.get(0), order.get(6)), state.getPlayerStates().get(1).getHoleCards());
-        assertEquals(List.of(order.get(5), order.get(11)), state.getPlayerStates().get(0).getHoleCards());
+        assertEquals(List.of(order.get(0), order.get(6)),
+                state.getPlayerStates().get(1).getHoleCards());
+        assertEquals(List.of(order.get(5), order.get(11)),
+                state.getPlayerStates().get(0).getHoleCards());
         assertEquals(GamePhase.PREFLOP, state.getPhase());
         assertEquals(3, state.getCurrentActorSeat().orElseThrow());
         assertEquals(990, state.getPlayers().get(1).getChipStack());
@@ -67,7 +69,8 @@ class SetupIntegrationTest {
         for (int viewerSeat : new int[]{0, 5}) {
             GameView view = state.viewFor(state.getPlayers().get(viewerSeat).getId());
             for (int seat = 0; seat < 6; seat++) {
-                assertEquals(seat == viewerSeat ? 2 : 0, view.getPlayers().get(seat).getHoleCards().size());
+                assertEquals(seat == viewerSeat ? 2 : 0,
+                    view.getPlayers().get(seat).getHoleCards().size());
             }
         }
         assertEquals(GamePhase.SETUP, setup.getPhase());
@@ -99,12 +102,15 @@ class SetupIntegrationTest {
 
     private static GameState setup() {
         Random dealer = new Random() {
-            @Override public int nextInt(int bound) { return 0; }
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
         };
         return new GameSetup(new GameConfig(), dealer).create(2);
     }
 
-    private static GameState preflop(GameState setup, List<PlayerState> players, List<Card> remaining) {
+    private static GameState preflop(GameState setup, List<PlayerState> players,
+            List<Card> remaining) {
         return GameState.create(setup.getConfig(), setup.getHandId(), GamePhase.PREFLOP, players,
                 setup.getPositions(), setup.getCurrentActorId(),
                 List.of(), remaining, setup.getBettingProgress());

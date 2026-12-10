@@ -58,7 +58,9 @@ public final class Localizations {
             locales.put(language, locale);
             String bundleKey = "bundle." + language;
             expectedConfig.add(bundleKey);
-            bundles.put(language, read(loader, required(config, bundleKey)));
+            String bundleResource = required(config, bundleKey);
+            Properties messages = read(loader, bundleResource);
+            bundles.put(language, messages);
         }
         String defaultLanguage = required(config, "default");
         if (!bundles.containsKey(defaultLanguage)

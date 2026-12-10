@@ -49,8 +49,14 @@ export function TableHistory({game, copy, lang}) {
     if (following.current) journal.current.scrollTop = journal.current.scrollHeight;
   }, [game.handId, game.events.length]);
   const positions = handPositions(game.players, game.events[0]);
-  const names = Object.fromEntries(game.players.map(p => [p.id,
-    [p.name, copy.seat + ' ' + (p.seat + 1), positions[p.id]].filter(Boolean).join(' · ')]));
+  const names = Object.fromEntries(game.players.map(player => {
+    const playerId = player.id;
+    const name = player.name;
+    const seatLabel = copy.seat + ' ' + (player.seat + 1);
+    const position = positions[playerId];
+    const label = [name, seatLabel, position].filter(Boolean).join(' · ');
+    return [playerId, label];
+  }));
   const streets = streetHistory(game.events);
   return <details className="rr-table-history" open>
     <summary>{copy.actionHistory}</summary>

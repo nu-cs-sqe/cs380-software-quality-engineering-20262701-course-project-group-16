@@ -59,7 +59,7 @@ final class DesktopTable {
     }
 
     private void seatAccounts(DesktopRequest request) {
-        DesktopLobby roster = DesktopLobby.read(request, accounts, false);
+        DesktopLobby roster = DesktopLobby.forStart(request, accounts);
         session.startSeatedTable(profiles, roster.humans(), store, roster.buyIns());
         shared = roster.humans().size() > 1;
         owner = shared ? Optional.empty() : roster.buyIns().keySet().stream().findFirst();
@@ -69,7 +69,7 @@ final class DesktopTable {
         if (open) {
             throw new IllegalStateException("End the current table first.");
         }
-        return DesktopLobby.read(request, accounts, true).preview(store);
+        return DesktopLobby.forPreview(request, accounts).preview(store);
     }
 
     private void beginHand() {
@@ -90,10 +90,24 @@ final class DesktopTable {
 
     Map<String, Object> state() {
         requireOpen();
-        Map<String, Object> data = new DesktopSnapshot(session, accounts)
-                .render(revision, handNumber, before);
-        addReviewFields(data, review.orElseThrow());
-        return data;
+        DesktopSnapshot snapshot = new DesktopSnapshot(session, accounts);
+        Map<String, Object> response = snapshot.render(revision, handNumber, before);
+        ReviewedHand hand = review.orElseThrow();
+        response.put("visibility", hand.visibility());
+        response.put("shown", hand.shown());
+        response.put("events", hand.events());
+        response.put("winningCards", hand.winningCards());
+        owner.filter(accounts::active).ifPresent(id -> response.put("privateOwner", id));
+        response.put("categories", hand.categories());
+        response.put("folded", hand.folded());
+        hand.nextToShow().ifPresent(id -> response.put("showActor", id));
+        response.put("immediateFold", immediate);
+        Map<String, Object> runout = hand.runout();
+        if (!runout.isEmpty()) {
+            response.put("runout", runout);
+        }
+        response.put("pastHands", pastHands.size());
+        return response;
     }
 
     Map<String, Object> hide() {
@@ -101,22 +115,6 @@ final class DesktopTable {
             owner = Optional.empty();
         }
         return state();
-    }
-
-    private void addReviewFields(Map<String, Object> data, ReviewedHand hand) {
-        data.put("visibility", hand.visibility());
-        data.put("shown", hand.shown());
-        data.put("events", hand.events());
-        data.put("winningCards", hand.winningCards());
-        owner.filter(accounts::active).ifPresent(id -> data.put("privateOwner", id));
-        data.put("categories", hand.categories());
-        data.put("folded", hand.folded());
-        hand.nextToShow().ifPresent(id -> data.put("showActor", id));
-        data.put("immediateFold", immediate);
-        if (!hand.runout().isEmpty()) {
-            data.put("runout", hand.runout());
-        }
-        data.put("pastHands", pastHands.size());
     }
 
     Map<String, Object> handle(String operation, DesktopRequest request)
@@ -210,20 +208,12 @@ final class DesktopTable {
         open = false;
     }
 
-    private static boolean showChoice(DesktopRequest request) {
-        String choice = request.text("choice");
-        if (!choice.equals("SHOW") && !choice.equals("MUCK")) {
-            throw new IllegalArgumentException("Choose show or muck.");
-        }
-        return choice.equals("SHOW");
-    }
-
     private void switchOwner(DesktopRequest request) throws IOException, GeneralSecurityException {
         String account = request.text("id");
         if (!binds(account)) {
             throw new IllegalArgumentException("Choose a seated human account.");
         }
-        accounts.authenticate(request, false);
+        accounts.login(request);
         owner = Optional.of(account);
     }
 
@@ -257,8 +247,17 @@ final class DesktopTable {
 
     private void disclose(DesktopRequest request) {
         String matchPlayerId = authorizedPlayer(request);
-        boolean showRequested = showChoice(request);
-        session.chooseDisclosure(matchPlayerId, showRequested);
+        String choice = request.text("choice");
+        switch (choice) {
+            case "SHOW":
+                session.showCards(matchPlayerId);
+                break;
+            case "MUCK":
+                session.muckCards(matchPlayerId);
+                break;
+            default:
+                throw new IllegalArgumentException("Choose show or muck.");
+        }
     }
 
     private Map<String, Object> histories() {

@@ -38,21 +38,36 @@ final class DesktopAccounts {
                 .collect(Collectors.toList());
     }
 
-    Map<String, Object> authenticate(DesktopRequest request, boolean register)
+    Map<String, Object> register(DesktopRequest request)
             throws IOException, GeneralSecurityException {
         char[] password = request.text("password").toCharArray();
         try {
-            String id = register ? profiles.create(request.text("name"), password).getProfileId()
-                    : request.text("id");
-            AuthenticatedProfile account = profiles.login(id, password).orElseThrow(() ->
-                    new IllegalArgumentException("The account or password is incorrect."));
-            Map<String, Object> details = overview(account);
-            signedIn.put(id, account);
-            lastAccess.put(id, now.get());
-            return details;
+            String name = request.text("name");
+            PlayerProfile created = profiles.create(name, password);
+            return signIn(created.getProfileId(), password);
         } finally {
             Arrays.fill(password, '\0');
         }
+    }
+
+    Map<String, Object> login(DesktopRequest request) throws IOException, GeneralSecurityException {
+        char[] password = request.text("password").toCharArray();
+        try {
+            String id = request.text("id");
+            return signIn(id, password);
+        } finally {
+            Arrays.fill(password, '\0');
+        }
+    }
+
+    private Map<String, Object> signIn(String id, char[] password)
+            throws IOException, GeneralSecurityException {
+        AuthenticatedProfile account = profiles.login(id, password).orElseThrow(() ->
+                new IllegalArgumentException("The account or password is incorrect."));
+        Map<String, Object> details = overview(account);
+        signedIn.put(id, account);
+        lastAccess.put(id, now.get());
+        return details;
     }
 
     void logout(String id) {
@@ -94,7 +109,9 @@ final class DesktopAccounts {
     }
 
     Map<String, String> quote(DesktopRequest request) throws IOException {
-        long balance = profiles.getChipBalance(require(request.text("id")));
+        String accountId = request.text("id");
+        AuthenticatedProfile account = require(accountId);
+        long balance = profiles.getChipBalance(account);
         long amount = request.text("buyIn").isEmpty()
                 ? BuyInLimits.defaultAmount(balance) : request.chips("buyIn");
         BuyInLimits.requireAmount(amount, balance);

@@ -232,11 +232,15 @@ public final class BettingEngine {
             ActionRequest request) {
         long chipsAdded = BettingAmounts.chipsAdded(state, actor, request);
         ResolvedActionType type = ResolvedActionType.valueOf(request.getType().name());
-        return new AcceptedAction(state.getHandId(), actor.getPlayer().getId(),
-                BettingStreet.valueOf(state.getPhase().name()), type, chipsAdded,
-                actor.getRoundContribution() + chipsAdded,
-                chipsAdded > 0 && chipsAdded == actor.getPlayer().getChipStack(),
-                contextFor(state, actor, type));
+        String handId = state.getHandId();
+        String playerId = actor.getPlayer().getId();
+        BettingStreet street = BettingStreet.valueOf(state.getPhase().name());
+        long roundContributionAfter = actor.getRoundContribution() + chipsAdded;
+        boolean becameAllIn = chipsAdded > 0 && chipsAdded == actor.getPlayer().getChipStack();
+        StatsContext statisticsContext = contextFor(state, actor, type);
+
+        return new AcceptedAction(handId, playerId, street, type, chipsAdded,
+                roundContributionAfter, becameAllIn, statisticsContext);
     }
 
     private static StatsContext contextFor(GameState state, PlayerState actor,

@@ -96,7 +96,8 @@ class GameInitializerIntegrationTest {
         }
         assertEquals(expectedActors, state.getBettingProgress().getPlayersToAct());
         assertEquals(expectedActors, state.getBettingProgress().getPlayersAllowedToRaise());
-        assertEquals(state.getPlayers().get(actor).getId(), state.getCurrentActorId().orElseThrow());
+        assertEquals(state.getPlayers().get(actor).getId(),
+                state.getCurrentActorId().orElseThrow());
     }
 
     @ParameterizedTest
@@ -126,8 +127,10 @@ class GameInitializerIntegrationTest {
         assertEquals(3, state.getPot());
         assertEquals(12, state.getTotalChips());
         assertEquals(3, state.getCurrentActorSeat().orElseThrow());
-        assertFalse(state.getBettingProgress().getPlayersToAct().contains(bigBlind.getPlayer().getId()));
-        assertFalse(state.getBettingProgress().getPlayersAllowedToRaise().contains(bigBlind.getPlayer().getId()));
+        assertFalse(state.getBettingProgress().getPlayersToAct()
+                .contains(bigBlind.getPlayer().getId()));
+        assertFalse(state.getBettingProgress().getPlayersAllowedToRaise()
+                .contains(bigBlind.getPlayer().getId()));
     }
 
     @Test

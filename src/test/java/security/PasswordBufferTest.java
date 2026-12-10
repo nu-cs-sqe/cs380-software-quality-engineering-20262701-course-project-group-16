@@ -16,7 +16,10 @@ class PasswordBufferTest {
         String expected = Base64.getEncoder().encodeToString(derived);
         AtomicReference<PBEKeySpec> captured = new AtomicReference<>();
         Pbkdf2PasswordHasher hasher = new Pbkdf2PasswordHasher(salt -> Arrays.fill(salt, (byte) 0),
-                specification -> { captured.set(specification); return derived; });
+                specification -> {
+                    captured.set(specification);
+                    return derived;
+                });
 
         PasswordHash hash = hasher.hash("PokerPlayer123".toCharArray());
 
@@ -29,14 +32,20 @@ class PasswordBufferTest {
     }
 
     @Test
-    void pbC02VerificationUsesStoredSaltAndClearsSensitiveBuffers() throws GeneralSecurityException {
+    void pbC02VerificationUsesStoredSaltAndClearsSensitiveBuffers()
+            throws GeneralSecurityException {
         byte[] derived = filled(32);
         AtomicReference<PBEKeySpec> captured = new AtomicReference<>();
         PasswordHash hash = new PasswordHash(Base64.getEncoder().encodeToString(new byte[16]),
                 Base64.getEncoder().encodeToString(derived));
         Pbkdf2PasswordHasher hasher = new Pbkdf2PasswordHasher(
-                salt -> { throw new AssertionError("Verification must use the stored salt"); },
-                specification -> { captured.set(specification); return derived; });
+                salt -> {
+                    throw new AssertionError("Verification must use the stored salt");
+                },
+                specification -> {
+                    captured.set(specification);
+                    return derived;
+                });
 
         assertTrue(hasher.matches("PokerPlayer123".toCharArray(), hash));
         assertArrayEquals(new byte[32], derived);
@@ -77,8 +86,12 @@ class PasswordBufferTest {
         PasswordHash hash = new PasswordHash(Base64.getEncoder().encodeToString(new byte[16]),
                 Base64.getEncoder().encodeToString(new byte[32]));
         Pbkdf2PasswordHasher hasher = new Pbkdf2PasswordHasher(
-                salt -> { throw new AssertionError("Verification must not generate a salt"); },
-                specification -> { throw new AssertionError("Invalid input must not be derived"); });
+                salt -> {
+                    throw new AssertionError("Verification must not generate a salt");
+                },
+                specification -> {
+                    throw new AssertionError("Invalid input must not be derived");
+                });
 
         assertFalse(hasher.matches("short".toCharArray(), hash));
         assertFalse(hasher.matches("a".repeat(129).toCharArray(), hash));

@@ -82,8 +82,7 @@ public final class SqliteProfileRepository
 
     @Override
     public List<StoredProfile> load() throws IOException {
-        List<StoredProfile> profiles = new ArrayList<>();
-        transaction(connection -> readProfiles(connection, profiles));
+        List<StoredProfile> profiles = queryTransaction(this::readProfiles);
         return List.copyOf(profiles);
     }
 
@@ -131,24 +130,29 @@ public final class SqliteProfileRepository
 
     @Override
     public Map<String, Long> getBalances(Set<String> accountIds) throws IOException {
-        Map<String, Long> balances = new LinkedHashMap<>();
-        transaction(connection -> readBalances(connection, accountIds, balances));
+        Map<String, Long> balances = queryTransaction(
+                connection -> readBalances(connection, accountIds));
         return Map.copyOf(balances);
     }
 
-    private void readBalances(Connection connection, Set<String> accountIds,
-            Map<String, Long> balances) throws SQLException, IOException {
-        for (String id : accountIds) {
-            balances.put(id, findProfile(connection, id).getChipBalance());
+    private Map<String, Long> readBalances(Connection connection, Set<String> accountIds)
+            throws SQLException, IOException {
+        Map<String, Long> balances = new LinkedHashMap<>();
+        for (String accountId : accountIds) {
+            StoredProfile profile = findProfile(connection, accountId);
+            balances.put(accountId, profile.getChipBalance());
         }
+        return balances;
     }
 
     @Override
     public List<ChipHistoryEntry> loadChipHistory(String profileId) throws IOException {
-        List<ChipHistoryEntry> entries = new ArrayList<>();
-        transaction(connection -> {
-            SqliteChipLedger.readHistory(connection, profileId, entries);
-            SqliteRecoveryLedger.readHistory(connection, profileId, entries);
+        List<ChipHistoryEntry> entries = queryTransaction(connection -> {
+            List<ChipHistoryEntry> hands = SqliteChipLedger.readHistory(connection, profileId);
+            List<ChipHistoryEntry> rewards =
+                    SqliteRecoveryLedger.readHistory(connection, profileId);
+            hands.addAll(rewards);
+            return hands;
         });
         entries.sort(Comparator.comparing(ChipHistoryEntry::getTimestamp).reversed());
         return List.copyOf(entries);
@@ -185,8 +189,10 @@ public final class SqliteProfileRepository
     private void saveRecovery(Connection connection, StoredProfile profile, String challengeId,
             LocalDate date, Instant timestamp) throws SQLException, IOException {
         long balance = profile.getChipBalance() + RecoveryService.REWARD;
-        writeProfiles(connection, List.of(new StoredProfile(profile.getProfile(),
-                profile.getPasswordHash(), profile.getStatistics(), balance)));
+        StoredProfile creditedProfile = new StoredProfile(profile.getProfile(),
+                profile.getPasswordHash(), profile.getStatistics(), balance);
+
+        writeProfiles(connection, List.of(creditedProfile));
         SqliteRecoveryLedger.recordClaim(connection, profile.getProfile().getProfileId(),
                 challengeId, date, timestamp, RecoveryService.REWARD, balance);
     }
@@ -325,14 +331,16 @@ public final class SqliteProfileRepository
         }
     }
 
-    private void readProfiles(Connection connection, List<StoredProfile> profiles)
+    private List<StoredProfile> readProfiles(Connection connection)
             throws SQLException, IOException {
+        List<StoredProfile> profiles = new ArrayList<>();
         try (Statement query = connection.createStatement();
                 ResultSet rows = query.executeQuery("SELECT * FROM profiles ORDER BY rowid")) {
             while (rows.next()) {
                 profiles.add(readProfile(rows));
             }
         }
+        return profiles;
     }
 
     private StoredProfile readProfile(ResultSet row) throws SQLException, IOException {

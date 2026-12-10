@@ -107,19 +107,7 @@ public final class GamePanel extends JPanel {
     private final List<ProfilePanel> profiles;
     private Map<String, String> matchNames = Map.of();
 
-    public GamePanel(SetupSession session) {
-        this(session, List.of(), Optional.empty(), changed -> liveBots(session, changed));
-    }
-
-    /** Connects the desktop to local authenticated profiles. */
-    public GamePanel(SetupSession session, ProfileService profiles) {
-        this(session, List.of(profiles), Optional.empty(), changed -> liveBots(session, changed));
-    }
-
-    public GamePanel(SetupSession session, ProfileService profiles, TableAccountStore store) {
-        this(session, List.of(profiles), Optional.of(store), changed -> liveBots(session, changed));
-    }
-
+    /** Connects the desktop to local authenticated profiles, funded tables, and recovery. */
     public GamePanel(SetupSession session, ProfileService profiles, TableAccountStore store,
             RecoveryService recovery) {
         this(session, profiles, store, recovery, changed -> liveBots(session, changed));
@@ -376,13 +364,14 @@ public final class GamePanel extends JPanel {
         JPanel privacy = transparent(new FlowLayout(FlowLayout.LEFT, 5, 0));
         reveal.setText(text("reveal"));
         hide.setText(text("hide"));
-        privacy.add(reveal); privacy.add(hide);
+        privacy.add(reveal);
+        privacy.add(hide);
         addRow(sidebar, privacy);
     }
 
     private JPanel buildPrivateCards() {
         JPanel hand = transparent(new FlowLayout(FlowLayout.LEFT, 8, 8));
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < holes.length; i++) {
             holes[i] = named(new JLabel("--", JLabel.CENTER), "hole" + i);
             holes[i].setOpaque(true);
             holes[i].setBackground(Color.WHITE);
@@ -403,7 +392,9 @@ public final class GamePanel extends JPanel {
         for (JButton action : List.of(fold, check, call)) {
             action.setMargin(new Insets(2, 4, 2, 4));
         }
-        actions.add(fold); actions.add(check); actions.add(call);
+        actions.add(fold);
+        actions.add(check);
+        actions.add(call);
         addRow(sidebar, actions);
         JPanel wagerEntry = transparent(new GridLayout(1, 2, 5, 0));
         wagerTarget.getAccessibleContext().setAccessibleName(text("wager.target"));
@@ -429,9 +420,11 @@ public final class GamePanel extends JPanel {
         status.setForeground(Color.WHITE);
         status.setFont(new Font(Font.DIALOG, Font.BOLD, 18));
         summary.add(status);
-        pot.setForeground(GOLD); pot.setFont(new Font(Font.DIALOG, Font.BOLD, 18));
+        pot.setForeground(GOLD);
+        pot.setFont(new Font(Font.DIALOG, Font.BOLD, 18));
         summary.add(pot);
-        deck.setForeground(Color.WHITE); summary.add(deck);
+        deck.setForeground(Color.WHITE);
+        summary.add(deck);
         return summary;
     }
 
@@ -620,10 +613,12 @@ public final class GamePanel extends JPanel {
     }
 
     private void rememberProfileNames(ProfilePanel profile) {
-        Map<String, String> names = profile.profileNames();
-        Map<String, String> players = new LinkedHashMap<>();
-        session.getProfileIds().forEach((player, id) -> players.put(player, names.get(id)));
-        matchNames = Map.copyOf(players);
+        Map<String, String> namesByAccountId = profile.profileNames();
+        Map<String, String> namesByPlayerId = new LinkedHashMap<>();
+        session.getProfileIds().forEach((playerId, accountId) ->
+                namesByPlayerId.put(playerId, namesByAccountId.get(accountId)));
+
+        matchNames = Map.copyOf(namesByPlayerId);
     }
 
     private void submitAction(ActionType type) {

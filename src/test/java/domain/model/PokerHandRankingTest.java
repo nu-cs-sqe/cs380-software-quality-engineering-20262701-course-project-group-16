@@ -21,7 +21,8 @@ class PokerHandRankingTest {
         List<Card> beforeFirst = new ArrayList<>(first);
         List<Card> beforeSecond = new ArrayList<>(second);
         assertEquals(expectedSign, Integer.signum(evaluator.compare(first, second)), id);
-        assertEquals(-expectedSign, Integer.signum(evaluator.compare(second, first)), id + " reversed");
+        assertEquals(-expectedSign, Integer.signum(evaluator.compare(second, first)),
+                id + " reversed");
         assertEquals(beforeFirst, first);
         assertEquals(beforeSecond, second);
         Collections.reverse(first);

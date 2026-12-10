@@ -35,23 +35,37 @@ final class NextHand {
         SeatOrder seats = new SeatOrder(players);
         int dealer = seats.nextDealerAfter(previous.getDealerSeat()).orElseThrow();
         HandPositions positions = seats.positionsFor(dealer);
-        postBlind(players, positions.getSmallBlindSeat(), previous.getConfig().getSmallBlind());
-        postBlind(players, positions.getBigBlindSeat(), previous.getConfig().getBigBlind());
-        return dealing.deal(table(previous, players, positions));
+        return postBlindsAndDeal(previous, players, positions);
     }
 
-    /** Deals a funded account roster, with seat identities retained or replaced explicitly. */
-    GameState reseat(GameState previous, List<Player> roster, boolean rotate) {
+    GameState dealOpeningRoster(GameState initial, List<Player> roster) {
         List<PlayerState> players = fundedSeats(roster);
         SeatOrder seats = new SeatOrder(players);
-        int dealer = rotate
-                ? seats.nextDealerAfter(previous.getDealerSeat()).orElseThrow()
-                : previous.getDealerSeat();
+        int dealer = initial.getDealerSeat();
+        return dealFundedRoster(initial, players, seats, dealer);
+    }
+
+    GameState dealNextRoster(GameState previous, List<Player> roster) {
+        List<PlayerState> players = fundedSeats(roster);
+        SeatOrder seats = new SeatOrder(players);
+        int dealer = seats.nextDealerAfter(previous.getDealerSeat()).orElseThrow();
+        return dealFundedRoster(previous, players, seats, dealer);
+    }
+
+    private GameState dealFundedRoster(GameState previous, List<PlayerState> players,
+            SeatOrder seats, int dealer) {
         GameState funded = fundedTable(previous, players);
         HandPositions positions = seats.positionsFor(dealer);
-        postBlind(players, positions.getSmallBlindSeat(), funded.getConfig().getSmallBlind());
-        postBlind(players, positions.getBigBlindSeat(), funded.getConfig().getBigBlind());
-        return dealing.deal(table(funded, players, positions));
+        return postBlindsAndDeal(funded, players, positions);
+    }
+
+    private GameState postBlindsAndDeal(GameState previous, List<PlayerState> players,
+            HandPositions positions) {
+        GameConfig config = previous.getConfig();
+        postBlind(players, positions.getSmallBlindSeat(), config.getSmallBlind());
+        postBlind(players, positions.getBigBlindSeat(), config.getBigBlind());
+        GameState readyToDeal = table(previous, players, positions);
+        return dealing.deal(readyToDeal);
     }
 
     private static List<PlayerState> fundedSeats(List<Player> roster) {

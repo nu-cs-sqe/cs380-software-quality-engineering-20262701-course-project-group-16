@@ -57,7 +57,9 @@ class GameInitializerTest {
     void setupRejectionStopsBeforeDealing(int humans) {
         GameInitializer initializer = new GameInitializer(seats -> {
             throw new AssertionError("Invalid count reached setup");
-        }, created -> { throw new AssertionError("Rejected setup must not deal cards"); });
+        }, created -> {
+            throw new AssertionError("Rejected setup must not deal cards");
+        });
 
         assertThrows(IllegalArgumentException.class, () -> initializer.start(humans));
     }

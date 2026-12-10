@@ -59,7 +59,8 @@ class CheckThroughHandIntegrationTest {
                 BettingResult result = act(state, seat, type);
                 AcceptedAction action = result.getAcceptedAction();
                 assertEquals(expectedStreet(street), action.getStreet());
-                assertEquals(type == ActionType.CHECK ? ResolvedActionType.CHECK : ResolvedActionType.FOLD,
+                assertEquals(type == ActionType.CHECK
+                    ? ResolvedActionType.CHECK : ResolvedActionType.FOLD,
                         action.getType());
                 assertEquals(state.getHandId(), action.getHandId());
                 assertEquals(state.getPlayers().get(seat).getId(), action.getPlayerId());
@@ -87,15 +88,18 @@ class CheckThroughHandIntegrationTest {
         assertTrue(showdown.getBettingProgress().getPlayersToAct().isEmpty());
         assertTrue(showdown.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
         assertEquals(100, showdown.getPot());
-        assertEquals(5900, showdown.getPlayers().stream().mapToLong(player -> player.getChipStack()).sum());
+        assertEquals(5900, showdown.getPlayers().stream()
+                .mapToLong(player -> player.getChipStack()).sum());
         assertEquals(6000, showdown.getTotalChips());
         assertEquals(List.of(initial.getRemainingDeck().get(1), initial.getRemainingDeck().get(2),
                 initial.getRemainingDeck().get(3), initial.getRemainingDeck().get(5),
                 initial.getRemainingDeck().get(7)), showdown.getCommunityCards());
         assertEquals(initial.getRemainingDeck().subList(8, 40), showdown.getRemainingDeck());
         for (int seat = 0; seat < 6; seat++) {
-            assertEquals(initial.getPlayers().get(seat).getId(), showdown.getPlayers().get(seat).getId());
-            assertEquals(initial.getPlayerStates().get(seat).getHoleCards(), showdown.getPlayerStates().get(seat).getHoleCards());
+            assertEquals(initial.getPlayers().get(seat).getId(),
+                    showdown.getPlayers().get(seat).getId());
+            assertEquals(initial.getPlayerStates().get(seat).getHoleCards(),
+                    showdown.getPlayerStates().get(seat).getHoleCards());
             assertEquals(seat == 4 ? 0 : 20, showdown.getCommittedChips(seat));
             assertEquals(seat == 4 ? 1000 : 980, showdown.getPlayers().get(seat).getChipStack());
             PlayerStatus expected = seat == 4 || (foldOnFlop && seat == 2)

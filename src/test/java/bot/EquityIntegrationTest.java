@@ -9,7 +9,8 @@ class EquityIntegrationTest {
     @Test
     void eiC01KnownNutsWinAgainstFiveOpponents() {
         EquityRequest request = request(List.of(c(Rank.ACE, Suit.SPADES), c(Rank.ACE, Suit.HEARTS)),
-                List.of(c(Rank.ACE, Suit.CLUBS), c(Rank.ACE, Suit.DIAMONDS), c(Rank.TWO, Suit.CLUBS),
+                List.of(c(Rank.ACE, Suit.CLUBS), c(Rank.ACE, Suit.DIAMONDS),
+                    c(Rank.TWO, Suit.CLUBS),
                         c(Rank.THREE, Suit.DIAMONDS), c(Rank.FOUR, Suit.HEARTS)), 5, 3);
         EquityEstimate result = new MonteCarloEquityEstimator().estimate(request);
         assertEquals(1, result.getEquity());
@@ -17,8 +18,10 @@ class EquityIntegrationTest {
     }
     @Test
     void eiC02SharedRoyalFlushSplitsSixWays() {
-        EquityRequest request = request(List.of(c(Rank.TWO, Suit.CLUBS), c(Rank.THREE, Suit.DIAMONDS)),
-                List.of(c(Rank.TEN, Suit.HEARTS), c(Rank.JACK, Suit.HEARTS), c(Rank.QUEEN, Suit.HEARTS),
+        EquityRequest request =
+                request(List.of(c(Rank.TWO, Suit.CLUBS), c(Rank.THREE, Suit.DIAMONDS)),
+                List.of(c(Rank.TEN, Suit.HEARTS), c(Rank.JACK, Suit.HEARTS),
+                    c(Rank.QUEEN, Suit.HEARTS),
                         c(Rank.KING, Suit.HEARTS), c(Rank.ACE, Suit.HEARTS)), 5, 6);
         EquityEstimate result = new MonteCarloEquityEstimator().estimate(request);
         assertEquals(1.0 / 6, result.getEquity(), 1e-12);
@@ -26,8 +29,10 @@ class EquityIntegrationTest {
     }
     @Test
     void eiC03SeededRiverEstimatesMatchExhaustiveReference() {
-        EquityRequest request = request(List.of(c(Rank.ACE, Suit.CLUBS), c(Rank.ACE, Suit.DIAMONDS)),
-                List.of(c(Rank.TWO, Suit.CLUBS), c(Rank.THREE, Suit.DIAMONDS), c(Rank.FOUR, Suit.HEARTS),
+        EquityRequest request =
+                request(List.of(c(Rank.ACE, Suit.CLUBS), c(Rank.ACE, Suit.DIAMONDS)),
+                List.of(c(Rank.TWO, Suit.CLUBS), c(Rank.THREE, Suit.DIAMONDS),
+                    c(Rank.FOUR, Suit.HEARTS),
                         c(Rank.NINE, Suit.SPADES), c(Rank.KING, Suit.HEARTS)), 1, 2048);
         double exact = exactRiver(request);
         for (long seed : new long[] {7, 23, 91}) {
@@ -35,14 +40,16 @@ class EquityIntegrationTest {
             EquityEstimate estimate = new MonteCarloEquityEstimator(new PokerHandEvaluator(),
                     new UniformDealSampler(new Random(seed)::nextInt)).estimate(request);
             double error = Math.abs(exact - estimate.getEquity());
-            System.out.printf(Locale.ROOT, "river seed=%d exact=%.9f estimate=%.9f error=%.9f elapsedMs=%.3f%n",
+            System.out.printf(Locale.ROOT,
+                    "river seed=%d exact=%.9f estimate=%.9f error=%.9f elapsedMs=%.3f%n",
                     seed, exact, estimate.getEquity(), error, (System.nanoTime() - start) / 1e6);
             assertTrue(error <= 0.06, "Fixed-seed regression tolerance exceeded: " + error);
         }
     }
     @Test
     void eiC04RecordsSixPlayerPreflopLatencyWithoutTimingFlakiness() {
-        EquityRequest request = request(List.of(c(Rank.ACE, Suit.SPADES), c(Rank.KING, Suit.DIAMONDS)),
+        EquityRequest request =
+                request(List.of(c(Rank.ACE, Suit.SPADES), c(Rank.KING, Suit.DIAMONDS)),
                 List.of(), 5, 1000);
         long start = System.nanoTime();
         EquityEstimate result = new MonteCarloEquityEstimator(new PokerHandEvaluator(),
@@ -73,12 +80,15 @@ class EquityIntegrationTest {
         assertEquals(990, combinations);
         return shares / combinations;
     }
-    private static EquityRequest request(List<Card> holes, List<Card> board, int opponents, int trials) {
+    private static EquityRequest request(List<Card> holes, List<Card> board, int opponents,
+            int trials) {
         List<String> ids = EquityFixtures.opponents(opponents);
         Set<String> eligible = new HashSet<>(ids);
         eligible.add("hero");
         return new EquityRequest("hero", holes, board, ids,
                 List.of(new EquityPot("main", 120, eligible)), trials);
     }
-    private static Card c(Rank rank, Suit suit) { return new Card(rank, suit); }
+    private static Card c(Rank rank, Suit suit) {
+        return new Card(rank, suit);
+    }
 }

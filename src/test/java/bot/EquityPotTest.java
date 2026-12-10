@@ -18,7 +18,8 @@ class EquityPotTest {
     @ParameterizedTest
     @ValueSource(longs = {-1, 0})
     void epC02RejectsNonpositiveAmounts(long amount) {
-        assertThrows(IllegalArgumentException.class, () -> new EquityPot("main", amount, Set.of("hero")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new EquityPot("main", amount, Set.of("hero")));
     }
     @Test
     void epC03RejectsMissingOrInvalidEligibility() {

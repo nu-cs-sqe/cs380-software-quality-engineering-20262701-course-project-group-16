@@ -59,8 +59,12 @@ final class FundingCapacity {
         for (Player player : roster) {
             if (player.getType() == PlayerType.HUMAN && player.getChipStack() > 0
                     && selected.filter(player.getId()::equals).isEmpty()) {
-                long outside = balances.get(accounts.get(player.getId())) - player.getChipStack();
-                limit = Math.min(limit, ceilingForOutsideChips(outside));
+                String accountId = accounts.get(player.getId());
+                long accountBalance = balances.get(accountId);
+                long chipsOutsideTable = accountBalance - player.getChipStack();
+                long accountCeiling = ceilingForOutsideChips(chipsOutsideTable);
+
+                limit = Math.min(limit, accountCeiling);
             }
         }
         return limit;

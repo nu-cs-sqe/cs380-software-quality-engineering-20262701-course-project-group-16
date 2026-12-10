@@ -60,7 +60,8 @@ class BettingEngineAllInCallTest {
         assertEquals(before.getRemainingDeck(), after.getRemainingDeck());
         for (int other = 0; other < 6; other++) {
             if (other != seat) {
-                assertSamePlayerValues(before.getPlayerStates().get(other), after.getPlayerStates().get(other));
+                assertSamePlayerValues(before.getPlayerStates().get(other),
+                    after.getPlayerStates().get(other));
             }
         }
 
@@ -107,7 +108,8 @@ class BettingEngineAllInCallTest {
         assertEquals(PlayerStatus.ACTIVE, before.getPlayerStates().get(4).getStatus());
         assertEquals(3, before.getCurrentActorSeat().orElseThrow());
         assertEquals(FoundationFixtures.allIds(), before.getBettingProgress().getPlayersToAct());
-        assertEquals(FoundationFixtures.allIds(), before.getBettingProgress().getPlayersAllowedToRaise());
+        assertEquals(FoundationFixtures.allIds(),
+                before.getBettingProgress().getPlayersAllowedToRaise());
         assertEquals(30, before.getPot());
         assertEquals(6000, before.getTotalChips());
     }
@@ -128,8 +130,10 @@ class BettingEngineAllInCallTest {
         assertEquals(available, allIn.getHandContribution());
         assertEquals(30 + available, after.getPot());
         assertEquals(4, after.getCurrentActorSeat().orElseThrow());
-        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"), after.getBettingProgress().getPlayersToAct());
-        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"), after.getBettingProgress().getPlayersAllowedToRaise());
+        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"),
+                after.getBettingProgress().getPlayersToAct());
+        assertEquals(Set.of("p0", "p1", "p2", "p4", "p5"),
+                after.getBettingProgress().getPlayersAllowedToRaise());
         assertEquals(6000, after.getTotalChips());
     }
 
@@ -145,13 +149,15 @@ class BettingEngineAllInCallTest {
             fixture.actor = java.util.Optional.of("p1");
             fixture.betting = new BettingProgress(20, 20, Set.of("p1", "p2"), Set.of("p1", "p2"));
         } else {
-            fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(), FoundationFixtures.allIds());
+            fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(),
+                    FoundationFixtures.allIds());
         }
         redistributeStack(fixture, seat, available);
         return fixture;
     }
 
-    private static void redistributeStack(FoundationFixtures.Fixture fixture, int seat, long available) {
+    private static void redistributeStack(FoundationFixtures.Fixture fixture, int seat,
+            long available) {
         PlayerState caller = fixture.players.get(seat);
         PlayerState donor = fixture.players.get(0);
         long transferred = caller.getPlayer().getChipStack() - available;

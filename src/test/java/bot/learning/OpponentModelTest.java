@@ -16,7 +16,9 @@ class OpponentModelTest {
         List<OpponentBeliefs> supplied = new ArrayList<>();
         List<PublicDecision> delivered = new ArrayList<>();
         OpponentModel model = new OpponentModel("match", "hero", registry, (beliefs, event) -> {
-            supplied.add(beliefs); delivered.add(event); return after;
+            supplied.add(beliefs);
+            delivered.add(event);
+            return after;
         });
         registry.clear();
         PublicDecision first = call(1, "p1");
@@ -31,13 +33,16 @@ class OpponentModelTest {
         AtomicInteger calls = new AtomicInteger();
         OpponentBeliefs empty = new OpponentBeliefs();
         OpponentModel model = new OpponentModel("match", "hero", Map.of("p1", empty), (a, b) -> {
-            calls.incrementAndGet(); return empty;
+            calls.incrementAndGet();
+            return empty;
         });
         assertFalse(model.observe(call(1, "hero")));
         assertFalse(model.observe(new PublicDecision("match", 2,
-                action("p1", BettingStreet.PREFLOP, ResolvedActionType.FORCED_POST, NONE), DecisionOrigin.PLAYER_CHOICE)));
+                action("p1", BettingStreet.PREFLOP, ResolvedActionType.FORCED_POST, NONE),
+                    DecisionOrigin.PLAYER_CHOICE)));
         assertFalse(model.observe(new PublicDecision("match", 3,
-                action("p1", BettingStreet.PREFLOP, ResolvedActionType.FOLD, NONE), DecisionOrigin.DEPARTURE)));
+                action("p1", BettingStreet.PREFLOP, ResolvedActionType.FOLD, NONE),
+                    DecisionOrigin.DEPARTURE)));
         assertEquals(0, calls.get());
         assertTrue(model.observe(call(4, "p1")));
         assertFalse(model.observe(call(4, "p1")));
@@ -49,11 +54,14 @@ class OpponentModelTest {
         AtomicInteger calls = new AtomicInteger();
         OpponentBeliefs empty = new OpponentBeliefs();
         OpponentModel model = new OpponentModel("match", "hero", Map.of("p1", empty), (a, b) -> {
-            calls.incrementAndGet(); return empty;
+            calls.incrementAndGet();
+            return empty;
         });
         PublicDecision valid = call(100, "p1");
-        assertThrows(IllegalArgumentException.class, () -> model.observe(new PublicDecision("other", 100,
-                valid.getAction(), valid.getContext().orElseThrow(), DecisionOrigin.PLAYER_CHOICE)));
+        assertThrows(IllegalArgumentException.class,
+                () -> model.observe(new PublicDecision("other", 100,
+                valid.getAction(), valid.getContext().orElseThrow(),
+                    DecisionOrigin.PLAYER_CHOICE)));
         assertThrows(IllegalArgumentException.class, () -> model.observe(call(100, "unknown")));
         assertSame(empty, model.snapshot("p1"));
         assertThrows(IllegalArgumentException.class, () -> model.snapshot("unknown"));
@@ -71,7 +79,8 @@ class OpponentModelTest {
             return after;
         });
         PublicDecision decision = call(10, "p1");
-        assertSame(failure, assertThrows(IllegalStateException.class, () -> model.observe(decision)));
+        assertSame(failure,
+                assertThrows(IllegalStateException.class, () -> model.observe(decision)));
         assertSame(before, model.snapshot("p1"));
         assertTrue(model.observe(decision));
         assertSame(after, model.snapshot("p1"));
@@ -81,20 +90,29 @@ class OpponentModelTest {
     @Test
     void omC05ValidatesSixSeatRegistryAndCompositionBoundary() {
         assertDoesNotThrow(() -> new OpponentModel("match", "hero", Set.of()));
-        assertDoesNotThrow(() -> new OpponentModel("match", "hero", Set.of("a", "b", "c", "d", "e")));
+        assertDoesNotThrow(() -> new OpponentModel("match", "hero",
+                Set.of("a", "b", "c", "d", "e")));
         for (String id : List.of("", " ")) {
-            assertThrows(IllegalArgumentException.class, () -> new OpponentModel(id, "hero", Set.of("p1")));
-            assertThrows(IllegalArgumentException.class, () -> new OpponentModel("match", id, Set.of("p1")));
-            assertThrows(IllegalArgumentException.class, () -> new OpponentModel("match", "hero", new HashSet<>(Arrays.asList(id))));
+            assertThrows(IllegalArgumentException.class,
+                    () -> new OpponentModel(id, "hero", Set.of("p1")));
+            assertThrows(IllegalArgumentException.class,
+                    () -> new OpponentModel("match", id, Set.of("p1")));
+            assertThrows(IllegalArgumentException.class,
+                    () -> new OpponentModel("match", "hero", new HashSet<>(Arrays.asList(id))));
         }
-        assertThrows(IllegalArgumentException.class, () -> new OpponentModel("match", "hero", Set.of("hero")));
-        assertThrows(IllegalArgumentException.class, () -> new OpponentModel("match", "hero", Set.of("a", "b", "c", "d", "e", "f")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new OpponentModel("match", "hero", Set.of("hero")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new OpponentModel("match", "hero", Set.of("a", "b", "c", "d", "e", "f")));
     }
     @Test
     void omC06AcceptsLastSequenceWithoutOverflowAndDoesNotReplayIt() {
         OpponentBeliefs before = new OpponentBeliefs();
         AtomicInteger calls = new AtomicInteger();
-        OpponentModel model = new OpponentModel("match", "hero", Map.of("p1", before), (a, b) -> { calls.incrementAndGet(); return before; });
+        OpponentModel model = new OpponentModel("match", "hero", Map.of("p1", before), (a, b) -> {
+            calls.incrementAndGet();
+            return before;
+        });
         PublicDecision decision = call(Long.MAX_VALUE, "p1");
         assertSame(before, model.snapshot("p1"));
         assertTrue(model.observe(decision));

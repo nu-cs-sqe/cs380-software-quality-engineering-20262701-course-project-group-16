@@ -16,14 +16,22 @@ final class DesktopLobby {
     private final Map<Integer, AuthenticatedProfile> humans = new LinkedHashMap<>();
     private final Map<String, Long> buyIns = new LinkedHashMap<>();
 
-    static DesktopLobby read(DesktopRequest request, DesktopAccounts accounts,
-            boolean includeDrafts) {
+    static DesktopLobby forPreview(DesktopRequest request, DesktopAccounts accounts) {
         DesktopLobby roster = new DesktopLobby();
         for (JsonElement value : request.array("seats")) {
             DesktopRequest seat = new DesktopRequest(value);
-            if (seat.has("buyIn") || !includeDrafts) {
+            if (seat.has("buyIn")) {
                 roster.add(seat, accounts);
             }
+        }
+        return roster;
+    }
+
+    static DesktopLobby forStart(DesktopRequest request, DesktopAccounts accounts) {
+        DesktopLobby roster = new DesktopLobby();
+        for (JsonElement value : request.array("seats")) {
+            DesktopRequest seat = new DesktopRequest(value);
+            roster.add(seat, accounts);
         }
         return roster;
     }

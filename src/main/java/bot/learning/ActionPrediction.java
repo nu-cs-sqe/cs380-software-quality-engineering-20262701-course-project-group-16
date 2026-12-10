@@ -42,17 +42,27 @@ public final class ActionPrediction {
 
     public Map<ResolvedActionType, Double> getProbabilities() {
         Map<ResolvedActionType, Double> result = new EnumMap<>(ResolvedActionType.class);
-        counts.forEach((action, count) -> result.put(action,
-                (count + 1.0) / (observations + (double) counts.size())));
+        counts.forEach((action, count) -> {
+            double smoothedActionCount = count + 1.0;
+            double smoothedTotal = observations + (double) counts.size();
+            double probability = smoothedActionCount / smoothedTotal;
+
+            result.put(action, probability);
+        });
         return Map.copyOf(result);
     }
 
     /** Marginal posterior uncertainty, not a frequentist confidence interval. */
     public Map<ResolvedActionType, Double> getStandardDeviations() {
         Map<ResolvedActionType, Double> result = new EnumMap<>(ResolvedActionType.class);
-        getProbabilities().forEach((action, probability) -> result.put(action,
-                Math.sqrt(probability * (1 - probability)
-                / (observations + (double) counts.size() + 1.0))));
+        getProbabilities().forEach((action, probability) -> {
+            double varianceNumerator = probability * (1 - probability);
+            double smoothedTotal = observations + (double) counts.size();
+            double variance = varianceNumerator / (smoothedTotal + 1.0);
+            double standardDeviation = Math.sqrt(variance);
+
+            result.put(action, standardDeviation);
+        });
         return Map.copyOf(result);
     }
 

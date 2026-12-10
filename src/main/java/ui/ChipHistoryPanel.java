@@ -46,9 +46,12 @@ final class ChipHistoryPanel extends JPanel {
     void render(Optional<ProfileOverview> overview, Localizations messages, String language) {
         List<ChipHistoryEntry> entries = overview.map(ProfileOverview::getHistory)
                 .orElseGet(List::of);
-        history.setModel(new HistoryModel(formatRows(entries, messages, language),
-                COLUMNS.stream().map(key -> messages.text(language, "profile.chips." + key))
-                        .toArray()));
+        Object[][] rows = formatRows(entries, messages, language);
+        Object[] headings = COLUMNS.stream()
+                .map(key -> messages.text(language, "profile.chips." + key))
+                .toArray();
+
+        history.setModel(new HistoryModel(rows, headings));
     }
 
     void renderSummary(Optional<ProfileOverview> overview, Optional<TableFunds> table,

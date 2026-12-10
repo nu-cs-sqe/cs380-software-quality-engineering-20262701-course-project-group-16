@@ -211,30 +211,46 @@ final class AccountTable {
         Map<String, HandCompletion.AccountChange> changes = new LinkedHashMap<>();
         Map<String, Long> bots = new LinkedHashMap<>();
         for (Player player : paid.getPlayers()) {
-            String id = player.getId();
-            long starting = startingStacks.get(id);
+            String playerId = player.getId();
+            long startingStack = startingStacks.get(playerId);
             if (player.getType() == PlayerType.BOT) {
-                bots.put(id, Math.subtractExact(player.getChipStack(), starting));
+                long botNetChange = Math.subtractExact(player.getChipStack(), startingStack);
+                bots.put(playerId, botNetChange);
             } else {
-                String account = accounts.get(id);
-                changes.put(account, new HandCompletion.AccountChange(account,
-                        balances.get(account), starting, player.getChipStack(),
-                        statistics.get(id)));
+                String accountId = accounts.get(playerId);
+                long balanceBeforeHand = balances.get(accountId);
+                HandCompletion.AccountChange change = new HandCompletion.AccountChange(
+                        accountId, balanceBeforeHand, startingStack, player.getChipStack(),
+                        statistics.get(playerId));
+                changes.put(accountId, change);
             }
         }
         return new HandCompletion(sessionId, paid.getHandId(), changes, bots);
     }
 
     AccountTable afterPayment(HandCompletion hand, Settlement paid) {
-        Map<String, Long> nextBalances = new LinkedHashMap<>(balances);
-        Map<String, Long> nextNet = new LinkedHashMap<>(netChanges);
-        hand.getAccounts().forEach((id, change) -> {
-            nextBalances.put(id, change.getBalanceAfter());
-            nextNet.put(id, Math.addExact(nextNet.getOrDefault(id, 0L), change.getNetChange()));
+        Map<String, Long> balancesAfterHand = new LinkedHashMap<>(balances);
+        Map<String, Long> sessionNetByAccount = new LinkedHashMap<>(netChanges);
+
+        hand.getAccounts().forEach((accountId, change) -> {
+            long balanceAfterPayment = change.getBalanceAfter();
+            balancesAfterHand.put(accountId, balanceAfterPayment);
+
+            long previousSessionNet = sessionNetByAccount.getOrDefault(accountId, 0L);
+            long handNetChange = change.getNetChange();
+            long updatedSessionNet = Math.addExact(previousSessionNet, handNetChange);
+
+            sessionNetByAccount.put(accountId, updatedSessionNet);
         });
-        AccountTable next = new AccountTable(store, sessionId, accounts, nextBalances,
-                nextNet, paid.getState());
-        return next;
+
+        GameState paidState = paid.getState();
+        return new AccountTable(
+                store,
+                sessionId,
+                accounts,
+                balancesAfterHand,
+                sessionNetByAccount,
+                paidState);
     }
 
     void save(HandCompletion hand) {

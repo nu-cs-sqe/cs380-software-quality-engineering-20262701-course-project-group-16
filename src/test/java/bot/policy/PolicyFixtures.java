@@ -8,7 +8,9 @@ import java.util.stream.Collectors;
 final class PolicyFixtures {
     private PolicyFixtures() { }
 
-    static Fixture table() { return new Fixture(); }
+    static Fixture table() {
+        return new Fixture();
+    }
 
     static final class Fixture {
         int hero = 3;
@@ -21,7 +23,9 @@ final class PolicyFixtures {
         long[] stacks = {1000, 990, 980, 1000, 1000, 1000};
         PlayerStatus[] statuses = new PlayerStatus[6];
 
-        Fixture() { Arrays.fill(statuses, PlayerStatus.ACTIVE); }
+        Fixture() {
+            Arrays.fill(statuses, PlayerStatus.ACTIVE);
+        }
 
         Fixture street(GamePhase next) {
             phase = next;
@@ -73,7 +77,9 @@ final class PolicyFixtures {
                     : phase == GamePhase.RIVER ? 5 : 0;
         }
 
-        LegalActions legal() { return new BettingEngine().getLegalActions(state()); }
+        LegalActions legal() {
+            return new BettingEngine().getLegalActions(state());
+        }
 
         PolicyRequest request(double equity) {
             return request(equity, Map.of());
