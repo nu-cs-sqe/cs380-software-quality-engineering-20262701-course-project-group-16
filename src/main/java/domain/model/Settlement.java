@@ -1,5 +1,7 @@
 package domain.model;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -11,13 +13,45 @@ public final class Settlement {
     private final Map<String, Long> contestedPayouts;
     private final List<Map<String, Long>> pots;
 
-    Settlement(GameState state, Map<String, Long> payouts, Map<String, Long> refunds,
-            Map<String, Long> contestedPayouts, List<Map<String, Long>> pots) {
+    Settlement(GameState state, Awards awards) {
         this.state = state;
-        this.payouts = Map.copyOf(payouts);
-        this.refunds = Map.copyOf(refunds);
-        this.contestedPayouts = Map.copyOf(contestedPayouts);
-        this.pots = List.copyOf(pots);
+        payouts = Map.copyOf(awards.payouts);
+        refunds = Map.copyOf(awards.refunds);
+        contestedPayouts = Map.copyOf(awards.contestedPayouts);
+        pots = List.copyOf(awards.pots);
+    }
+
+    /** Accumulates individual pot shares and keeps uncalled refunds separate. */
+    static final class Awards {
+        private final Map<String, Long> refunds;
+        private final Map<String, Long> payouts = new LinkedHashMap<>();
+        private final Map<String, Long> contestedPayouts = new LinkedHashMap<>();
+        private final List<Map<String, Long>> pots = new ArrayList<>();
+
+        Awards(PotLayout layout) {
+            refunds = layout.getRefunds();
+            for (String playerId : refunds.keySet()) {
+                payouts.put(playerId, 0L);
+                contestedPayouts.put(playerId, 0L);
+            }
+        }
+
+        void award(PotLayout.Layer layer, Map<String, Long> shares) {
+            pots.add(shares);
+            creditShares(payouts, shares);
+            // Mucking can change a winner while the original pot remains contested.
+            if (layer.getEligiblePlayers().size() > 1) {
+                creditShares(contestedPayouts, shares);
+            }
+        }
+
+        private void creditShares(Map<String, Long> totals, Map<String, Long> shares) {
+            shares.forEach((id, share) -> totals.merge(id, share, Math::addExact));
+        }
+
+        long chipsFor(String playerId) {
+            return Math.addExact(payouts.get(playerId), refunds.get(playerId));
+        }
     }
 
     /** Actual shares by pot, starting with the main pot. Refunds are separate. */

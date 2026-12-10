@@ -11,6 +11,8 @@ import java.util.stream.IntStream;
 public final class RiverOutcomeEvaluator {
     private static final int SECOND_HOLE_INDEX = GameConfig.RIVER_BOARD_SIZE + 1;
 
+    private final PokerHandEvaluator evaluator = new PokerHandEvaluator();
+
     public enum Outcome {
         BOARD_LOCKED_TIE, GUARANTEED_WIN, GUARANTEED_TIE, GUARANTEED_NON_LOSS, GUARANTEED_LOSS,
         UNCERTAIN
@@ -20,33 +22,27 @@ public final class RiverOutcomeEvaluator {
         List<Card> own = requireRiverHolding(board, holeCards);
         List<Card> unseen = Deck.standardCards();
         unseen.removeAll(board);
-        if (isBoardLocked(board, unseen, cancelled)) {
+        RiverSearch search = new RiverSearch(board, cancelled);
+        if (search.isBoardLocked(unseen)) {
             return Outcome.BOARD_LOCKED_TIE;
         }
 
         unseen.removeAll(holeCards);
-        IntSummaryStatistics possible = candidateRanks(board, unseen, cancelled)
-                .summaryStatistics();
-        return classify(PokerHandEvaluator.bestFive(own), possible);
+        IntSummaryStatistics possible = search.candidateRanks(unseen).summaryStatistics();
+        return classify(evaluator.bestFive(own), possible);
     }
 
-    private static boolean isBoardLocked(List<Card> board, List<Card> unseen,
-            BooleanSupplier cancelled) {
-        int boardRank = PokerHandEvaluator.bestFive(board);
-        return candidateRanks(board, unseen, cancelled).noneMatch(rank -> rank > boardRank);
-    }
-
-    private static List<Card> requireRiverHolding(List<Card> board, List<Card> holeCards) {
+    private List<Card> requireRiverHolding(List<Card> board, List<Card> holeCards) {
         if (board.size() != GameConfig.RIVER_BOARD_SIZE) {
             throw new IllegalArgumentException("A river outcome requires a complete board.");
         }
         List<Card> own = new ArrayList<>(board);
         own.addAll(holeCards);
-        PokerHandEvaluator.validate(own);
+        evaluator.validate(own);
         return own;
     }
 
-    static Outcome classify(int ownRank, IntSummaryStatistics opponents) {
+    Outcome classify(int ownRank, IntSummaryStatistics opponents) {
         if (ownRank > opponents.getMax()) {
             return Outcome.GUARANTEED_WIN;
         }
@@ -60,23 +56,41 @@ public final class RiverOutcomeEvaluator {
         return Outcome.UNCERTAIN;
     }
 
-    private static IntStream candidateRanks(List<Card> board, List<Card> available,
-            BooleanSupplier cancelled) {
-        return IntStream.range(0, available.size() - 1)
-                .flatMap(first -> ranksWithFirstCard(board, available, first, cancelled));
-    }
+    /** Enumerates possible opponents for this board, checking cancellation between groups. */
+    private final class RiverSearch {
+        private final List<Card> board;
+        private final BooleanSupplier cancelled;
 
-    private static IntStream ranksWithFirstCard(List<Card> board, List<Card> available, int first,
-            BooleanSupplier cancelled) {
-        if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) {
-            throw new CancellationException("River outcome calculation was cancelled.");
+        private RiverSearch(List<Card> board, BooleanSupplier cancelled) {
+            this.board = board;
+            this.cancelled = cancelled;
         }
-        List<Card> holding = new ArrayList<>(board);
-        holding.add(available.get(first));
-        holding.add(available.get(first + 1));
-        return IntStream.range(first + 1, available.size()).map(second -> {
-            holding.set(SECOND_HOLE_INDEX, available.get(second));
-            return PokerHandEvaluator.bestFive(holding);
-        });
+
+        private boolean isBoardLocked(List<Card> unseen) {
+            int boardRank = evaluator.bestFive(board);
+            return candidateRanks(unseen).noneMatch(rank -> rank > boardRank);
+        }
+
+        private IntStream candidateRanks(List<Card> available) {
+            return IntStream.range(0, available.size() - 1)
+                    .flatMap(first -> ranksWithFirstCard(available, first));
+        }
+
+        private IntStream ranksWithFirstCard(List<Card> available, int first) {
+            requireSearchActive();
+            List<Card> holding = new ArrayList<>(board);
+            holding.add(available.get(first));
+            holding.add(available.get(first + 1));
+            return IntStream.range(first + 1, available.size()).map(second -> {
+                holding.set(SECOND_HOLE_INDEX, available.get(second));
+                return evaluator.bestFive(holding);
+            });
+        }
+
+        private void requireSearchActive() {
+            if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+                throw new CancellationException("River outcome calculation was cancelled.");
+            }
+        }
     }
 }

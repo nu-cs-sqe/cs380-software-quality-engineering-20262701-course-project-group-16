@@ -1,72 +1,73 @@
 package application;
 
-import domain.model.GameConfig;
-import domain.model.Player;
-import domain.model.PlayerType;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalLong;
+import domain.model.*;
+import java.util.*;
 
-/** Numeric headroom for payable winnings and replacement seats, separate from buy-in policy. */
+/** Numeric headroom for payable winnings and replacement seats. */
 final class FundingCapacity {
     private static final long REPLACEMENT_ALLOWANCE =
             BuyInLimits.DEFAULT * (GameConfig.SEAT_COUNT - 1);
 
-    private FundingCapacity() { }
+    private final List<Player> roster;
+    private final TableBalances balances;
+    private final OptionalLong total;
 
-    static boolean accepts(List<Player> roster, Map<String, String> accounts,
-            Map<String, Long> balances) {
-        OptionalLong total = TableRoster.totalChips(roster);
-        return total.isPresent() && total.orElseThrow()
-                <= ceiling(roster, accounts, balances, Optional.empty());
+    FundingCapacity(List<Player> roster, TableBalances balances) {
+        this.roster = List.copyOf(roster);
+        this.balances = balances;
+        this.total = TableRoster.totalChips(this.roster);
     }
 
-    static long maximumAddition(List<Player> fundedRoster,
-            Map<String, String> accountIdsByPlayerId, Map<String, Long> balancesByAccountId,
-            String selectedPlayerId) {
-        OptionalLong total = TableRoster.totalChips(fundedRoster);
+    boolean acceptsRoster() {
+        return total.isPresent() && total.orElseThrow() <= ceilingExcluding(Optional.empty());
+    }
+
+    long maximumAddition(String selectedPlayerId) {
         if (total.isEmpty()) {
             return 0;
         }
-        Player selected = fundedRoster.stream()
-                .filter(player -> player.getId().equals(selectedPlayerId))
+        Player selected = playerWithId(selectedPlayerId);
+        long fundedTotal = total.orElseThrow();
+        if (cannotCoverPotentialWinnings(selected, fundedTotal)) {
+            return 0;
+        }
+        return additionWithinTableLimit(selected, fundedTotal);
+    }
+
+    private long additionWithinTableLimit(Player selected, long fundedTotal) {
+        long tableCeiling = ceilingExcluding(Optional.of(selected.getId()));
+        if (fundedTotal > tableCeiling) {
+            return 0;
+        }
+        long remainingCapacity = tableCeiling - fundedTotal;
+        return Math.min(chipsOutsideTable(selected), remainingCapacity);
+    }
+
+    private boolean cannotCoverPotentialWinnings(Player selected, long fundedTotal) {
+        long otherPlayersChips = fundedTotal - selected.getChipStack();
+        long maximumBalance = ceilingForOutsideChips(otherPlayersChips);
+        return balances.balanceOfPlayer(selected.getId()) > maximumBalance;
+    }
+
+    private Player playerWithId(String playerId) {
+        return roster.stream().filter(player -> player.getId().equals(playerId))
                 .findFirst().orElseThrow();
-        String selectedAccountId = accountIdsByPlayerId.get(selectedPlayerId);
-        long balance = balancesByAccountId.get(selectedAccountId);
-        long fundedTableTotal = total.orElseThrow();
-        long otherPlayersChips = fundedTableTotal - selected.getChipStack();
-        if (balance > Long.MAX_VALUE - otherPlayersChips - REPLACEMENT_ALLOWANCE) {
-            return 0;
-        }
-        long safeTableCeiling = ceiling(fundedRoster, accountIdsByPlayerId,
-                balancesByAccountId, Optional.of(selectedPlayerId));
-        if (fundedTableTotal > safeTableCeiling) {
-            return 0;
-        }
-        long unreservedAccountChips = balance - selected.getChipStack();
-        long tableHeadroom = safeTableCeiling - fundedTableTotal;
-        return Math.min(unreservedAccountChips, tableHeadroom);
+    }
+
+    private long chipsOutsideTable(Player player) {
+        return balances.balanceOfPlayer(player.getId()) - player.getChipStack();
     }
 
     static long ceilingForOutsideChips(long outside) {
         return Long.MAX_VALUE - outside - REPLACEMENT_ALLOWANCE;
     }
 
-    private static long ceiling(List<Player> roster, Map<String, String> accounts,
-            Map<String, Long> balances, Optional<String> selected) {
-        long limit = Long.MAX_VALUE - REPLACEMENT_ALLOWANCE;
-        for (Player player : roster) {
-            if (player.getType() == PlayerType.HUMAN && player.getChipStack() > 0
-                    && selected.filter(player.getId()::equals).isEmpty()) {
-                String accountId = accounts.get(player.getId());
-                long accountBalance = balances.get(accountId);
-                long chipsOutsideTable = accountBalance - player.getChipStack();
-                long accountCeiling = ceilingForOutsideChips(chipsOutsideTable);
-
-                limit = Math.min(limit, accountCeiling);
-            }
-        }
-        return limit;
+    private long ceilingExcluding(Optional<String> excludedPlayerId) {
+        long largestOutsideBalance = roster.stream()
+                .filter(player -> player.getType() == PlayerType.HUMAN)
+                .filter(player -> player.getChipStack() > 0)
+                .filter(player -> excludedPlayerId.filter(player.getId()::equals).isEmpty())
+                .mapToLong(this::chipsOutsideTable).max().orElse(0);
+        return ceilingForOutsideChips(Math.max(0, largestOutsideBalance));
     }
 }

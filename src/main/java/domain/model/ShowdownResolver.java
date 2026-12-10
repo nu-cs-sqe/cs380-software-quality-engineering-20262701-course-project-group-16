@@ -29,27 +29,24 @@ public final class ShowdownResolver {
 
     /** An ordinary showdown muck withdraws the claim, while retaining the betting record. */
     public ShowdownResult resolve(GameState state, Set<String> withdrawn) {
-        requireDecisionFreeHand(state);
         List<PlayerState> eligible = eligibleContenders(state, withdrawn);
         boolean uncontested = eligible.size() == 1;
-        if (!uncontested) {
-            requireShowdownPhase(state);
-        }
         List<String> winnerIds = winners(state, eligible).stream()
                 .map(seat -> seat.getPlayer().getId()).collect(Collectors.toList());
         return new ShowdownResult(state.getHandId(), winnerIds, uncontested);
     }
 
-    private static void requireDecisionFreeHand(GameState state) {
-        if (state.getPhase() == GamePhase.SETUP || state.getPhase() == GamePhase.COMPLETION
-                || !state.getBettingProgress().getPlayersToAct().isEmpty()
-                || !state.getBettingProgress().getPlayersAllowedToRaise().isEmpty()) {
+    private void requireDecisionFreeHand(GameState state) {
+        GamePhase phase = state.getPhase();
+        boolean handInPlay = phase != GamePhase.SETUP && phase != GamePhase.COMPLETION;
+        if (!handInPlay || state.getBettingProgress().hasOpenDecisions()) {
             throw new IllegalStateException(
                     "A result requires a dealt hand with no pending decisions.");
         }
     }
 
-    static List<PlayerState> eligibleContenders(GameState state, Set<String> withdrawn) {
+    List<PlayerState> eligibleContenders(GameState state, Set<String> withdrawn) {
+        requireDecisionFreeHand(state);
         List<PlayerState> eligible = state.getPlayerStates().stream()
                 .filter(PlayerState::isParticipating).collect(Collectors.toList());
         if (!withdrawn.isEmpty()) {
@@ -59,17 +56,20 @@ public final class ShowdownResolver {
         if (eligible.isEmpty()) {
             throw new IllegalStateException("At least one eligible player is required.");
         }
+        if (eligible.size() > 1) {
+            requireShowdownPhase(state);
+        }
         return eligible;
     }
 
-    private static void requireMuckingAllowed(GameState state, List<PlayerState> eligible) {
+    private void requireMuckingAllowed(GameState state, List<PlayerState> eligible) {
         if (state.getPhase() != GamePhase.SHOWDOWN || eligible.stream()
                 .anyMatch(seat -> seat.getStatus() == PlayerStatus.ALL_IN)) {
             throw new IllegalStateException("Only a non-all-in showdown permits mucking.");
         }
     }
 
-    private static void removeWithdrawnHands(List<PlayerState> eligible, Set<String> withdrawn) {
+    private void removeWithdrawnHands(List<PlayerState> eligible, Set<String> withdrawn) {
         int claimantsBeforeWithdrawal = eligible.size();
         eligible.removeIf(seat -> withdrawn.contains(seat.getPlayer().getId()));
         int removedClaimants = claimantsBeforeWithdrawal - eligible.size();
@@ -78,7 +78,7 @@ public final class ShowdownResolver {
         }
     }
 
-    private static void requireShowdownPhase(GameState state) {
+    private void requireShowdownPhase(GameState state) {
         if (state.getPhase() != GamePhase.SHOWDOWN) {
             throw new IllegalStateException("Contested comparison requires the SHOWDOWN phase.");
         }
@@ -102,7 +102,7 @@ public final class ShowdownResolver {
         return winners;
     }
 
-    private static List<Card> holding(GameState state, PlayerState player) {
+    private List<Card> holding(GameState state, PlayerState player) {
         List<Card> cards = new ArrayList<>(state.getCommunityCards());
         cards.addAll(player.getHoleCards());
         return cards;

@@ -1,14 +1,15 @@
 package domain.model;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Calculates betting obligations after one accepted action. */
 final class BettingRound {
+    private final GameState before;
     private final BettingProgress previous;
     private final AcceptedAction action;
     private final long wagerTarget;
@@ -16,28 +17,43 @@ final class BettingRound {
     private final boolean fullWager;
 
     BettingRound(GameState before, AcceptedAction action) {
+        this.before = before;
         this.previous = before.getBettingProgress();
         this.action = action;
-        ResolvedActionType type = action.getType();
-        if (type == ResolvedActionType.BET || type == ResolvedActionType.RAISE) {
-            wagerTarget = action.getRoundContributionAfter();
-            long increase = wagerTarget - previous.getCurrentBet();
-            long minimum = before.minimumFullIncrease();
-            fullWager = increase >= minimum;
-            lastFullRaiseSize = Math.max(increase, minimum);
-        } else {
-            wagerTarget = previous.getCurrentBet();
-            lastFullRaiseSize = previous.getLastFullRaiseSize();
-            fullWager = false;
-        }
+        long current = previous.getCurrentBet();
+        wagerTarget = action.isWager() ? action.getRoundContributionAfter() : current;
+        long increase = wagerTarget - current;
+        long minimum = before.minimumFullIncrease();
+        fullWager = increase >= minimum;
+        lastFullRaiseSize = action.isWager() ? Math.max(increase, minimum)
+                : previous.getLastFullRaiseSize();
     }
 
-    BettingProgress nextProgress(List<PlayerState> players) {
+    RoundState afterAction(List<PlayerState> players, int seat) {
+        BettingProgress progress = nextProgress(players);
+        Set<String> pending = progress.getPlayersToAct();
+        Optional<String> nextActor = before.getCurrentActorId().filter(pending::contains)
+                .or(() -> nextPendingActor(players, pending, seat));
+        return new RoundState(before.getPhase(), nextActor, progress);
+    }
+
+    private Optional<String> nextPendingActor(List<PlayerState> players, Set<String> pending,
+            int seat) {
+        for (int distance = 1; distance <= players.size(); distance++) {
+            PlayerState candidate = players.get((seat + distance) % players.size());
+            if (pending.contains(candidate.getPlayerId())) {
+                return Optional.of(candidate.getPlayerId());
+            }
+        }
+        return Optional.empty();
+    }
+
+    private BettingProgress nextProgress(List<PlayerState> players) {
         List<PlayerState> active = players.stream().filter(PlayerState::canAct)
                 .collect(Collectors.toList());
         Map<String, Long> decisions = lastDecisionTargets(active);
         List<PlayerState> opponents = active.stream()
-                .filter(player -> !player.getPlayer().getId().equals(action.getPlayerId()))
+                .filter(player -> !player.getPlayerId().equals(action.getPlayerId()))
                 .collect(Collectors.toList());
         if (active.size() < 2) {
             return progressWithoutRaiseOpponent(players, opponents, decisions);
@@ -49,40 +65,32 @@ final class BettingRound {
     }
 
     private Map<String, Long> lastDecisionTargets(List<PlayerState> active) {
-        Map<String, Long> targets = new HashMap<>();
-        for (PlayerState player : active) {
-            String id = player.getPlayer().getId();
-            if (id.equals(action.getPlayerId())) {
-                targets.put(id, action.getRoundContributionAfter());
-            } else if (previous.getLastDecisionTargets().containsKey(id)) {
-                targets.put(id, previous.getLastDecisionTargets().get(id));
-            }
-        }
+        Map<String, Long> targets = new HashMap<>(previous.getLastDecisionTargets());
+        targets.put(action.getPlayerId(), action.getRoundContributionAfter());
+        Set<String> activeIds = active.stream().map(PlayerState::getPlayerId)
+                .collect(Collectors.toSet());
+        targets.keySet().retainAll(activeIds);
         return targets;
     }
 
     private Set<String> playersToAct(List<PlayerState> opponents) {
-        Set<String> pending = new HashSet<>();
-        for (PlayerState player : opponents) {
-            String id = player.getPlayer().getId();
-            if (previous.getPlayersToAct().contains(id)
-                    || player.getRoundContribution() < wagerTarget) {
-                pending.add(id);
-            }
-        }
-        return pending;
+        return opponents.stream().filter(this::needsDecision)
+                .map(PlayerState::getPlayerId).collect(Collectors.toSet());
+    }
+
+    private boolean needsDecision(PlayerState player) {
+        return previous.getPlayersToAct().contains(player.getPlayerId())
+                || player.getRoundContribution() < wagerTarget;
     }
 
     private Set<String> playersAllowedToRaise(List<PlayerState> opponents) {
-        Set<String> rights = new HashSet<>();
-        for (PlayerState player : opponents) {
-            String id = player.getPlayer().getId();
-            if (fullWager || previous.getPlayersAllowedToRaise().contains(id)
-                    || cumulativeRaisesReopenFor(id)) {
-                rights.add(id);
-            }
-        }
-        return rights;
+        return opponents.stream().map(PlayerState::getPlayerId)
+                .filter(this::canRaise).collect(Collectors.toSet());
+    }
+
+    private boolean canRaise(String id) {
+        return fullWager || previous.getPlayersAllowedToRaise().contains(id)
+                || cumulativeRaisesReopenFor(id);
     }
 
     private boolean cumulativeRaisesReopenFor(String id) {
@@ -99,7 +107,7 @@ final class BettingRound {
                 .mapToLong(PlayerState::getRoundContribution).max().orElse(0);
         Set<String> pending = opponents.stream()
                 .filter(player -> player.getRoundContribution() < liveBet)
-                .map(player -> player.getPlayer().getId())
+                .map(PlayerState::getPlayerId)
                 .collect(Collectors.toSet());
         return new BettingProgress(highestContribution, lastFullRaiseSize, pending,
                 Set.of(), decisions);

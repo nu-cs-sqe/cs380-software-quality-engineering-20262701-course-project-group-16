@@ -23,22 +23,26 @@ final class SqliteChipLedger {
     private static final String RECORD_CHIP_CHANGE = SqlSource.read("settlement/record-change");
     private static final String READ_HAND_HISTORY = SqlSource.read("settlement/history");
 
-    private SqliteChipLedger() { }
+    private final Connection connection;
 
-    static void createTables(Connection connection) throws SQLException {
+    SqliteChipLedger(Connection connection) {
+        this.connection = connection;
+    }
+
+    void createTables() throws SQLException {
         try (Statement schema = connection.createStatement()) {
             schema.executeUpdate(CREATE_SETTLED_HANDS);
             schema.executeUpdate(CREATE_CHIP_HISTORY);
         }
     }
 
-    static void upgradeReceipts(Connection connection) throws SQLException {
+    void upgradeReceipts() throws SQLException {
         try (Statement schema = connection.createStatement()) {
             schema.executeUpdate(ADD_RECEIPT);
         }
     }
 
-    static boolean recordHand(Connection connection, HandCompletion hand, Instant timestamp)
+    boolean recordHand(HandCompletion hand, Instant timestamp)
             throws SQLException, IOException {
         String receipt = HandReceipt.encode(hand);
         try (PreparedStatement insert = connection.prepareStatement(RECORD_HAND)) {
@@ -50,11 +54,11 @@ final class SqliteChipLedger {
                 return true;
             }
         }
-        requireIdenticalRetry(connection, hand.getHandId(), receipt);
+        requireIdenticalRetry(hand.getHandId(), receipt);
         return false;
     }
 
-    private static void requireIdenticalRetry(Connection connection, String handId, String receipt)
+    private void requireIdenticalRetry(String handId, String receipt)
             throws SQLException, IOException {
         try (PreparedStatement query = connection.prepareStatement(FIND_RECEIPT)) {
             query.setString(1, handId);
@@ -69,7 +73,7 @@ final class SqliteChipLedger {
         }
     }
 
-    static void recordChange(Connection connection, String profileId, String handId, long change,
+    void recordChange(String profileId, String handId, long change,
             long balance) throws SQLException {
         try (PreparedStatement insert = connection.prepareStatement(RECORD_CHIP_CHANGE)) {
             insert.setString(1, profileId);
@@ -81,7 +85,7 @@ final class SqliteChipLedger {
         }
     }
 
-    static List<ChipHistoryEntry> readHistory(Connection connection, String profileId)
+    List<ChipHistoryEntry> readHistory(String profileId)
             throws SQLException {
         List<ChipHistoryEntry> entries = new ArrayList<>();
         try (PreparedStatement query = connection.prepareStatement(READ_HAND_HISTORY)) {
@@ -95,7 +99,7 @@ final class SqliteChipLedger {
         return entries;
     }
 
-    private static ChipHistoryEntry readEntry(ResultSet row) throws SQLException {
+    private ChipHistoryEntry readEntry(ResultSet row) throws SQLException {
         String eventType = SqliteProfileRepository.requiredText(row, "event_type");
         if (!eventType.equals(ChipHistoryEntry.Type.HAND_SETTLEMENT.name())) {
             throw new SQLException("Invalid event type in hand history.");
@@ -107,7 +111,8 @@ final class SqliteChipLedger {
         long handNetChange = row.getLong("chip_change");
         long balanceAfterHand = row.getLong("balance");
         long sessionNetAfterHand = row.getLong("session_net");
-        return new ChipHistoryEntry(handId, sessionId, settledAt, handNetChange,
-                balanceAfterHand, sessionNetAfterHand);
+        ChipHistoryEntry.SettledHand hand =
+                new ChipHistoryEntry.SettledHand(handId, sessionId, sessionNetAfterHand);
+        return new ChipHistoryEntry(settledAt, handNetChange, balanceAfterHand, hand);
     }
 }

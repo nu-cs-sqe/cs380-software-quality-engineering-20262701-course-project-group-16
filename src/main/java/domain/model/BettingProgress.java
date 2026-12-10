@@ -28,31 +28,48 @@ public final class BettingProgress {
      */
     public BettingProgress(long currentBet, long lastFullRaiseSize,
             Set<String> pending, Set<String> raise, Map<String, Long> lastDecisionTargets) {
-        if (currentBet < 0 || lastFullRaiseSize <= 0) {
-            throw new IllegalArgumentException(
-                "Current bet must be nonnegative and full raise size positive.");
-        }
         this.currentBet = currentBet;
         this.lastFullRaiseSize = lastFullRaiseSize;
+        validateWagerAmounts();
         this.playersToAct = copyIds(pending);
         this.playersAllowedToRaise = copyIds(raise);
-        validateDecisionTargets(lastDecisionTargets, currentBet);
         this.lastDecisionTargets = Map.copyOf(lastDecisionTargets);
+        validateDecisionTargets();
     }
 
-    private static Set<String> copyIds(Set<String> ids) {
+    private void validateWagerAmounts() {
+        if (currentBet < 0 || lastFullRaiseSize <= 0) {
+            throw new IllegalArgumentException(
+                    "Current bet must be nonnegative and full raise size positive.");
+        }
+    }
+
+    boolean hasOpenDecisions() {
+        return !playersToAct.isEmpty() || !playersAllowedToRaise.isEmpty();
+    }
+
+    boolean onlyActivePlayersHaveDecisions(Set<String> active) {
+        return active.containsAll(playersToAct) && active.containsAll(playersAllowedToRaise)
+                && active.containsAll(lastDecisionTargets.keySet());
+    }
+
+    private Set<String> copyIds(Set<String> ids) {
         if (ids.stream().anyMatch(String::isBlank)) {
             throw new IllegalArgumentException("Bookkeeping requires nonblank player IDs.");
         }
         return Set.copyOf(ids);
     }
 
-    private static void validateDecisionTargets(Map<String, Long> targets, long current) {
-        if (targets.entrySet().stream().anyMatch(entry ->
-                entry.getKey().isBlank() || entry.getValue() < 0 || entry.getValue() > current)) {
+    private void validateDecisionTargets() {
+        if (lastDecisionTargets.entrySet().stream().anyMatch(this::invalidDecisionTarget)) {
             throw new IllegalArgumentException(
                     "Decision levels must name players and fit the round.");
         }
+    }
+
+    private boolean invalidDecisionTarget(Map.Entry<String, Long> decision) {
+        long target = decision.getValue();
+        return decision.getKey().isBlank() || target < 0 || target > currentBet;
     }
 
     public Map<String, Long> getLastDecisionTargets() { return lastDecisionTargets; }

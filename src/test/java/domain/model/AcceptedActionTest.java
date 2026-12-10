@@ -1,5 +1,6 @@
 package domain.model;
 
+import domain.model.StatsAction.Outcome;
 import static domain.model.HandParticipation.FLOP_WITHOUT_SHOWDOWN;
 import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,8 +14,18 @@ class AcceptedActionTest {
 
     private static AcceptedAction event(String hand, String player, BettingStreet street,
             ResolvedActionType type, long chips, long after, boolean allIn, StatsContext context) {
-        return new AcceptedAction(hand, player, street, type, chips, after, allIn, context);
-            }
+        StatsAction observed = new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(street, type, chips), context);
+        return new AcceptedAction(hand, player, observed, after, allIn);
+    }
+
+    @Test
+    void rejectedObservationCannotCreateAnAcceptedAction() {
+        StatsAction rejected = new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.CHECK, 0), none());
+        assertThrows(IllegalArgumentException.class,
+                () -> new AcceptedAction("hand", "player", rejected, 0, false));
+    }
 
     @Test
     void AA_01() {

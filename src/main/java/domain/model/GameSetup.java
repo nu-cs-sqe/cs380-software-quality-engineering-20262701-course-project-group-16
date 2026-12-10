@@ -33,15 +33,15 @@ public final class GameSetup {
         SeatOrder seats = new SeatOrder(createPlayers(matchId, humanSeats));
         int dealer = dealerRandom.nextInt(config.getSeatCount());
         HandPositions positions = seats.positionsFor(dealer);
-        List<PlayerState> players = postBlinds(seats, positions, config);
+        List<PlayerState> players = positions.postBlinds(seats, config);
         int actorSeat = seats.firstPreflopActor(dealer).orElseThrow();
         BettingProgress betting = initialBettingProgress(players);
-        return GameState.create(config, matchId + ":hand:1", GamePhase.SETUP, players, positions,
-                Optional.of(players.get(actorSeat).getPlayer().getId()),
-                List.of(), List.of(), betting);
+        HandContext hand = new HandContext(config, matchId + ":hand:1", positions);
+        return new GameState(hand, players, Optional.of(players.get(actorSeat).getPlayer().getId()),
+                betting);
     }
 
-    private static void requireHumanCount(int humanCount) {
+    private void requireHumanCount(int humanCount) {
         if (humanCount < 1 || humanCount > GameConfig.SEAT_COUNT) {
             throw new IllegalArgumentException("Human count must be between one and six.");
         }
@@ -62,18 +62,5 @@ public final class GameSetup {
             players.add(new PlayerState(player, PlayerStatus.ACTIVE, List.of(), 0, 0));
         }
         return players;
-    }
-
-    /** Posts the two opening blinds and returns the players in physical seat order. */
-    public static List<PlayerState> postBlinds(SeatOrder seats, HandPositions positions,
-            GameConfig config) {
-        List<PlayerState> players = new ArrayList<>(seats.playersBySeat());
-        postBlind(players, positions.getSmallBlindSeat(), config.getSmallBlind());
-        postBlind(players, positions.getBigBlindSeat(), config.getBigBlind());
-        return List.copyOf(players);
-    }
-
-    private static void postBlind(List<PlayerState> players, int seat, long blind) {
-        players.set(seat, PlayerState.postingBlind(players.get(seat).getPlayer(), blind));
     }
 }

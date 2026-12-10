@@ -1,5 +1,8 @@
 package application;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import domain.model.BettingProgress;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
@@ -9,6 +12,7 @@ import domain.model.Player;
 import domain.model.PlayerState;
 import domain.model.PlayerStatus;
 import domain.model.PlayerType;
+import domain.model.RoundState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -101,8 +105,12 @@ class GameInitializerTest {
             Player player = new Player(id + seat, seat, PlayerType.HUMAN, 1000);
             players.add(new PlayerState(player, PlayerStatus.ACTIVE, List.of(), 0, 0));
         }
-        return GameState.create(new GameConfig(), id, GamePhase.SETUP, players,
-                new HandPositions(0, 1, 2), java.util.Optional.of(id + "0"), List.of(), List.of(),
-                new BettingProgress(0, 20, Set.of(id + "0"), Set.of(id + "0")));
+        return new GameState(
+                new HandContext(new GameConfig(), id, new HandPositions(0, 1, 2)),
+                players,
+                new BoardState(List.of(), List.of()),
+                new RoundState(GamePhase.SETUP, java.util.Optional.of(id + "0"),
+                        new BettingProgress(0, 20, Set.of(id + "0"), Set.of(id + "0"))),
+                new BettingHistory());
     }
 }

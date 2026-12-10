@@ -121,9 +121,11 @@ class BotWorkerTest {
         assertEquals(List.of(BotFailure.FAILED, BotFailure.FAILED), harness.errors);
         List<Runnable> owner = new ArrayList<>();
         List<BotFailure> errors = new ArrayList<>();
-        BotWorker rejected = new BotWorker((turn, stop) -> action(turn), command -> {
+        BotWorker.Dispatch dispatch = new BotWorker.Dispatch(command -> {
             throw new RejectedExecutionException("closed scheduler");
-        }, () -> { }, owner::add, () -> 0, 10);
+        }, () -> { }, owner::add);
+        BotWorker rejected = new BotWorker((turn, stop) -> action(turn), dispatch,
+                new DecisionBudget(() -> 0, 10));
         rejected.start(turn(), ignored -> fail("No accepted computation"), errors::add);
         assertTrue(errors.isEmpty());
         owner.remove(0).run();
@@ -158,9 +160,10 @@ class BotWorkerTest {
     @Test
     void bw09ClosedOwnerDropsLateCallbacksWithoutTreatingAnActiveRejectionAsSuccess() {
         List<Runnable> jobs = new ArrayList<>();
-        BotWorker worker = new BotWorker((turn, stop) -> action(turn), jobs::add, () -> { },
-                command -> { throw new RejectedExecutionException("Owner stopped"); },
-                () -> 0, 10);
+        BotWorker.Dispatch dispatch = new BotWorker.Dispatch(jobs::add, () -> { },
+                command -> { throw new RejectedExecutionException("Owner stopped"); });
+        BotWorker worker = new BotWorker((turn, stop) -> action(turn), dispatch,
+                new DecisionBudget(() -> 0, 10));
         BotTurn turn = turn();
         worker.start(turn, ignored -> fail("No action was published"),
                 ignored -> fail("No failure was published"));
@@ -214,8 +217,9 @@ class BotWorkerTest {
         int computations;
 
         Harness(long budget) {
-            worker = new BotWorker(this::compute, jobs::add, stops::incrementAndGet,
-                    owner::add, clock::get, budget);
+            BotWorker.Dispatch dispatch = new BotWorker.Dispatch(jobs::add,
+                    stops::incrementAndGet, owner::add);
+            worker = new BotWorker(this::compute, dispatch, new DecisionBudget(clock::get, budget));
         }
 
         private ActionRequest compute(BotTurn turn, java.util.function.BooleanSupplier stop) {

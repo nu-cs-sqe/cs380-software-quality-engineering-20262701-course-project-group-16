@@ -11,12 +11,12 @@ public final class PreparedSettlement {
     private final long nextRevision;
     private volatile boolean saved;
 
-    PreparedSettlement(Settlement paid, MatchStatistics completed,
-            AccountTable paidTable, HandCompletion completion, long nextRevision) {
-        this.paid = paid;
-        this.completed = completed;
-        this.paidTable = paidTable;
-        this.completion = completion;
+    PreparedSettlement(HandPayment payment, MatchStatistics totals, AccountTable table,
+            long nextRevision) {
+        paid = payment.paid();
+        completion = payment.completionFor(table);
+        paidTable = table.afterPayment(completion, paid);
+        completed = payment.addTo(totals);
         this.nextRevision = nextRevision;
     }
 

@@ -1,5 +1,7 @@
 # BotWorker BVA
 
+The worker takes a decision function, a dispatcher and a decision budget. BW04 and BW06 exercise the budget through the worker with a controlled clock.
+
 The owner serializes lifecycle calls. A bounded single background worker receives
 immutable input; callbacks are dispatched to the owner and gated by job identity.
 
@@ -15,13 +17,14 @@ immutable input; callbacks are dispatched to the owner and gated by job identity
 | BW07 | daemonThread | Thread creation without starting it | Named idle daemon | Implemented, GREEN |
 
 BG01–03 in BotBackgroundIntegrationTest additionally exercise a real background
-thread, Swing callback dispatch, bounded replacement queue and three live bot
+thread, owner-executor callback dispatch (historically Swing), bounded replacement queue and three live bot
 turns followed by a private human handoff.
 
 Cases map to BotWorkerTest. Timing-sensitive production behavior also has separate
 real-thread integration checks; unit tests use a controllable clock, not sleeps.
 
-Style follow-up: constructor budget validation is delegated to requirePositiveDecisionBudget;
+The original style follow-up delegated validation to `requirePositiveDecisionBudget`.
+`DecisionBudget` now owns that validation and starts a timer when each decision is queued.
 BW06 still covers -1/0/1 without adding programmer-null cases. BG03 now seeds
 real simulation/policy randomness. Its test driver allows at most two explicit
 retries after TIMED_OUT on a busy machine; other failures fail immediately.

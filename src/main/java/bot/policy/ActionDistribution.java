@@ -24,7 +24,7 @@ public final class ActionDistribution {
         this.target = target;
     }
 
-    private static void requireIdentityAndWeights(String id, Map<ActionType, Double> weights) {
+    private void requireIdentityAndWeights(String id, Map<ActionType, Double> weights) {
         if (id.isBlank() || weights.isEmpty()
                 || weights.values().stream().anyMatch(value -> !Double.isFinite(value)
                 || value <= 0)) {
@@ -33,7 +33,7 @@ public final class ActionDistribution {
         }
     }
 
-    private static void requireTarget(Map<ActionType, Double> weights, OptionalLong target) {
+    private void requireTarget(Map<ActionType, Double> weights, OptionalLong target) {
         boolean bet = weights.containsKey(ActionType.BET);
         boolean raise = weights.containsKey(ActionType.RAISE);
         if ((bet && raise) || (bet || raise) != target.isPresent()
@@ -42,7 +42,7 @@ public final class ActionDistribution {
         }
     }
 
-    private static Map<ActionType, Double> normalize(Map<ActionType, Double> weights) {
+    private Map<ActionType, Double> normalize(Map<ActionType, Double> weights) {
         double total = weights.values().stream().mapToDouble(Double::doubleValue).sum();
         Map<ActionType, Double> result = new EnumMap<>(ActionType.class);
         weights.forEach((type, weight) -> result.put(type, weight / total));

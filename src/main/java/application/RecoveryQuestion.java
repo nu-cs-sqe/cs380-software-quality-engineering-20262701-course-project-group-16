@@ -26,5 +26,12 @@ public final class RecoveryQuestion {
     }
 
     public String getId() { return id; }
+    boolean acceptsAnswer(int choice) {
+        if (choice < 0 || choice >= CHOICES) {
+            throw new IllegalArgumentException("Choose a listed answer.");
+        }
+        return choice == correctChoice;
+    }
+
     int correctChoice() { return correctChoice; }
 }

@@ -35,13 +35,13 @@ public final class PublicDecision {
         this.origin = origin;
     }
 
-    private static void requireFields(String match, long sequence) {
+    private void requireFields(String match, long sequence) {
         if (match.isBlank() || sequence < 1) {
             throw new IllegalArgumentException("Match, sequence and accepted origin are required.");
         }
     }
 
-    private static void requireChoice(AcceptedAction action, Optional<DecisionContext> supplied,
+    private void requireChoice(AcceptedAction action, Optional<DecisionContext> supplied,
             DecisionOrigin origin) {
         if (origin == DecisionOrigin.DEPARTURE && action.getType() != ResolvedActionType.FOLD) {
             throw new IllegalArgumentException("An automatic departure event must be a fold.");
@@ -58,7 +58,7 @@ public final class PublicDecision {
         requireOpportunities(action.getStatsContext(), context);
     }
 
-    private static void requireOpportunities(StatsContext stats, DecisionContext context) {
+    private void requireOpportunities(StatsContext stats, DecisionContext context) {
         if ((stats.hasThreeBetOpportunity()
                 && !context.getLegalActions().contains(ResolvedActionType.RAISE))
                 || (stats.hasFlopCBetOpportunity()
@@ -68,7 +68,7 @@ public final class PublicDecision {
         }
     }
 
-    private static boolean isStrategic(AcceptedAction action, DecisionOrigin origin) {
+    private boolean isStrategic(AcceptedAction action, DecisionOrigin origin) {
         return origin == DecisionOrigin.PLAYER_CHOICE
                 && action.getType() != ResolvedActionType.FORCED_POST;
     }

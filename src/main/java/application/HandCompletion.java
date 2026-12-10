@@ -23,21 +23,32 @@ public final class HandCompletion {
     public Map<String, AccountChange> getAccounts() { return accounts; }
     public Map<String, Long> getBotChanges() { return botChanges; }
 
-    /** Starting stack includes blinds. Net change includes awards and uncalled refunds. */
+    /** Starting stack includes blinds. The ending stack includes awards and uncalled refunds. */
+    static final class StackChange {
+        private final long starting;
+        private final long ending;
+
+        StackChange(long starting, long ending) {
+            this.starting = starting;
+            this.ending = ending;
+        }
+
+        long netChange() { return Math.subtractExact(ending, starting); }
+    }
+
+    /** Account balance and statistics associated with a human player's stack change. */
     public static final class AccountChange {
         private final String accountId;
         private final long balanceBefore;
-        private final long startingStack;
-        private final long endingStack;
+        private final StackChange stacks;
         private final long balanceAfter;
         private final CompletedStatistics statistics;
 
-        AccountChange(String accountId, long balanceBefore, long startingStack,
-                long endingStack, CompletedStatistics statistics) {
+        AccountChange(String accountId, long balanceBefore, StackChange stacks,
+                CompletedStatistics statistics) {
             this.accountId = accountId;
             this.balanceBefore = balanceBefore;
-            this.startingStack = startingStack;
-            this.endingStack = endingStack;
+            this.stacks = stacks;
             this.statistics = statistics;
             long handNetChange = getNetChange();
             this.balanceAfter = Math.addExact(balanceBefore, handNetChange);
@@ -45,9 +56,9 @@ public final class HandCompletion {
 
         public String getAccountId() { return accountId; }
         public long getBalanceBefore() { return balanceBefore; }
-        public long getStartingStack() { return startingStack; }
-        public long getEndingStack() { return endingStack; }
-        public long getNetChange() { return Math.subtractExact(endingStack, startingStack); }
+        public long getStartingStack() { return stacks.starting; }
+        public long getEndingStack() { return stacks.ending; }
+        public long getNetChange() { return stacks.netChange(); }
         public long getBalanceAfter() { return balanceAfter; }
         public CompletedStatistics getStatistics() { return statistics; }
     }

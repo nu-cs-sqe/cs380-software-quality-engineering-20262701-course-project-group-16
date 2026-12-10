@@ -11,37 +11,56 @@ public final class AcceptedAction {
     private final boolean becameAllIn;
     private final StatsAction observation;
 
-    /**
-     * @param chipsAdded actual new chips, never the requested raise-to total
-     * @param roundContributionAfter resulting total contribution for this betting round
-     * @throws IllegalArgumentException for missing fields or inconsistent action information
-     */
-    public AcceptedAction(String handId, String playerId, BettingStreet street,
-            ResolvedActionType type, long chipsAdded, long roundContributionAfter,
-            boolean becameAllIn, StatsContext context) {
-        requireIdentity(handId, playerId);
-        requireContributionResult(type, chipsAdded, roundContributionAfter, becameAllIn);
-        this.observation = new StatsAction(true, street, type, chipsAdded, context);
+    /** The round total includes the chips added by this observation. */
+    public AcceptedAction(String handId, String playerId, StatsAction observation,
+            long roundContributionAfter, boolean becameAllIn) {
         this.handId = handId;
         this.playerId = playerId;
+        this.observation = observation;
         this.roundContributionAfter = roundContributionAfter;
         this.becameAllIn = becameAllIn;
+        requireIdentity();
+        requireContributionResult();
     }
 
-    private static void requireIdentity(String handId, String playerId) {
+    private void requireIdentity() {
         if (handId.isBlank() || playerId.isBlank()) {
             throw new IllegalArgumentException("Hand and player IDs are required.");
         }
     }
 
-    private static void requireContributionResult(ResolvedActionType type, long chipsAdded,
-            long roundContributionAfter, boolean becameAllIn) {
-        if (roundContributionAfter < 0 || chipsAdded > roundContributionAfter
-                || (becameAllIn && (type == ResolvedActionType.CHECK
-                || type == ResolvedActionType.FOLD))) {
-            throw new IllegalArgumentException(
-                    "Inconsistent resulting contribution or all-in flag.");
+    private void requireContributionResult() {
+        if (!observation.isAccepted()) {
+            throw new IllegalArgumentException("Cannot apply a rejected observation.");
         }
+        if (roundContributionAfter < observation.getChipsAdded()) {
+            throw new IllegalArgumentException("Round contribution must include the added chips.");
+        }
+        if (becameAllIn && observation.getChipsAdded() == 0) {
+            throw new IllegalArgumentException("Going all-in requires committing chips.");
+        }
+    }
+
+    boolean isWager() {
+        return getType() == ResolvedActionType.BET || getType() == ResolvedActionType.RAISE;
+    }
+
+    public boolean isRiverWager() {
+        return getStreet() == BettingStreet.RIVER && isWager();
+    }
+
+    public boolean isPreflopFold() {
+        return getStreet() == BettingStreet.PREFLOP && getType() == ResolvedActionType.FOLD;
+    }
+
+    boolean isPreflopRaise() {
+        return observation.isPreflopRaise();
+    }
+
+    boolean isFlopContinuationBet() {
+        return getStreet() == BettingStreet.FLOP
+                && getType() == ResolvedActionType.BET
+                && getStatsContext().hasFlopCBetOpportunity();
     }
 
     public String getHandId() { return handId; }

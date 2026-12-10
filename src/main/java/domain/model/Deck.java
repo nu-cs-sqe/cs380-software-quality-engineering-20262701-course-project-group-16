@@ -22,7 +22,8 @@ public final class Deck {
         this.cards = standardCards();
     }
 
-    static List<Card> standardCards() {
+    /** Returns a fresh, ordered list of all physical cards. */
+    public static List<Card> standardCards() {
         List<Card> cards = new ArrayList<>();
         for (Suit suit : Suit.values()) {
             for (Rank rank : Rank.values()) {

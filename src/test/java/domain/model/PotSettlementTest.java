@@ -117,10 +117,13 @@ class PotSettlementTest {
                     PlayerStatus.ALL_IN, cards.subList(5 + seat * 2, 7 + seat * 2),
                     0, starting));
         }
-        GameState before = GameState.create(config, "large", GamePhase.SHOWDOWN, players,
-                new HandPositions(0, 1, 2), java.util.Optional.empty(), cards.subList(0, 5),
-                    List.of(),
-                new BettingProgress(0, 2, Set.of(), Set.of()));
+        GameState before = new GameState(
+                new HandContext(config, "large", new HandPositions(0, 1, 2)),
+                players,
+                new BoardState(cards.subList(0, 5), List.of()),
+                new RoundState(GamePhase.SHOWDOWN, java.util.Optional.empty(),
+                        new BettingProgress(0, 2, Set.of(), Set.of())),
+                new BettingHistory());
         Settlement paid = new PotSettlement((a, b) -> 0).settle(before);
         assertEquals(starting * 6, paid.getState().getTotalChips());
         assertTrue(paid.getState().getPlayers().stream()
@@ -185,10 +188,14 @@ class PotSettlementTest {
         for (int kind = 0; kind < 3; kind++) {
             Set<String> pending = kind == 0 ? Set.of("p0") : Set.of();
             Set<String> raising = kind == 1 ? Set.of("p0") : Set.of();
-            GameState invalid = GameState.create(base.getConfig(), "early", GamePhase.PREFLOP,
-                    base.getPlayerStates(), base.getPositions(),
-                        kind == 0 ? java.util.Optional.of("p0") : java.util.Optional.empty(),
-                    List.of(), List.of(), new BettingProgress(0, 20, pending, raising));
+            GameState invalid = new GameState(
+                    new HandContext(base.getConfig(), "early", base.getPositions()),
+                    base.getPlayerStates(),
+                    new BoardState(List.of(), List.of()),
+                    new RoundState(GamePhase.PREFLOP,
+                            kind == 0 ? java.util.Optional.of("p0") : java.util.Optional.empty(),
+                            new BettingProgress(0, 20, pending, raising)),
+                    new BettingHistory());
             assertThrows(IllegalStateException.class, () -> service.settle(invalid));
         }
         assertThrows(IllegalStateException.class,
@@ -205,11 +212,14 @@ class PotSettlementTest {
     }
 
     private static GameState withDealer(GameState state, int dealer) {
-        return GameState.create(state.getConfig(), state.getHandId(), state.getPhase(),
+        return new GameState(
+                new HandContext(state.getConfig(), state.getHandId(),
+                        new SeatOrder(state.getPlayerStates()).positionsFor(dealer)),
                 state.getPlayerStates(),
-                    new SeatOrder(state.getPlayerStates()).positionsFor(dealer),
-                java.util.Optional.empty(), state.getCommunityCards(), List.of(),
-                    state.getBettingProgress());
+                new BoardState(state.getCommunityCards(), List.of()),
+                new RoundState(state.getPhase(), java.util.Optional.empty(),
+                        state.getBettingProgress()),
+                new BettingHistory());
     }
 
     static GameState table(long[] contributions, Set<Integer> live) {
@@ -224,9 +234,12 @@ class PotSettlementTest {
             PlayerState dealt = new PlayerState(player, status, holeCards, 0, contributions[seat]);
             players.add(dealt);
         }
-        return GameState.create(new GameConfig(), "hand", GamePhase.SHOWDOWN, players,
-                new SeatOrder(players).positionsFor(0), java.util.Optional.empty(),
-                    cards.subList(0, 5), List.of(),
-                new BettingProgress(0, 20, Set.of(), Set.of()));
+        return new GameState(
+                new HandContext(new GameConfig(), "hand", new SeatOrder(players).positionsFor(0)),
+                players,
+                new BoardState(cards.subList(0, 5), List.of()),
+                new RoundState(GamePhase.SHOWDOWN, java.util.Optional.empty(),
+                        new BettingProgress(0, 20, Set.of(), Set.of())),
+                new BettingHistory());
     }
 }

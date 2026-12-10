@@ -1,19 +1,7 @@
 package application;
 
-import domain.model.AcceptedAction;
-import domain.model.CompletedStatistics;
-import domain.model.BettingStreet;
-import domain.model.GameState;
-import domain.model.HandParticipation;
-import domain.model.PlayStats;
-import domain.model.Player;
-import domain.model.PlayerState;
-import domain.model.ResolvedActionType;
-import domain.model.Settlement;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import domain.model.*;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /** Completed match totals. Each update prepares independent collectors before publication. */
@@ -24,12 +12,12 @@ final class MatchStatistics {
         this.players = Map.copyOf(players);
     }
 
-    static MatchStatistics start(GameState state) {
+    MatchStatistics(GameState state) {
         Map<String, PlayStats> players = new LinkedHashMap<>();
         for (Player player : state.getPlayers()) {
             players.put(player.getId(), new PlayStats());
         }
-        return new MatchStatistics(players);
+        this.players = Map.copyOf(players);
     }
 
     MatchStatistics complete(GameState hand, Settlement paid, List<AcceptedAction> actions) {
@@ -41,9 +29,7 @@ final class MatchStatistics {
 
     private void replayAcceptedActions(GameState hand, List<AcceptedAction> actions) {
         HandStatistics recorder = new HandStatistics(hand.getHandId(), players);
-        for (AcceptedAction action : actions) {
-            recorder.record(action);
-        }
+        actions.forEach(recorder);
     }
 
     private Map<String, PlayStats> prepareCollectors(GameState hand) {
@@ -59,8 +45,7 @@ final class MatchStatistics {
 
     private void completePlayers(GameState hand, Settlement paid, List<AcceptedAction> actions) {
         Set<String> preflopFolders = actions.stream()
-                .filter(action -> action.getStreet() == BettingStreet.PREFLOP
-                        && action.getType() == ResolvedActionType.FOLD)
+                .filter(AcceptedAction::isPreflopFold)
                 .map(AcceptedAction::getPlayerId).collect(Collectors.toSet());
         boolean contested = hand.getPlayerStates().stream()
                 .filter(PlayerState::isParticipating).count() > 1;
@@ -75,32 +60,30 @@ final class MatchStatistics {
         }
     }
 
-    private static HandParticipation participationFor(GameState hand, PlayerState player,
+    private HandParticipation participationFor(GameState hand, PlayerState player,
             Set<String> preflopFolders, boolean contested) {
         boolean sawFlop = !hand.getCommunityCards().isEmpty() && !player.getHoleCards().isEmpty()
                 && !preflopFolders.contains(player.getPlayer().getId());
-        if (contested && player.isParticipating()) {
-            if (!sawFlop) {
-                throw new IllegalArgumentException("Showdown requires flop participation.");
-            }
-            return HandParticipation.SHOWDOWN;
+        if (!contested || !player.isParticipating()) {
+            return sawFlop ? HandParticipation.FLOP_WITHOUT_SHOWDOWN : HandParticipation.NO_FLOP;
         }
-        return sawFlop ? HandParticipation.FLOP_WITHOUT_SHOWDOWN : HandParticipation.NO_FLOP;
+        if (!sawFlop) {
+            throw new IllegalArgumentException("Showdown requires flop participation.");
+        }
+        return HandParticipation.SHOWDOWN;
     }
 
     MatchStatistics addHand(MatchStatistics hand) {
         Map<String, PlayStats> next = new LinkedHashMap<>();
         players.forEach((id, stats) -> next.put(id, stats.copy()));
-        hand.players.forEach((id, stats) -> {
-            PlayStats before = next.getOrDefault(id, new PlayStats());
-            CompletedStatistics previousTotals = before.completedSnapshot();
-            CompletedStatistics handTotals = stats.completedSnapshot();
-            CompletedStatistics combinedTotals = previousTotals.addHand(handTotals);
-            PlayStats updatedCollector = PlayStats.fromCompleted(combinedTotals);
-
-            next.put(id, updatedCollector);
-        });
+        hand.players.forEach((id, stats) ->
+                next.put(id, combine(next.getOrDefault(id, new PlayStats()), stats)));
         return new MatchStatistics(next);
+    }
+
+    private PlayStats combine(PlayStats previous, PlayStats hand) {
+        CompletedStatistics totals = previous.completedSnapshot().addHand(hand.completedSnapshot());
+        return PlayStats.fromCompleted(totals);
     }
 
     Map<String, CompletedStatistics> completedSnapshots() {

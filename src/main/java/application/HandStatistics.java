@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /** Adapts accepted engine observations to pending per-player statistics. */
-final class HandStatistics {
+final class HandStatistics implements Consumer<AcceptedAction> {
     private final String handId;
     private final Map<String, PlayStats> players;
 
@@ -19,21 +19,19 @@ final class HandStatistics {
         this.players = Map.copyOf(players);
     }
 
-    static Consumer<AcceptedAction> start(GameState state) {
-        return new HandStatistics(state.getHandId(), createCollectors(state))::record;
-    }
-
-    private static Map<String, PlayStats> createCollectors(GameState state) {
+    HandStatistics(GameState state) {
+        handId = state.getHandId();
         Map<String, PlayStats> collectors = new LinkedHashMap<>();
         for (PlayerState player : state.getPlayerStates()) {
             PlayStats stats = new PlayStats();
-            stats.beginHand(state.getHandId(), !player.getHoleCards().isEmpty());
+            stats.beginHand(handId, !player.getHoleCards().isEmpty());
             collectors.put(player.getPlayer().getId(), stats);
         }
-        return collectors;
+        players = Map.copyOf(collectors);
     }
 
-    void record(AcceptedAction action) {
+    @Override
+    public void accept(AcceptedAction action) {
         if (!handId.equals(action.getHandId())) {
             throw new IllegalArgumentException("The observation belongs to another hand.");
         }

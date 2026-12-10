@@ -111,10 +111,13 @@ class ShowdownResolverTest {
         Arrays.fill(status, PlayerStatus.FOLDED);
         status[0] = PlayerStatus.ACTIVE;
         GameState base = state(GamePhase.PREFLOP, status, HANDS, BOARD);
-        GameState pending = GameState.create(base.getConfig(), base.getHandId(), base.getPhase(),
-                base.getPlayerStates(), base.getPositions(), java.util.Optional.of("p0"),
-                    base.getCommunityCards(),
-                base.getRemainingDeck(), new BettingProgress(0, 20, Set.of("p0"), Set.of()));
+        GameState pending = new GameState(
+                new HandContext(base.getConfig(), base.getHandId(), base.getPositions()),
+                base.getPlayerStates(),
+                new BoardState(base.getCommunityCards(), base.getRemainingDeck()),
+                new RoundState(base.getPhase(), java.util.Optional.of("p0"),
+                        new BettingProgress(0, 20, Set.of("p0"), Set.of())),
+                new BettingHistory());
         assertThrows(IllegalStateException.class, () -> new ShowdownResolver().resolve(pending));
     }
 
@@ -123,10 +126,13 @@ class ShowdownResolverTest {
         Arrays.fill(status, PlayerStatus.FOLDED);
         status[0] = PlayerStatus.ACTIVE;
         GameState base = state(GamePhase.PREFLOP, status, HANDS, BOARD);
-        GameState pending = GameState.create(base.getConfig(), base.getHandId(), base.getPhase(),
-                base.getPlayerStates(), base.getPositions(), java.util.Optional.empty(),
-                    base.getCommunityCards(),
-                base.getRemainingDeck(), new BettingProgress(0, 20, Set.of(), Set.of("p0")));
+        GameState pending = new GameState(
+                new HandContext(base.getConfig(), base.getHandId(), base.getPositions()),
+                base.getPlayerStates(),
+                new BoardState(base.getCommunityCards(), base.getRemainingDeck()),
+                new RoundState(base.getPhase(), java.util.Optional.empty(),
+                        new BettingProgress(0, 20, Set.of(), Set.of("p0"))),
+                new BettingHistory());
         assertThrows(IllegalStateException.class, () -> new ShowdownResolver().resolve(pending));
     }
 
@@ -176,9 +182,13 @@ class ShowdownResolverTest {
         }
         int boardSize = phase == GamePhase.SETUP || phase == GamePhase.PREFLOP ? 0
                 : phase == GamePhase.FLOP ? 3 : phase == GamePhase.TURN ? 4 : 5;
-        return GameState.create(new GameConfig(), "result-hand", phase, players,
-                new SeatOrder(players).positionsFor(0), java.util.Optional.empty(),
-                    cards(boardText).subList(0, boardSize),
-                List.of(), new BettingProgress(0, 20, Set.of(), Set.of()));
+        return new GameState(
+                new HandContext(new GameConfig(), "result-hand",
+                        new SeatOrder(players).positionsFor(0)),
+                players,
+                new BoardState(cards(boardText).subList(0, boardSize), List.of()),
+                new RoundState(phase, java.util.Optional.empty(),
+                        new BettingProgress(0, 20, Set.of(), Set.of())),
+                new BettingHistory());
     }
 }

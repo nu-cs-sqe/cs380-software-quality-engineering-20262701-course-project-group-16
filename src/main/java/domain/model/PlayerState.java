@@ -14,47 +14,67 @@ public final class PlayerState {
     /** @throws IllegalArgumentException for inconsistent status, cards or chip amounts */
     public PlayerState(Player player, PlayerStatus status, List<Card> cards,
             long round, long hand) {
-        validateContributions(player.getChipStack(), round, hand);
-        validateHoleCards(cards);
-        validateStatus(player.getChipStack(), status, hand, cards);
         this.player = player;
         this.status = status;
         this.holeCards = List.copyOf(cards);
         this.roundContribution = round;
         this.handContribution = hand;
+        validateContributions();
+        validateHoleCards();
+        validateStatus();
     }
 
-    private static void validateContributions(long stack, long round, long hand) {
-        if (round < 0 || hand < round || stack > Long.MAX_VALUE - hand) {
+    private void validateContributions() {
+        if (roundContribution < 0 || handContribution < roundContribution
+                || player.getChipStack() > Long.MAX_VALUE - handContribution) {
             throw new IllegalArgumentException("Invalid player, status or contribution.");
         }
     }
 
-    private static void validateHoleCards(List<Card> cards) {
+    private void validateHoleCards() {
         boolean incompleteHolding =
-                !cards.isEmpty() && cards.size() != GameConfig.HOLE_CARDS_PER_PLAYER;
+                !holeCards.isEmpty() && holeCards.size() != GameConfig.HOLE_CARDS_PER_PLAYER;
         if (incompleteHolding
-                || new HashSet<>(cards).size() != cards.size()) {
+                || new HashSet<>(holeCards).size() != holeCards.size()) {
             throw new IllegalArgumentException("Hole cards must be empty or two distinct cards.");
         }
     }
 
-    private static void validateStatus(long chips, PlayerStatus status, long hand,
-            List<Card> cards) {
-        if ((status == PlayerStatus.ACTIVE || status == PlayerStatus.FOLDED) && chips == 0) {
-            throw new IllegalArgumentException("A zero-stack live player must be marked all-in.");
-        }
-        if (status == PlayerStatus.ALL_IN && (chips != 0 || hand == 0)) {
-            throw new IllegalArgumentException(
-                "An all-in player has zero remaining chips and a commitment.");
-        }
-        if (status == PlayerStatus.ELIMINATED && (chips != 0 || hand != 0 || !cards.isEmpty())) {
-            throw new IllegalArgumentException(
-                "An eliminated seat has no chips, commitments or cards.");
+    private void validateStatus() {
+        switch (status) {
+            case ALL_IN:
+                requireAllInStack();
+                break;
+            case ELIMINATED:
+                requireEmptySeat();
+                break;
+            default:
+                requireLiveStack();
+                break;
         }
     }
 
-    static PlayerState postingBlind(Player player, long blind) {
+    private void requireAllInStack() {
+        if (player.getChipStack() != 0 || handContribution == 0) {
+            throw new IllegalArgumentException(
+                    "An all-in player has zero remaining chips and a commitment.");
+        }
+    }
+
+    private void requireEmptySeat() {
+        if (player.getChipStack() != 0 || handContribution != 0 || !holeCards.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "An eliminated seat has no chips, commitments or cards.");
+        }
+    }
+
+    private void requireLiveStack() {
+        if (player.getChipStack() == 0) {
+            throw new IllegalArgumentException("A zero-stack live player must be marked all-in.");
+        }
+    }
+
+    PlayerState postingBlind(long blind) {
         long posted = Math.min(player.getChipStack(), blind);
         long remaining = player.getChipStack() - posted;
         PlayerStatus status = remaining == 0 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE;
@@ -85,6 +105,8 @@ public final class PlayerState {
         return new PlayerState(player.withChipStack(chips), settledStatus,
                 chips == 0 ? List.of() : holeCards, 0, 0);
     }
+
+    String getPlayerId() { return player.getId(); }
 
     public Player getPlayer() { return player; }
     public PlayerStatus getStatus() { return status; }

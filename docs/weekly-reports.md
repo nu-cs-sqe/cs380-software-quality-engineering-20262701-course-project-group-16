@@ -2,14 +2,18 @@
 
 One section per week from Week 5 through the last week of class. Each records
 the goal, owner, task status, evidence, progress evaluation and next steps.
-**Done** means completed in the stated scope. These entries describe the project
-at the time of each checkpoint. [Week 9 onward](weekly-report/report.md).
+Each checklist records the outcome at its dated checkpoint. Expand a week for the original task owners, branch and PR history, verification totals, and open work. [Week 9 onward](weekly-report/report.md)
+
+The [November 4 checkpoint archive](weekly-report/checkpoint-history.md) preserves the detailed entries through November 3. The [full Weeks 5–8 report](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/weekly-reports.md) and [December 10 restoration](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/53f7513fcef3f4accff1f0b7c512c84b2e18e1de/docs/weekly-reports.md) preserve the reports at those revisions.
 
 ## Week 5 (10/26/2026–11/01/2026)
 
-**BVA.** A fresh deck accepts draws of 0 and 52 cards. Negative draws and draws above the remaining count fail without consuming cards. [Deck cases](bva/Deck.md)
+- [x] **Build and integrate.** Kevin delivered cards, dealing and shuffle coverage. Estella delivered immutable game state (`dfdacf8`) and poker statistics (`f2d2a42`). The team merged the shared card model on November 2 (`881ad79`).
+- [x] **BVA — deck draws.** A fresh deck accepts draws of 0 and 52 cards. Negative draws and draws above the remaining count fail without consuming cards. [Deck cases](bva/Deck.md)
+- [x] **TDD — published RED and GREEN.** The invalid-draw tests in `a1490c5` failed before the validation fix in `3a53ede`. The initial-size test in `7d89634` failed against the zero-size stub and passed after `3d10c55` returned 52. [Deck tests](../src/test/java/domain/model/DeckTest.java)
 
-**TDD evidence.** The invalid-draw tests in `a1490c5` failed before the validation fix in `3a53ede`.
+<details>
+<summary>Week 5 plan, progress, measurements and follow-ups</summary>
 
 **Goal:** Build card/deck and player/state foundations with BVA/TDD, then integrate
 setup toward readiness for the first turn.
@@ -36,11 +40,16 @@ Swing and later evaluation/quality work are recorded in Week 6.
 **Carry forward:** Finish initialization/Swing integration, game rules, project-board
 and review-workflow checks; continue hand evaluation and basic betting with BVA/TDD.
 
+</details>
+
 ## Week 6 (11/02/2026–11/08/2026)
 
-**BVA.** Six seats in the initial setup fixture receive two unique cards each, leaving 40 in the deck. [Initializer cases](bva/GameInitializer.md)
+- [x] **Play a hand.** Kevin implemented evaluation, payouts and continuation. Estella connected actions and street progression (`1ac1997`) to the session and bilingual Swing table. Full raises carried into Week 7.
+- [x] **BVA — opening deal.** Six seats in the initial setup fixture receive two unique cards each, leaving 40 in the deck. [Initializer cases](bva/GameInitializer.md)
+- [x] **TDD — published initializer sequence.** The initializer had 12 expected failures in `2ae10c9`. All 16 cases passed after `600ad38`. [Session test-first record](tdd/week6-session.md) [Initializer tests](../src/test/java/application/GameInitializerTest.java)
 
-**TDD evidence.** The initializer had 12 expected failures in `2ae10c9`. All 16 cases passed after `600ad38`. [Session test-first record](tdd/week6-session.md)
+<details>
+<summary>Week 6 plan, progress, measurements and follow-ups</summary>
 
 **Goal:** Finish setup integration; implement best-five evaluation and winner/tie
 comparison; add English/Chinese support; configure and measure quality checks.
@@ -168,7 +177,7 @@ Historical checkpoint; superseded by the merged-main verification above.
 The pending integration of main at 11a4e00 with feature/basic-betting now runs the
 supported played flow through Swing to a real winner/tie result awaiting
 settlement. **939 tests pass**, zero failures/errors/skips; Checkstyle and
-SpotBugs have0 main/test unexcluded findings. The new 42 cases extend the 897-case
+SpotBugs have 0 main/test unexcluded findings. The new 42 cases extend the 897-case
 merged baseline. TDD ran RED before session/UI implementations; the record is
 local and is not claimed as separate RED/GREEN Git commits.
 
@@ -179,7 +188,7 @@ comparison retry, human privacy and both languages. Automatic bots only check
 or call; no opponent cards/equity are used. Pending actions are logged once;
 no payout, settled completion or completed-hand statistics are fabricated.
 
-Nine-class shared-scope JaCoCo counters are all covered; PIT kills219/227
+Nine-class shared-scope JaCoCo counters are all covered; PIT kills 219/227
 mutants (96.48%), retaining the eight documented baseline survivors. Session
 43/43 and view 18/18 mutants are killed. These are not whole-game quality
 measurements or proof of independent basis paths. See [quality.md](quality.md)
@@ -233,11 +242,16 @@ and combined-source results (970) describe different checkpoints.
 - [x] **Kevin:** Implementation branch merged through PR #13 (`d2a78f3`).
 - [ ] **Together:** [PR #19 CI](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/42324270929) passed for the current implementation baseline; required review/check enforcement and deliberate failure detection still need separate verification under Week 7 Q09.
 
+</details>
+
 ## Week 7 (11/09/2026–11/15/2026)
 
-**BVA.** A short all-in may fall below the minimum raise only when it consumes the entire stack. Raising reopens when the cumulative increase reaches the required amount. [Short all-in cases](bva/ShortAllInBetting.md)
+- [x] **Integrate betting, accounts and bots.** Kevin delivered K01–K06 through PR #23. Estella delivered lifetime statistics (`e0d6015`), legal decisions (`4e421c6`) and background bot integration (`ab186e1`). November 16 follow-ups are dated below.
+- [x] **BVA — all-in reopening.** A short all-in may fall below the minimum raise only when it consumes the entire stack. Raising reopens when the cumulative increase reaches the required amount. [Short all-in cases](bva/ShortAllInBetting.md)
+- [x] **TDD — locally observed RED and GREEN.** The recorded run had 13 failures among 18 engine cases and two failing application cases. They passed after the reopening implementation in `978a826`. [Engine tests](../src/test/java/domain/model/ShortAllInBettingTest.java) · [Session tests](../src/test/java/application/ShortAllInIntegrationTest.java)
 
-**TDD evidence.** The recorded run had 13 failures among 18 engine cases and two failing application cases. They passed after the reopening implementation in `978a826`.
+<details>
+<summary>Week 7 plan, progress, measurements and follow-ups</summary>
 
 [Plan and live checklist: issue #20](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/20).
 
@@ -639,7 +653,7 @@ Keep issue #20 and this existing report synchronized; close the issue only after
 all acceptance gates pass.
 
 
-## Week 7 (11/09/2026–11/15/2026)
+### Week 7 implementation checkpoints
 
 **Goal:** Complete the agreed backend; track adaptive bots as a separate backend
 workstream. The full shared plan, preserved requirements, Kevin's K01–K06 tasks
@@ -914,11 +928,16 @@ push was created. Existing BVA/design records and issue #20 retain review/CI/
 merge gates; neither this review nor green local checks establish whole-backend
 or final-grade completion.
 
+</details>
+
 ## Week 8 (11/16/2026–11/22/2026)
 
-**BVA.** A balance of 399 requires recovery. A balance of 400 permits a buy-in. The chosen amount must fit the available balance. [Account-table cases](bva/AccountTable.md)
+- [x] **Fund and settle the desktop table.** Kevin delivered funded seats and the packaged desktop app. Estella connected SQLite settlement and bilingual recovery. PRs #30 and #31 merged on November 21 (`4edda97`, `8bbe813`). Six packaged Apple Silicon walkthroughs passed on November 22.
+- [x] **BVA — minimum buy-in.** A balance of 399 requires recovery. A balance of 400 permits a buy-in. The chosen amount must fit the available balance. [Account-table cases](bva/AccountTable.md)
+- [x] **TDD — locally observed RED and GREEN.** The account-table record documents funding cases that failed locally and then passed. The funded-table implementation landed in `12ebd55`. [Funding integration tests](../src/test/java/application/AccountTableIntegrationTest.java) · [Recovery tests](../src/test/java/application/RecoveryIntegrationTest.java)
 
-**TDD evidence.** The account-table record documents funding cases that failed locally and then passed. The funded-table implementation landed in `12ebd55`.
+<details>
+<summary>Week 8 plan, progress, measurements and follow-ups</summary>
 
 **Goal:** Fix departure settlement and supply account-funded table APIs.
 
@@ -1098,11 +1117,16 @@ case verifies the exact midnight boundary. The host clock was unchanged.
 
 W8-I02 passed locally. Review and GitHub acceptance are tracked under W8-I03.
 
+</details>
+
 ## Future weekly report template
 
 ### Week N (MM/DD/YYYY–MM/DD/YYYY)
 
 **Goal:** Planned outcome.
+
+- [ ] **BVA.** Link a named case, the inputs on either side of its boundary and the expected behavior.
+- [ ] **TDD.** Link the failing and passing commits or a dated local run. For regressions with only a passing result, record that result and leave the test-first evidence open.
 
 | Status | Owner | Task and acceptance criteria | Evidence / branch / PR |
 | --- | --- | --- | --- |

@@ -1,5 +1,8 @@
 package application;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import domain.model.BettingProgress;
 import domain.model.Card;
 import domain.model.GameConfig;
@@ -11,6 +14,7 @@ import domain.model.PlayerState;
 import domain.model.PlayerStatus;
 import domain.model.PlayerType;
 import domain.model.Rank;
+import domain.model.RoundState;
 import domain.model.Suit;
 import java.util.ArrayList;
 import java.util.List;
@@ -130,8 +134,12 @@ class NextHandTest {
                     stacks[seat] == 0 ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE,
                     List.of(), 0, 0));
         }
-        return GameState.create(new GameConfig(), "old", GamePhase.COMPLETION, players,
-                new HandPositions(0, 1, 2), java.util.Optional.empty(), List.of(), List.of(),
-                new BettingProgress(0, 20, Set.of(), Set.of()));
+        return new GameState(
+                new HandContext(new GameConfig(), "old", new HandPositions(0, 1, 2)),
+                players,
+                new BoardState(List.of(), List.of()),
+                new RoundState(GamePhase.COMPLETION, java.util.Optional.empty(),
+                        new BettingProgress(0, 20, Set.of(), Set.of())),
+                new BettingHistory());
     }
 }

@@ -70,7 +70,7 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
         }
     }
 
-    private static boolean validPassword(char[] password, int maximumLength) {
+    private boolean validPassword(char[] password, int maximumLength) {
         int length = Character.codePointCount(password, 0, password.length);
         return length >= MIN_PASSWORD_CODE_POINTS && length <= maximumLength
                 && StandardCharsets.UTF_8.newEncoder().canEncode(CharBuffer.wrap(password));

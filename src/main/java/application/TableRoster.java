@@ -1,38 +1,33 @@
 package application;
 
-import domain.model.GameState;
-import domain.model.Player;
-import domain.model.PlayerType;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.OptionalLong;
-import java.util.Set;
-import java.util.UUID;
+import domain.model.*;
+import java.util.*;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
-/** Funded seats for the next hand; new bots receive separate virtual house funding. */
+/** Funded seats for the next hand. New bots receive separate virtual house funding. */
 final class TableRoster {
-    static final long DEFAULT_BUY_IN = BuyInLimits.DEFAULT;
+    private final GameState hand;
+    private final Set<String> departed;
+    private final Map<String, Long> topUps;
 
-    private TableRoster() { }
+    TableRoster(GameState hand, Set<String> departed, Map<String, Long> topUps) {
+        this.hand = hand;
+        this.departed = Set.copyOf(departed);
+        this.topUps = Map.copyOf(topUps);
+    }
 
     static List<Player> opening(GameState initial, Map<String, String> accounts,
             Map<String, Long> buyIns) {
-        List<Player> players = new ArrayList<>();
-        for (Player player : initial.getPlayers()) {
+        List<Player> players = initial.getPlayers().stream().map(player -> {
             long chips = player.getType() == PlayerType.HUMAN
-                    ? buyIns.get(accounts.get(player.getId()))
-                    : DEFAULT_BUY_IN;
-            players.add(new Player(player.getId(), player.getSeat(), player.getType(), chips));
-        }
-        requireSafeTotal(players);
-        return List.copyOf(players);
-    }
-
-    private static void requireSafeTotal(List<Player> players) {
+                    ? buyIns.get(accounts.get(player.getId())) : BuyInLimits.DEFAULT;
+            return player.withChipStack(chips);
+        }).collect(Collectors.toUnmodifiableList());
         if (totalChips(players).isEmpty()) {
             throw new IllegalArgumentException("Funded table total exceeds the chip range.");
         }
+        return players;
     }
 
     static OptionalLong totalChips(List<Player> players) {
@@ -46,39 +41,56 @@ final class TableRoster {
         return OptionalLong.of(total);
     }
 
-    static List<Player> next(GameState paid, Set<String> departed, Map<String, Long> topUps) {
-        return fundedRoster(paid, departed, topUps, true);
+    List<Player> next() {
+        return fundedRoster(previousId -> UUID.randomUUID().toString());
     }
 
-    static List<Player> preview(GameState paid, Set<String> departed, Map<String, Long> topUps) {
-        return fundedRoster(paid, departed, topUps, false);
+    List<Player> preview() {
+        return fundedRoster(UnaryOperator.identity());
     }
 
-    private static List<Player> fundedRoster(GameState paid, Set<String> departed,
-            Map<String, Long> topUps, boolean newIdentities) {
-        List<Player> players = new ArrayList<>();
-        for (Player player : paid.getPlayers()) {
-            if (departed.contains(player.getId())
-                    || (player.getType() == PlayerType.BOT && player.getChipStack() == 0)) {
-                String id = newIdentities ? UUID.randomUUID().toString() : player.getId();
-                players.add(new Player(id, player.getSeat(), PlayerType.BOT, DEFAULT_BUY_IN));
-            } else {
-                long chips = Math.addExact(player.getChipStack(),
-                        topUps.getOrDefault(player.getId(), 0L));
-                players.add(new Player(player.getId(), player.getSeat(), player.getType(), chips));
-            }
+    private List<Player> fundedRoster(UnaryOperator<String> replacementId) {
+        return hand.getPlayers().stream().map(player -> fundedSeat(player, replacementId))
+                .collect(Collectors.toUnmodifiableList());
+    }
+
+    private Player fundedSeat(Player player, UnaryOperator<String> replacementId) {
+        if (needsReplacement(player)) {
+            return new Player(replacementId.apply(player.getId()), player.getSeat(),
+                    PlayerType.BOT, BuyInLimits.DEFAULT);
         }
-        return List.copyOf(players);
+        return player.withChipStack(Math.addExact(player.getChipStack(), topUpFor(player)));
+    }
+
+    private boolean needsReplacement(Player player) {
+        boolean bustedBot = player.getType() == PlayerType.BOT && player.getChipStack() == 0;
+        return departed.contains(player.getId()) || bustedBot;
+    }
+
+    boolean hasReleased(Player player) {
+        return hand.getPhase() == GamePhase.COMPLETION && departed.contains(player.getId());
+    }
+
+    boolean canFundNextHand() {
+        return hand.getPhase() == GamePhase.COMPLETION;
+    }
+
+    long reservedChips(Player player) {
+        long stackAndCommitments = Math.addExact(player.getChipStack(),
+                hand.getCommittedChips(player.getSeat()));
+        return Math.addExact(stackAndCommitments, topUpFor(player));
+    }
+
+    private long topUpFor(Player player) {
+        return topUps.getOrDefault(player.getId(), 0L);
     }
 
     static Map<String, Long> startingStacks(GameState hand) {
-        Map<String, Long> stacks = new java.util.LinkedHashMap<>();
-        hand.getPlayerStates().forEach(seat -> {
-            String playerId = seat.getPlayer().getId();
-            long stack = seat.getPlayer().getChipStack();
-            long startingStack = Math.addExact(stack, seat.getHandContribution());
-            stacks.put(playerId, startingStack);
-        });
-        return Map.copyOf(stacks);
+        return hand.getPlayerStates().stream().collect(Collectors.toUnmodifiableMap(
+                seat -> seat.getPlayer().getId(), TableRoster::startingStack));
+    }
+
+    private static long startingStack(PlayerState seat) {
+        return Math.addExact(seat.getPlayer().getChipStack(), seat.getHandContribution());
     }
 }

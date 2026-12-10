@@ -13,39 +13,43 @@ import java.util.stream.Collectors;
  * engine operations which construct the next snapshot.
  */
 public final class GameState {
-    private final GameConfig config;
-    private final String handId;
-    private final GamePhase phase;
+    private final HandContext hand;
     private final List<PlayerState> players;
-    private final HandPositions positions;
-    private final Optional<String> currentActorId;
-    private final List<Card> communityCards;
-    private final List<Card> remainingDeck;
-    private final BettingProgress betting;
+    private final BoardState board;
+    private final RoundState round;
     private final BettingHistory history;
 
-    /**
-     * Creates a validated snapshot with explicit actor presence or absence.
-     * The remaining deck is in deal order; burned/discarded cards need not appear in it.
-     * All six seats remain after elimination. Contributions hold unawarded chips only.
-     * @throws IllegalArgumentException for inconsistent state or unsafe chip totals
-     */
-    private GameState(GameConfig config, String handId, GamePhase phase, List<PlayerState> players,
-            HandPositions positions, Optional<String> currentActorId, List<Card> communityCards,
-            List<Card> remainingDeck, BettingProgress betting, BettingHistory history) {
-        requireHandIdentity(handId);
-        this.config = config;
-        this.handId = handId;
-        this.phase = phase;
+    /** Starts a hand before hole cards are dealt. */
+    public GameState(HandContext hand, List<PlayerState> players, Optional<String> openingActor,
+            BettingProgress openingBets) {
+        this(hand, players, new BoardState(List.of(), List.of()),
+                new RoundState(GamePhase.SETUP, openingActor, openingBets), new BettingHistory());
+    }
+
+    /** All six seats persist after elimination. Contributions hold unawarded chips only. */
+    public GameState(HandContext hand, List<PlayerState> players, BoardState board,
+            RoundState round, BettingHistory history) {
+        this.hand = hand;
         SeatOrder seats = new SeatOrder(players);
         this.players = seats.playersBySeat();
-        this.positions = positions;
-        this.currentActorId = currentActorId;
-        this.communityCards = List.copyOf(communityCards);
-        this.remainingDeck = List.copyOf(remainingDeck);
-        this.betting = betting;
+        this.board = board;
+        this.round = round;
         this.history = history;
         validateSnapshot(seats);
+    }
+
+    public GameState afterInitialDeal(List<PlayerState> dealtPlayers, List<Card> remainingDeck) {
+        BoardState dealtBoard = new BoardState(board.communityCards(), remainingDeck);
+        RoundState preflop = new RoundState(GamePhase.PREFLOP, round.actor(), round.betting());
+        return new GameState(hand, dealtPlayers, dealtBoard, preflop, new BettingHistory());
+    }
+
+    GameState afterStreetDeal(List<PlayerState> players, BoardState dealtBoard, RoundState next) {
+        return new GameState(hand, players, dealtBoard, next, history);
+    }
+
+    GameState afterBetting(List<PlayerState> players, RoundState next, BettingHistory history) {
+        return new GameState(hand, players, board, next, history);
     }
 
     private void validateSnapshot(SeatOrder seats) {
@@ -56,31 +60,8 @@ public final class GameState {
         validateHistory();
     }
 
-    /** Creates internal snapshots with explicit actor absence. */
-    public static GameState create(GameConfig config, String handId, GamePhase phase,
-            List<PlayerState> players, HandPositions positions, Optional<String> actor,
-            List<Card> community, List<Card> deck, BettingProgress betting) {
-        return create(config, handId, phase, players, positions, actor, community, deck,
-                betting, new BettingHistory());
-    }
-
-    /** Creates an internal snapshot retaining engine history and explicit actor absence. */
-    public static GameState create(GameConfig config, String handId, GamePhase phase,
-            List<PlayerState> players, HandPositions positions, Optional<String> actor,
-            List<Card> community, List<Card> deck, BettingProgress betting,
-            BettingHistory history) {
-        return new GameState(config, handId, phase, players, positions, actor, community, deck,
-                betting, history);
-    }
-
     public BettingHistory getBettingHistory() {
         return history;
-    }
-
-    private static void requireHandIdentity(String handId) {
-        if (handId.isBlank()) {
-            throw new IllegalArgumentException("Hand identity must not be blank.");
-        }
     }
 
     private void validateHistory() {
@@ -96,6 +77,7 @@ public final class GameState {
 
     private void validateRaiseCount() {
         // Each raise increases the preflop target by at least one chip above the big blind.
+        GameConfig config = getConfig();
         long maximumRaises = Math.max(0, config.getInitialTotalChips() - config.getBigBlind());
         if (history.getPreflopRaiseCount() > maximumRaises) {
             throw new IllegalArgumentException("Preflop raise count exceeds the match chip limit.");
@@ -103,7 +85,7 @@ public final class GameState {
     }
 
     private void requireHistoryAfterDealing() {
-        if (phase == GamePhase.SETUP) {
+        if (getPhase() == GamePhase.SETUP) {
             throw new IllegalArgumentException("Betting history cannot precede dealing.");
         }
     }
@@ -111,7 +93,7 @@ public final class GameState {
     private PlayerState requireAggressorInHand(String playerId) {
         PlayerState aggressor = findPlayer(playerId).orElseThrow(() ->
                 new IllegalArgumentException("Unknown preflop aggressor."));
-        if (phase != GamePhase.COMPLETION && !aggressor.isDealtSeat()) {
+        if (getPhase() != GamePhase.COMPLETION && !aggressor.isDealtSeat()) {
             throw new IllegalArgumentException(
                     "An undealt seat did not participate in this hand.");
         }
@@ -123,21 +105,24 @@ public final class GameState {
             return;
         }
         long amount = history.getFlopCBetAmount().orElseThrow();
-        if (phase == GamePhase.PREFLOP
-                || (phase == GamePhase.FLOP && aggressor.getRoundContribution() < amount)
-                || (phase != GamePhase.COMPLETION && aggressor.getHandContribution() < amount)) {
+        GamePhase phase = getPhase();
+        boolean exceedsFlopBet = phase == GamePhase.FLOP
+                && aggressor.getRoundContribution() < amount;
+        boolean exceedsCommitment = phase != GamePhase.COMPLETION
+                && aggressor.getHandContribution() < amount;
+        if (phase == GamePhase.PREFLOP || exceedsFlopBet || exceedsCommitment) {
             throw new IllegalArgumentException(
                     "The recorded flop c-bet is inconsistent with this hand.");
         }
     }
 
     private void validatePositions(SeatOrder seats) {
-        if (phase == GamePhase.COMPLETION) {
+        if (getPhase() == GamePhase.COMPLETION) {
             return; // Last hand's positions remain historical after elimination and payout.
         }
         HandPositions expected = expectedPositions(seats);
-        if (positions.getSmallBlindSeat() != expected.getSmallBlindSeat()
-                || positions.getBigBlindSeat() != expected.getBigBlindSeat()) {
+        if (getPositions().getSmallBlindSeat() != expected.getSmallBlindSeat()
+                || getPositions().getBigBlindSeat() != expected.getBigBlindSeat()) {
             throw new IllegalArgumentException(
                 "Positions must follow clockwise and heads-up rules.");
         }
@@ -145,7 +130,7 @@ public final class GameState {
 
     private HandPositions expectedPositions(SeatOrder seats) {
         try {
-            return seats.positionsFor(positions.getDealerSeat());
+            return seats.positionsFor(getPositions().getDealerSeat());
         } catch (IllegalStateException exception) {
             throw new IllegalArgumentException(
                 "An unfinished hand requires two remaining players.", exception);
@@ -154,22 +139,22 @@ public final class GameState {
 
     private void validateCards() {
         requireBoardSizeForPhase();
-        Set<Card> seen = new HashSet<>();
-        addDistinct(seen, communityCards);
-        addDistinct(seen, remainingDeck);
-        validatePlayerCards(seen);
+        players.forEach(this::requireHoleCardsForPhase);
+        requireDistinctHoleCards();
     }
 
-    private void requireBoardSizeForPhase() {
-        if (!phase.acceptsBoardSize(communityCards.size())) {
-            throw new IllegalArgumentException("Community card count does not match the phase.");
+    private void requireDistinctHoleCards() {
+        List<Card> holes = players.stream().flatMap(player -> player.getHoleCards().stream())
+                .collect(Collectors.toList());
+        boolean repeatedInHands = new HashSet<>(holes).size() != holes.size();
+        if (repeatedInHands || holes.stream().anyMatch(board::contains)) {
+            throw new IllegalArgumentException("A physical card cannot occur in two locations.");
         }
     }
 
-    private void validatePlayerCards(Set<Card> seen) {
-        for (PlayerState player : players) {
-            requireHoleCardsForPhase(player);
-            addDistinct(seen, player.getHoleCards());
+    private void requireBoardSizeForPhase() {
+        if (!getPhase().acceptsBoardSize(board.communityCards().size())) {
+            throw new IllegalArgumentException("Community card count does not match the phase.");
         }
     }
 
@@ -181,87 +166,57 @@ public final class GameState {
     }
 
     private boolean hasInvalidHoleCards(PlayerState player, List<Card> cards) {
-        if (phase == GamePhase.SETUP) {
+        if (getPhase() == GamePhase.SETUP) {
             return !cards.isEmpty();
         }
-        return phase != GamePhase.COMPLETION && player.isDealtSeat()
+        return getPhase() != GamePhase.COMPLETION && player.isDealtSeat()
                 && cards.size() != GameConfig.HOLE_CARDS_PER_PLAYER;
-    }
-
-    private static void addDistinct(Set<Card> seen, List<Card> cards) {
-        for (Card card : cards) {
-            if (!seen.add(card)) {
-                throw new IllegalArgumentException(
-                    "A physical card cannot occur in two locations.");
-            }
-        }
     }
 
     private void validateBetting() {
         validateBettingAmounts();
         validateDecisionPlayers();
-        validateCurrentActor();
-        requireClosedTerminalBetting();
         requireAwardedPotAtCompletion();
     }
 
     private void validateBettingAmounts() {
         long maximum = players.stream().mapToLong(PlayerState::getRoundContribution)
                 .max().orElseThrow();
-        if ((betting.getCurrentBet() != maximum && !hasShortBlindTarget(maximum))
-                || betting.getLastFullRaiseSize() < config.getBigBlind()) {
+        boolean validTarget = getCurrentBet() == maximum || hasShortBlindTarget(maximum);
+        boolean validRaise = getLastFullRaiseSize() >= getConfig().getBigBlind();
+        if (!validTarget || !validRaise) {
             throw new IllegalArgumentException("Current bet or last full raise is inconsistent.");
         }
     }
 
     private void validateDecisionPlayers() {
         Set<String> active = players.stream().filter(PlayerState::canAct)
-                .map(state -> state.getPlayer().getId()).collect(Collectors.toSet());
-        if (!active.containsAll(betting.getPlayersToAct())
-                || !active.containsAll(betting.getPlayersAllowedToRaise())
-                || !active.containsAll(betting.getLastDecisionTargets().keySet())) {
+                .map(PlayerState::getPlayerId).collect(Collectors.toSet());
+        if (!round.betting().onlyActivePlayersHaveDecisions(active)) {
             throw new IllegalArgumentException(
                     "Only active players may have pending decisions or raise rights.");
         }
     }
 
-    private void validateCurrentActor() {
-        Set<String> pending = betting.getPlayersToAct();
-        boolean actorMatchesPending = currentActorId.map(pending::contains)
-                .orElse(pending.isEmpty());
-        if (!actorMatchesPending) {
-            throw new IllegalArgumentException(
-                    "The current actor must be a pending active player.");
-        }
-    }
-
-    private void requireClosedTerminalBetting() {
-        boolean pending = !betting.getPlayersToAct().isEmpty();
-        if ((phase == GamePhase.SHOWDOWN || phase == GamePhase.COMPLETION)
-                && (pending || !betting.getPlayersAllowedToRaise().isEmpty())) {
-            throw new IllegalArgumentException("A terminal phase has no betting decisions.");
-        }
-    }
-
     private void requireAwardedPotAtCompletion() {
-        if (phase == GamePhase.COMPLETION && getPot() != 0) {
+        if (getPhase() == GamePhase.COMPLETION && getPot() != 0) {
             throw new IllegalArgumentException(
                 "Completed hands must have awarded all committed chips.");
         }
     }
 
     private boolean hasShortBlindTarget(long maximum) {
-        PlayerState bigBlind = players.get(positions.getBigBlindSeat());
-        return (phase == GamePhase.SETUP || phase == GamePhase.PREFLOP)
-                && maximum < config.getBigBlind()
-                && betting.getCurrentBet() == config.getBigBlind()
-                && bigBlind.getStatus() == PlayerStatus.ALL_IN
-                && history.getFinalPreflopAggressorId().isEmpty();
+        PlayerState bigBlind = players.get(getPositions().getBigBlindSeat());
+        long blindAmount = getConfig().getBigBlind();
+        boolean beforeFlop = getPhase() == GamePhase.SETUP || getPhase() == GamePhase.PREFLOP;
+        boolean unraised = history.getFinalPreflopAggressorId().isEmpty();
+        boolean shortBlind = bigBlind.getStatus() == PlayerStatus.ALL_IN && maximum < blindAmount;
+        return beforeFlop && unraised && shortBlind && getCurrentBet() == blindAmount;
     }
 
     private void validateChipTotal() {
         try {
-            if (getTotalChips() != config.getInitialTotalChips()) {
+            if (getTotalChips() != getConfig().getInitialTotalChips()) {
                 throw new IllegalArgumentException(
                     "Stacks plus commitments must conserve match chips.");
             }
@@ -271,40 +226,43 @@ public final class GameState {
         }
     }
 
-    public GameConfig getConfig() { return config; }
-    public String getHandId() { return handId; }
-    public GamePhase getPhase() { return phase; }
+    public GameConfig getConfig() { return hand.config(); }
+    public String getHandId() { return hand.handId(); }
+    public GamePhase getPhase() { return round.phase(); }
     public List<Player> getPlayers() {
         return players.stream().map(PlayerState::getPlayer)
                 .collect(Collectors.toUnmodifiableList());
     }
+    HandContext handContext() { return hand; }
+    RoundState currentRound() { return round; }
+
     public List<PlayerState> getPlayerStates() { return players; }
-    public HandPositions getPositions() { return positions; }
-    public int getDealerSeat() { return positions.getDealerSeat(); }
-    public int getSmallBlindSeat() { return positions.getSmallBlindSeat(); }
-    public int getBigBlindSeat() { return positions.getBigBlindSeat(); }
-    public Optional<String> getCurrentActorId() { return currentActorId; }
+    public HandPositions getPositions() { return hand.positions(); }
+    public int getDealerSeat() { return getPositions().getDealerSeat(); }
+    public int getSmallBlindSeat() { return getPositions().getSmallBlindSeat(); }
+    public int getBigBlindSeat() { return getPositions().getBigBlindSeat(); }
+    public Optional<String> getCurrentActorId() { return round.actor(); }
     public OptionalInt getCurrentActorSeat() {
         return currentActor().stream().mapToInt(actor -> actor.getPlayer().getSeat()).findFirst();
     }
 
     Optional<PlayerState> currentActor() {
-        return currentActorId.flatMap(this::findPlayer);
+        return round.actor().flatMap(this::findPlayer);
     }
 
     Optional<PlayerState> findPlayer(String playerId) {
-        return players.stream().filter(state -> state.getPlayer().getId().equals(playerId))
+        return players.stream().filter(state -> state.getPlayerId().equals(playerId))
                 .findFirst();
     }
 
-    public List<Card> getCommunityCards() { return communityCards; }
-    public List<Card> getRemainingDeck() { return remainingDeck; }
-    public BettingProgress getBettingProgress() { return betting; }
-    public long getCurrentBet() { return betting.getCurrentBet(); }
-    public long getLastFullRaiseSize() { return betting.getLastFullRaiseSize(); }
+    public List<Card> getCommunityCards() { return board.communityCards(); }
+    public List<Card> getRemainingDeck() { return board.remainingDeck(); }
+    public BettingProgress getBettingProgress() { return round.betting(); }
+    public long getCurrentBet() { return round.betting().getCurrentBet(); }
+    public long getLastFullRaiseSize() { return round.betting().getLastFullRaiseSize(); }
 
     long minimumFullIncrease() {
-        return getCurrentBet() == 0 ? config.getBigBlind() : betting.getLastFullRaiseSize();
+        return getCurrentBet() == 0 ? getConfig().getBigBlind() : getLastFullRaiseSize();
     }
 
     /** @throws IllegalArgumentException for seats outside 0-5 */
@@ -334,9 +292,14 @@ public final class GameState {
 
     /** @throws IllegalArgumentException if the viewer is not a player in this match */
     public GameView viewFor(String playerId) {
-        if (findPlayer(playerId).isEmpty()) {
-            throw new IllegalArgumentException("A view requires an existing player ID.");
-        }
-        return new GameView(this, playerId);
+        return viewFor(playerId, true);
+    }
+
+    /** Captures a seat view with the owner's cards either revealed or concealed. */
+    public GameView viewFor(String playerId, boolean revealOwnerCards) {
+        PlayerState seat = findPlayer(playerId).orElseThrow(() ->
+                new IllegalArgumentException("A view requires an existing player ID."));
+        PlayerView owner = revealOwnerCards ? new PlayerView(seat, playerId) : new PlayerView(seat);
+        return new GameView(this, owner);
     }
 }

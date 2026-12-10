@@ -19,17 +19,27 @@ public final class BuyInLimits {
 
     /** Checks the complete opening table, including bot stacks and room to pay winnings. */
     public static void requireOpening(Map<String, Long> choices, Map<String, Long> balances) {
+        requireSelectedAccounts(choices, balances);
+        choices.forEach((id, amount) -> requireAmount(amount, balances.get(id)));
+        requireRoomForWinnings(openingTotal(choices), largestUnreservedBalance(choices, balances));
+    }
+
+    private static void requireSelectedAccounts(Map<String, Long> choices,
+            Map<String, Long> balances) {
         if (!choices.keySet().equals(balances.keySet())) {
             throw new IllegalArgumentException("Choose a buy-in for each selected account only.");
         }
-        choices.forEach((id, amount) -> requireAmount(amount, balances.get(id)));
-        long largestUnreservedBalance = choices.entrySet().stream()
+    }
+
+    private static long largestUnreservedBalance(Map<String, Long> choices,
+            Map<String, Long> balances) {
+        return choices.entrySet().stream()
                 .mapToLong(choice -> balances.get(choice.getKey()) - choice.getValue())
                 .max().orElse(0);
-        long openingTableTotal = openingTotal(choices);
-        long safeTableCeiling =
-                FundingCapacity.ceilingForOutsideChips(largestUnreservedBalance);
-        if (openingTableTotal > safeTableCeiling) {
+    }
+
+    private static void requireRoomForWinnings(long openingTotal, long largestOutsideBalance) {
+        if (openingTotal > FundingCapacity.ceilingForOutsideChips(largestOutsideBalance)) {
             throw new IllegalArgumentException("Funding needs room for winnings and replacements.");
         }
     }

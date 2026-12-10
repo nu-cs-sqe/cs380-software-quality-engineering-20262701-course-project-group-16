@@ -1,13 +1,9 @@
 package application;
 
-import domain.model.PlayerProfile;
-import domain.model.StoredProfile;
-import domain.model.PlayStats;
+import domain.model.*;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import security.Pbkdf2PasswordHasher;
@@ -98,7 +94,7 @@ public final class ProfileService {
                 .findFirst();
     }
 
-    private static void requireLookupId(String profileId) {
+    private void requireLookupId(String profileId) {
         if (profileId.isBlank()) {
             throw new IllegalArgumentException("A nonblank profile ID is required.");
         }

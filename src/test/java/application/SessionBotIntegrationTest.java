@@ -174,10 +174,13 @@ class SessionBotIntegrationTest {
                     contribution, contribution));
         }
         String actor = players.get(3).getPlayer().getId();
-        GameState shortBlind = GameState.create(new GameConfig(), "short-blind",
-                GamePhase.PREFLOP, players, new HandPositions(3, 3, 0), Optional.of(actor),
-                List.of(), base.getRemainingDeck(),
-                new BettingProgress(20, 20, Set.of(actor), Set.of()));
+        GameState shortBlind = new GameState(
+                new HandContext(new GameConfig(), "short-blind", new HandPositions(3, 3, 0)),
+                players,
+                new BoardState(List.of(), base.getRemainingDeck()),
+                new RoundState(GamePhase.PREFLOP, Optional.of(actor),
+                        new BettingProgress(20, 20, Set.of(actor), Set.of())),
+                new BettingHistory());
         SetupSession session = FundedTableFixture.at(shortBlind);
         BotTurn turn = session.getBotTurn(32).orElseThrow();
         assertEquals(10, turn.getLegalActions().getCallCost());
@@ -203,10 +206,14 @@ class SessionBotIntegrationTest {
         GameState other = dealtHand(BotFixtures.initializer(), Set.of(0));
         BotTurn wrongHand = copyTurn(current, other.viewFor(other.getPlayers().get(3).getId()));
         assertFalse(session.isCurrentBotTurn(wrongHand));
-        GameState same = GameState.create(other.getConfig(), current.getView().getHandId(),
-                other.getPhase(), other.getPlayerStates(), other.getPositions(),
-                other.getCurrentActorId(), other.getCommunityCards(), other.getRemainingDeck(),
-                other.getBettingProgress());
+        GameState same = new GameState(
+                new HandContext(other.getConfig(), current.getView().getHandId(),
+                        other.getPositions()),
+                other.getPlayerStates(),
+                new BoardState(other.getCommunityCards(), other.getRemainingDeck()),
+                new RoundState(other.getPhase(), other.getCurrentActorId(),
+                        other.getBettingProgress()),
+                new BettingHistory());
         assertFalse(session.isCurrentBotTurn(copyTurn(current,
                 same.viewFor(same.getPlayers().get(4).getId()))));
         assertTrue(session.isCurrentBotTurn(current));
@@ -314,8 +321,9 @@ class SessionBotIntegrationTest {
     }
 
     private static BotTurn copyTurn(BotTurn turn, GameView view) {
-        return new BotTurn(turn.getMatchId(), turn.getRevision(), view, turn.getLegalActions(),
-                turn.getScenario(), turn.getCallRefund(), turn.getBeliefs(), turn.getPersonality());
+        BotTurn.Decision decision = new BotTurn.Decision(turn.getMatchId(), turn.getRevision(),
+                view, turn.getLegalActions());
+        return new BotTurn(decision, turn.call(), turn.getBeliefs(), turn.getPersonality());
     }
 
 }

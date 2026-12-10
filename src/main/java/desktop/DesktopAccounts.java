@@ -23,7 +23,7 @@ final class DesktopAccounts {
     }
 
     List<Map<String, String>> list() throws IOException {
-        return profiles.list().stream().map(DesktopAccounts::identity)
+        return profiles.list().stream().map(this::identity)
                 .collect(Collectors.toList());
     }
 
@@ -114,7 +114,7 @@ final class DesktopAccounts {
         long balance = saved.getBalance();
         details.put("openingBuyIn", balance < BuyInLimits.MINIMUM ? ""
                 : Long.toString(BuyInLimits.defaultAmount(balance)));
-        details.put("history", saved.getHistory().stream().map(DesktopAccounts::entry)
+        details.put("history", saved.getHistory().stream().map(this::entry)
                 .collect(Collectors.toList()));
         details.put("metrics", metrics(profiles.getLifetimeStatistics(account)));
         return details;
@@ -129,11 +129,11 @@ final class DesktopAccounts {
         return Map.of("handsPlayed", stats.getHandsPlayed(), "rates", rates);
     }
 
-    private static Map<String, String> identity(PlayerProfile profile) {
+    private Map<String, String> identity(PlayerProfile profile) {
         return Map.of("accountId", profile.getProfileId(), "name", profile.getDisplayName());
     }
 
-    private static Map<String, Object> entry(ChipHistoryEntry entry) {
+    private Map<String, Object> entry(ChipHistoryEntry entry) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("type", entry.getType().name());
         fields.put("timestamp", entry.getTimestamp().toString());

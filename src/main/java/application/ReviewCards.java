@@ -1,24 +1,13 @@
 package application;
 
 import application.ReviewedHand.Visibility;
-import domain.model.Card;
-import domain.model.PlayerState;
-import domain.model.PlayerType;
-import domain.model.PokerHandEvaluator;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import domain.model.*;
+import java.util.*;
 
 /** Tracks private holdings and records each change to the publicly visible cards. */
 final class ReviewCards {
-    private final Map<String, List<Card>> pockets = new LinkedHashMap<>();
-    private final Map<String, Visibility> visibility = new LinkedHashMap<>();
+    private final Map<String, Holding> holdings = new LinkedHashMap<>();
     private final Set<String> bots = new HashSet<>();
-    private final Set<String> winners = new HashSet<>();
     private final PokerHandEvaluator evaluator = new PokerHandEvaluator();
     private final HandHistory history;
     private List<Card> board = List.of();
@@ -26,19 +15,16 @@ final class ReviewCards {
 
     ReviewCards(List<PlayerState> seats, HandHistory history) {
         this.history = history;
-        registerDealtSeats(seats);
+        seats.forEach(this::registerSeat);
     }
 
-    private void registerDealtSeats(List<PlayerState> seats) {
-        for (PlayerState seat : seats) {
-            String id = seat.getPlayer().getId();
-            if (seat.isDealtSeat()) {
-                pockets.put(id, seat.getHoleCards());
-                visibility.put(id, Visibility.HIDDEN);
-            }
-            if (seat.getPlayer().getType() == PlayerType.BOT) {
-                bots.add(id);
-            }
+    private void registerSeat(PlayerState seat) {
+        String id = seat.getPlayer().getId();
+        if (seat.isDealtSeat()) {
+            holdings.put(id, new Holding(seat.getHoleCards()));
+        }
+        if (seat.getPlayer().getType() == PlayerType.BOT) {
+            bots.add(id);
         }
     }
 
@@ -60,13 +46,17 @@ final class ReviewCards {
 
     boolean isBot(String id) { return bots.contains(id); }
 
-    Map<String, Visibility> visibility() { return Map.copyOf(visibility); }
+    Map<String, Visibility> visibility() {
+        Map<String, Visibility> result = new LinkedHashMap<>();
+        holdings.forEach((id, hand) -> result.put(id, hand.visibility));
+        return Map.copyOf(result);
+    }
 
     Map<String, List<Card>> shown() {
         Map<String, List<Card>> publicCards = new LinkedHashMap<>();
-        visibility.forEach((id, state) -> {
-            if (state == Visibility.VOLUNTARILY_SHOWN || state == Visibility.SHOWDOWN_REVEALED) {
-                publicCards.put(id, pockets.get(id));
+        holdings.forEach((id, hand) -> {
+            if (hand.isShown()) {
+                publicCards.put(id, hand.cards);
             }
         });
         return Map.copyOf(publicCards);
@@ -74,48 +64,53 @@ final class ReviewCards {
 
     List<Card> ownerCards(String id) {
         requireDealtHuman(id);
-        return pockets.get(id);
+        return holdings.get(id).cards;
     }
 
     void requireDealtHuman(String id) {
-        if (bots.contains(id) || !pockets.containsKey(id)) {
+        if (bots.contains(id) || !holdings.containsKey(id)) {
             throw new IllegalArgumentException("Choose a dealt human seat.");
         }
     }
 
     boolean mayChangeDisclosure(String id, Set<String> forfeited) {
-        if (bots.contains(id) || !pockets.containsKey(id)) {
+        if (bots.contains(id) || !holdings.containsKey(id)) {
             return false;
         }
-        Visibility current = visibility.get(id);
+        Visibility current = holdings.get(id).visibility;
         return current == Visibility.HIDDEN
                 || (current == Visibility.MUCKED && !forfeited.contains(id));
     }
 
     void exposeHiddenBots() {
-        visibility.forEach((id, state) -> {
-            if (bots.contains(id) && state == Visibility.HIDDEN) {
+        holdings.forEach((id, hand) -> {
+            if (bots.contains(id) && hand.visibility == Visibility.HIDDEN) {
                 showVoluntarily(id);
             }
         });
     }
 
-    boolean anyTabled() { return visibility.containsValue(Visibility.SHOWDOWN_REVEALED); }
+    boolean anyTabled() {
+        return holdings.values().stream().anyMatch(Holding::isTabled);
+    }
 
     boolean canBeatTabled(String id) {
-        return visibility.entrySet().stream()
-                .filter(entry -> entry.getValue() == Visibility.SHOWDOWN_REVEALED)
-                .allMatch(entry -> evaluator.compare(holding(id), holding(entry.getKey())) >= 0);
+        List<Card> candidate = holding(id);
+        return holdings.entrySet().stream()
+                .filter(entry -> entry.getValue().isTabled())
+                .allMatch(entry -> evaluator.compare(candidate, holding(entry.getKey())) >= 0);
     }
 
     private List<Card> holding(String id) {
         List<Card> cards = new ArrayList<>(board);
-        cards.addAll(pockets.get(id));
+        cards.addAll(holdings.get(id).cards);
         return cards;
     }
 
     void muck(String id) {
-        if (visibility.put(id, Visibility.MUCKED) != Visibility.MUCKED) {
+        Holding hand = holdings.get(id);
+        if (hand.visibility != Visibility.MUCKED) {
+            hand.visibility = Visibility.MUCKED;
             history.muck(id);
         }
     }
@@ -129,9 +124,10 @@ final class ReviewCards {
     }
 
     private void expose(String id, Visibility state) {
-        visibility.put(id, state);
-        Optional<String> ranking = winners.contains(id) ? category(id) : Optional.empty();
-        history.show(id, state.name(), pockets.get(id), ranking);
+        Holding hand = holdings.get(id);
+        hand.visibility = state;
+        Optional<String> ranking = hand.winner ? category(id) : Optional.empty();
+        history.show(id, state.name(), hand.cards, ranking);
     }
 
     private Optional<String> category(String id) {
@@ -141,9 +137,9 @@ final class ReviewCards {
     }
 
     void recordWinners(Map<String, Long> payouts) {
-        payouts.forEach((id, amount) -> {
-            if (amount > 0) {
-                winners.add(id);
+        holdings.forEach((id, hand) -> {
+            if (payouts.getOrDefault(id, 0L) > 0) {
+                hand.winner = true;
             }
         });
     }
@@ -156,8 +152,22 @@ final class ReviewCards {
 
     Map<String, String> categories() {
         Map<String, String> categories = new LinkedHashMap<>();
-        shown().keySet().stream().filter(winners::contains).forEach(id ->
+        shown().keySet().stream().filter(id -> holdings.get(id).winner).forEach(id ->
                 category(id).ifPresent(name -> categories.put(id, name)));
         return Map.copyOf(categories);
+    }
+
+    private static class Holding {
+        private final List<Card> cards;
+        private Visibility visibility = Visibility.HIDDEN;
+        private boolean winner;
+
+        Holding(List<Card> cards) {
+            this.cards = List.copyOf(cards);
+        }
+
+        boolean isTabled() { return visibility == Visibility.SHOWDOWN_REVEALED; }
+
+        boolean isShown() { return isTabled() || visibility == Visibility.VOLUNTARILY_SHOWN; }
     }
 }

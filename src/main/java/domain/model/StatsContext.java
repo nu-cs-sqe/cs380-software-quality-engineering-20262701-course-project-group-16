@@ -18,14 +18,13 @@ public final class StatsContext {
      */
     public StatsContext(PreflopRaiseType preflopRaiseType, boolean threeBetOpportunity,
             boolean flopCBetOpportunity, boolean facedFlopCBetOpportunity) {
-        requireExclusiveFlopRole(flopCBetOpportunity, facedFlopCBetOpportunity);
-        requireSingleStreetContext(preflopRaiseType, threeBetOpportunity,
-                flopCBetOpportunity || facedFlopCBetOpportunity);
-        requireThreeBetClassification(preflopRaiseType, threeBetOpportunity);
         this.preflopRaiseType = preflopRaiseType;
         this.threeBetOpportunity = threeBetOpportunity;
         this.flopCBetOpportunity = flopCBetOpportunity;
         this.facedFlopCBetOpportunity = facedFlopCBetOpportunity;
+        requireExclusiveFlopRole();
+        requireSingleStreetContext();
+        requireThreeBetClassification();
     }
 
     static StatsContext none() {
@@ -44,25 +43,25 @@ public final class StatsContext {
         return new StatsContext(PreflopRaiseType.NONE, false, false, true);
     }
 
-    private static void requireExclusiveFlopRole(boolean opening, boolean facing) {
-        if (opening && facing) {
+    private void requireExclusiveFlopRole() {
+        if (flopCBetOpportunity && facedFlopCBetOpportunity) {
             throw new IllegalArgumentException("Opening and facing a flop c-bet are incompatible.");
         }
     }
 
-    private static void requireSingleStreetContext(PreflopRaiseType raise,
-            boolean threeBetOpportunity, boolean flopContext) {
-        if (flopContext && (threeBetOpportunity || raise != PreflopRaiseType.NONE)) {
+    private void requireSingleStreetContext() {
+        boolean flopContext = flopCBetOpportunity || facedFlopCBetOpportunity;
+        if (flopContext && (threeBetOpportunity || preflopRaiseType != PreflopRaiseType.NONE)) {
             throw new IllegalArgumentException("Preflop and flop context cannot be combined.");
         }
     }
 
-    private static void requireThreeBetClassification(PreflopRaiseType raise,
-            boolean opportunity) {
-        if (raise == PreflopRaiseType.THREE_BET && !opportunity) {
+    private void requireThreeBetClassification() {
+        if (preflopRaiseType == PreflopRaiseType.THREE_BET && !threeBetOpportunity) {
             throw new IllegalArgumentException("A three-bet requires an eligible opportunity.");
         }
-        if (opportunity && raise != PreflopRaiseType.NONE && raise != PreflopRaiseType.THREE_BET) {
+        if (threeBetOpportunity && preflopRaiseType != PreflopRaiseType.NONE
+                && preflopRaiseType != PreflopRaiseType.THREE_BET) {
             throw new IllegalArgumentException("This raise is not a three-bet decision.");
         }
     }

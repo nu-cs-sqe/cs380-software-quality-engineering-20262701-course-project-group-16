@@ -19,18 +19,26 @@ public final class ActionRequest {
     }
 
     private ActionRequest(String playerId, ActionType type, OptionalLong targetAmount) {
-        if (playerId.isBlank()) {
-            throw new IllegalArgumentException("A player ID and action type are required.");
-        }
-        boolean needsAmount = type == ActionType.BET || type == ActionType.RAISE;
-        if (needsAmount != targetAmount.isPresent()
-                || (targetAmount.isPresent() && targetAmount.getAsLong() <= 0)) {
-            throw new IllegalArgumentException(
-                "Only bets and raises require a positive round target.");
-        }
         this.playerId = playerId;
         this.type = type;
         this.targetAmount = targetAmount;
+        requirePlayer();
+        requireWagerTarget();
+    }
+
+    private void requirePlayer() {
+        if (playerId.isBlank()) {
+            throw new IllegalArgumentException("A player ID and action type are required.");
+        }
+    }
+
+    private void requireWagerTarget() {
+        boolean needsAmount = type == ActionType.BET || type == ActionType.RAISE;
+        boolean invalidAmount = targetAmount.isPresent() && targetAmount.getAsLong() <= 0;
+        if (needsAmount != targetAmount.isPresent() || invalidAmount) {
+            throw new IllegalArgumentException(
+                "Only bets and raises require a positive round target.");
+        }
     }
 
     public String getPlayerId() { return playerId; }

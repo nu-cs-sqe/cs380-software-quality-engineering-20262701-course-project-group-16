@@ -16,7 +16,7 @@ public final class EquityPot {
         this.eligiblePlayers = Set.copyOf(eligiblePlayers);
     }
 
-    private static void requireEligibility(long amount, Set<String> players) {
+    private void requireEligibility(long amount, Set<String> players) {
         if (amount <= 0 || players.isEmpty()) {
             throw new IllegalArgumentException("A positive pot and eligible players are required.");
         }
@@ -25,7 +25,7 @@ public final class EquityPot {
         }
     }
 
-    private static void requireId(String id) {
+    private void requireId(String id) {
         if (id.isBlank()) {
             throw new IllegalArgumentException("Pot/player IDs must be nonblank.");
         }

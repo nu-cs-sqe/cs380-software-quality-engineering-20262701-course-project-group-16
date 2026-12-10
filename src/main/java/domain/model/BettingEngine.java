@@ -1,10 +1,10 @@
 package domain.model;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Applies bets/raises, including short all-ins, and passive actions; advances closed rounds.
@@ -30,24 +30,30 @@ public final class BettingEngine {
         return next == GamePhase.SHOWDOWN ? toShowdown(before) : dealNextStreet(before, next);
     }
 
-    private static GameState dealNextStreet(GameState before, GamePhase next) {
-        int consumed = requiredCards(before, next);
+    private GameState dealNextStreet(GameState before, GamePhase next) {
+        BoardState board = dealBoard(before, next);
         List<PlayerState> players = resetRound(before.getPlayerStates());
-        Set<String> pending = nextStreetActors(players);
-        GameConfig config = before.getConfig();
-        String handId = before.getHandId();
-        HandPositions positions = before.getPositions();
-        Optional<String> firstActor = firstPostflopActor(before, players, pending);
-        List<Card> boardAfterDeal = dealtBoard(before, consumed);
-        List<Card> remainingDeck = before.getRemainingDeck();
-        List<Card> deckAfterDeal = remainingDeck.subList(consumed, remainingDeck.size());
-        BettingProgress openingBets =
-                new BettingProgress(0, config.getBigBlind(), pending, pending);
-        return GameState.create(config, handId, next, players, positions, firstActor,
-                boardAfterDeal, deckAfterDeal, openingBets, before.getBettingHistory());
+        RoundState round = openRound(before, next, players);
+        return before.afterStreetDeal(players, board, round);
     }
 
-    private static int requiredCards(GameState before, GamePhase next) {
+    private BoardState dealBoard(GameState before, GamePhase next) {
+        int consumed = requiredCards(before, next);
+        List<Card> deck = before.getRemainingDeck();
+        List<Card> board = new ArrayList<>(before.getCommunityCards());
+        board.addAll(deck.subList(BURN_CARD_COUNT, consumed));
+        return new BoardState(board, deck.subList(consumed, deck.size()));
+    }
+
+    private RoundState openRound(GameState before, GamePhase next, List<PlayerState> players) {
+        Set<String> pending = nextStreetActors(players);
+        Optional<String> firstActor = firstPostflopActor(before.getDealerSeat(), players, pending);
+        long bigBlind = before.getConfig().getBigBlind();
+        BettingProgress betting = new BettingProgress(0, bigBlind, pending, pending);
+        return new RoundState(next, firstActor, betting);
+    }
+
+    private int requiredCards(GameState before, GamePhase next) {
         int consumed = next == GamePhase.FLOP ? FLOP_DEAL_COUNT : LATER_STREET_DEAL_COUNT;
         if (before.getRemainingDeck().size() < consumed) {
             throw new IllegalArgumentException(
@@ -56,59 +62,49 @@ public final class BettingEngine {
         return consumed;
     }
 
-    private static Set<String> nextStreetActors(List<PlayerState> players) {
-        Set<String> pending = new HashSet<>();
-        players.stream().filter(PlayerState::canAct)
-                .forEach(player -> pending.add(player.getPlayer().getId()));
-        if (pending.size() < 2) {
-            pending.clear();
-        }
-        return pending;
+    private Set<String> nextStreetActors(List<PlayerState> players) {
+        Set<String> active = players.stream().filter(PlayerState::canAct)
+                .map(PlayerState::getPlayerId).collect(Collectors.toSet());
+        return active.size() < 2 ? Set.of() : active;
     }
 
-    private static Optional<String> firstPostflopActor(GameState before,
-            List<PlayerState> players, Set<String> pending) {
+    private Optional<String> firstPostflopActor(int dealerSeat, List<PlayerState> players,
+            Set<String> pending) {
         if (pending.isEmpty()) {
             return Optional.empty();
         }
         SeatOrder seats = new SeatOrder(players);
-        int firstActorSeat = seats.firstPostflopActor(before.getDealerSeat()).orElseThrow();
-        return Optional.of(players.get(firstActorSeat).getPlayer().getId());
+        int firstActor = seats.firstPostflopActor(dealerSeat).orElseThrow();
+        return Optional.of(players.get(firstActor).getPlayerId());
     }
 
-    private static List<Card> dealtBoard(GameState before, int consumed) {
-        List<Card> board = new ArrayList<>(before.getCommunityCards());
-        board.addAll(before.getRemainingDeck().subList(BURN_CARD_COUNT, consumed));
-        return board;
-    }
-
-    private static void requireClosedRound(GameState before) {
+    private void requireClosedRound(GameState before) {
         requireNoPendingDecisions(before);
         requireContestedHand(before);
         requireMatchedContributions(before);
     }
 
-    private static void requireNoPendingDecisions(GameState before) {
+    private void requireNoPendingDecisions(GameState before) {
         if (!before.getBettingProgress().getPlayersToAct().isEmpty()) {
             throw new IllegalArgumentException("Pending decisions must finish before advancing.");
         }
     }
 
-    private static void requireContestedHand(GameState before) {
+    private void requireContestedHand(GameState before) {
         if (before.getPlayerStates().stream().filter(PlayerState::isParticipating).count() < 2) {
             throw new IllegalArgumentException(
                     "An uncontested or empty hand cannot advance to another street.");
         }
     }
 
-    private static void requireMatchedContributions(GameState before) {
+    private void requireMatchedContributions(GameState before) {
         if (before.getPlayerStates().stream().filter(PlayerState::canAct)
                 .anyMatch(player -> player.getRoundContribution() < before.getCurrentBet())) {
             throw new IllegalArgumentException("An active player still owes chips in this round.");
         }
     }
 
-    private static List<PlayerState> resetRound(List<PlayerState> before) {
+    private List<PlayerState> resetRound(List<PlayerState> before) {
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState player : before) {
             players.add(player.forNextStreet());
@@ -116,12 +112,11 @@ public final class BettingEngine {
         return players;
     }
 
-    private static GameState toShowdown(GameState before) {
-        return GameState.create(before.getConfig(), before.getHandId(), GamePhase.SHOWDOWN,
-                before.getPlayerStates(), before.getPositions(), Optional.empty(),
-                before.getCommunityCards(),
-                before.getRemainingDeck(), new BettingProgress(before.getCurrentBet(),
-                before.getLastFullRaiseSize(), Set.of(), Set.of()), before.getBettingHistory());
+    private GameState toShowdown(GameState before) {
+        BettingProgress closed = new BettingProgress(before.getCurrentBet(),
+                before.getLastFullRaiseSize(), Set.of(), Set.of());
+        RoundState showdown = new RoundState(GamePhase.SHOWDOWN, Optional.empty(), closed);
+        return before.afterBetting(before.getPlayerStates(), showdown, before.getBettingHistory());
     }
 
     /**
@@ -159,24 +154,15 @@ public final class BettingEngine {
         return applyResolvedAction(before, departing, fold);
     }
 
-    private static BettingResult applyResolvedAction(GameState before, PlayerState actor,
+    private BettingResult applyResolvedAction(GameState before, PlayerState actor,
             AcceptedAction accepted) {
         int seat = actor.getPlayer().getSeat();
         List<PlayerState> players = new ArrayList<>(before.getPlayerStates());
         players.set(seat, actor.afterAction(accepted));
-        BettingProgress progress = new BettingRound(before, accepted).nextProgress(players);
-        GameState after = GameState.create(before.getConfig(), before.getHandId(),
-                before.getPhase(), players, before.getPositions(),
-                nextActorAfter(before, players, progress, seat),
-                before.getCommunityCards(), before.getRemainingDeck(), progress,
-                before.getBettingHistory().after(accepted));
+        RoundState round = new BettingRound(before, accepted).afterAction(players, seat);
+        BettingHistory history = before.getBettingHistory().after(accepted);
+        GameState after = before.afterBetting(players, round, history);
         return new BettingResult(after, accepted);
-    }
-
-    private static Optional<String> nextActorAfter(GameState before, List<PlayerState> players,
-            BettingProgress progress, int seat) {
-        return before.getCurrentActorId().filter(progress.getPlayersToAct()::contains)
-                .or(() -> nextPendingActor(players, progress.getPlayersToAct(), seat));
     }
 
     /** Queries legal actions for the current actor without constructing a next state. */
@@ -188,26 +174,15 @@ public final class BettingEngine {
                 .orElseGet(LegalActions::none);
     }
 
-    private static void requireCurrentActor(GameState before, ActionRequest request) {
+    private void requireCurrentActor(GameState before, ActionRequest request) {
         if (before.getCurrentActorId().filter(request.getPlayerId()::equals).isEmpty()) {
             throw new IllegalArgumentException("Only the current actor may act.");
         }
     }
 
-    private static void requireBettingStreet(GameState before) {
+    private void requireBettingStreet(GameState before) {
         if (before.getPhase().bettingStreet().isEmpty()) {
             throw new UnsupportedOperationException("Player actions require a betting street.");
         }
-    }
-
-    private static Optional<String> nextPendingActor(List<PlayerState> players, Set<String> pending,
-            int seat) {
-        for (int distance = 1; distance <= players.size(); distance++) {
-            PlayerState candidate = players.get((seat + distance) % players.size());
-            if (candidate.canAct() && pending.contains(candidate.getPlayer().getId())) {
-                return Optional.of(candidate.getPlayer().getId());
-            }
-        }
-        return Optional.empty();
     }
 }

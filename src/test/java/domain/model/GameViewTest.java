@@ -50,6 +50,20 @@ class GameViewTest {
     }
 
     @Test
+    void GV_04_concealedViewStaysHiddenWhenOwnerReveals() {
+        FoundationFixtures.Fixture tableFixture = FoundationFixtures.fixture();
+        tableFixture.deal();
+        GameState state = tableFixture.build();
+
+        GameView hidden = state.viewFor("p4", false);
+        GameView revealed = state.viewFor("p4", true);
+
+        assertEquals("p4", hidden.getViewerId());
+        assertEquals(2, revealed.getPlayers().get(4).getHoleCards().size());
+        assertTrue(hidden.getPlayers().stream().allMatch(seat -> seat.getHoleCards().isEmpty()));
+    }
+
+    @Test
     void GV_05() {
         assertThrows(IllegalArgumentException.class,
                 () -> FoundationFixtures.fixture().build().viewFor(""));

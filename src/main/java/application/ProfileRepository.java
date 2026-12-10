@@ -14,8 +14,6 @@ public interface ProfileRepository {
      */
     void insert(StoredProfile profile) throws IOException;
 
-    void save(List<StoredProfile> profiles) throws IOException;
-
     default List<ChipHistoryEntry> loadChipHistory(String profileId) throws IOException {
         return List.of();
     }

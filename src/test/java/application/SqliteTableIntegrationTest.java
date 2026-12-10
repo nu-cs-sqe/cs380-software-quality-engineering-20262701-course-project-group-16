@@ -120,8 +120,9 @@ class SqliteTableIntegrationTest {
         SqliteProfileRepository repository = new SqliteProfileRepository(directory);
         String id = createAccount(new ProfileService(repository), "Player")
                 .getProfile().getProfileId();
+        HandCompletion.StackChange stacks = new HandCompletion.StackChange(starting, ending);
         HandCompletion.AccountChange result = new HandCompletion.AccountChange(id, 2_000,
-                starting, ending, change(id, 2_000, "hand").getStatistics());
+                stacks, change(id, 2_000, "hand").getStatistics());
         assertThrows(IOException.class, () -> repository.save(new HandCompletion(
                 "s", "hand", Map.of(id, result), Map.of())));
         assertEquals(Map.of(id, 2_000L), repository.getBalances(Set.of(id)));
@@ -177,7 +178,8 @@ class SqliteTableIntegrationTest {
             Map<String, HandCompletion.AccountChange> accounts, String id, long balance,
             long starting, long ending, CompletedStatistics stats) {
         Map<String, HandCompletion.AccountChange> modified = new HashMap<>(accounts);
-        modified.put(id, new HandCompletion.AccountChange(id, balance, starting, ending, stats));
+        HandCompletion.StackChange stacks = new HandCompletion.StackChange(starting, ending);
+        modified.put(id, new HandCompletion.AccountChange(id, balance, stacks, stats));
         assertConflict(repository, "s", modified, Map.of("bot", 0L));
     }
 
@@ -231,7 +233,8 @@ class SqliteTableIntegrationTest {
         stats.beginHand(handId, true);
         stats.completeHand(handId, NO_FLOP, 0, 0);
         CompletedStatistics result = stats.completedSnapshot();
-        return new HandCompletion.AccountChange(id, balance, 0, 0, result);
+        return new HandCompletion.AccountChange(id, balance, new HandCompletion.StackChange(0, 0),
+                result);
     }
 
     private static AuthenticatedProfile createAccount(ProfileService service, String name)

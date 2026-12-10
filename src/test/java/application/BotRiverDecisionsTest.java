@@ -1,5 +1,8 @@
 package application;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import bot.BotEstimateValues;
 import bot.EquityPot;
 import bot.EquityRequest;
@@ -19,6 +22,7 @@ import domain.model.PlayerStatus;
 import domain.model.PlayerType;
 import domain.model.Rank;
 import domain.model.RiverOutcomeEvaluator.Outcome;
+import domain.model.RoundState;
 import domain.model.SeatOrder;
 import domain.model.Suit;
 import java.util.ArrayList;
@@ -137,8 +141,8 @@ class BotRiverDecisionsTest {
 
     private static BotTurn replaceScenario(BotTurn turn, EquityRequest scenario, long refund,
             BotPersonality personality) {
-        return new BotTurn(turn.getMatchId(), turn.getRevision(), turn.getView(),
-                turn.getLegalActions(), scenario, refund, Map.of(), personality);
+        return new BotTurn(turn.decision(), new BotCallProjection(scenario, refund),
+                Map.of(), personality);
     }
 
     private static BotTurn capture(int players, long bet, long stack, List<Card> board,
@@ -157,12 +161,17 @@ class BotRiverDecisionsTest {
                 .map(seat -> seat.getPlayer().getId())
                 .filter(id -> bet == 0 || !id.equals(OPPONENT)).collect(Collectors.toSet());
         GameConfig config = new GameConfig().withTableTotal(total);
-        GameState river = GameState.create(config, "river-boundary", GamePhase.RIVER,
-                seats, new SeatOrder(seats).positionsFor(players - 1), Optional.of(HERO), board,
-                List.of(), new BettingProgress(bet, Math.max(bet, config.getBigBlind()),
-                        pending, pending));
-        return BotTurnCapture.capture(river, new BettingEngine().getLegalActions(river), 1, 1,
-                BotTable.start(river));
+        GameState river = new GameState(
+                new HandContext(config, "river-boundary",
+                        new SeatOrder(seats).positionsFor(players - 1)),
+                seats,
+                new BoardState(board, List.of()),
+                new RoundState(GamePhase.RIVER, Optional.of(HERO),
+                        new BettingProgress(bet, Math.max(bet, config.getBigBlind()),
+                                pending, pending)),
+                new BettingHistory());
+        return new BotTurnCapture(BotTable.start(river), 1)
+                .capture(river, new BettingEngine().getLegalActions(river), 1);
     }
 
     private static PlayerState riverSeat(int index, int players, long bet, long stack,

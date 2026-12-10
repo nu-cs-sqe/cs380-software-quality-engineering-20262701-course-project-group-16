@@ -1,9 +1,12 @@
 package application;
 
+import domain.model.StatsAction.Outcome;
 import static application.FundedTableFixture.dealtHand;
 
 import java.util.Set;
 import domain.model.AcceptedAction;
+import domain.model.ResolvedAction;
+import domain.model.StatsAction;
 import domain.model.BettingStreet;
 import domain.model.GameSetup;
 import domain.model.GameState;
@@ -32,7 +35,7 @@ class HandStatisticsTest {
         PlayStats first = pending();
         PlayStats second = pending();
         HandStatistics statistics = new HandStatistics(HAND, Map.of("p1", first, "p2", second));
-        statistics.record(action(HAND, "p1", BettingStreet.PREFLOP, ResolvedActionType.CALL, 20));
+        statistics.accept(action(HAND, "p1", BettingStreet.PREFLOP, ResolvedActionType.CALL, 20));
         assertEquals(0, first.getHandsPlayed());
         assertTrue(first.getVpipPercent().isEmpty());
 
@@ -48,9 +51,11 @@ class HandStatisticsTest {
     void preservesTheEnginesThreeBetContext() {
         PlayStats stats = pending();
         HandStatistics statistics = new HandStatistics(HAND, Map.of("p1", stats));
-        statistics.record(new AcceptedAction(HAND, "p1", BettingStreet.PREFLOP,
-                ResolvedActionType.RAISE, 60, 60, false,
-                new StatsContext(PreflopRaiseType.THREE_BET, true, false, false)));
+        StatsContext opportunity = new StatsContext(PreflopRaiseType.THREE_BET, true, false, false);
+        StatsAction raise = new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.RAISE, 60),
+                opportunity);
+        statistics.accept(new AcceptedAction(HAND, "p1", raise, 60, false));
         stats.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(100, stats.getVpipPercent().orElseThrow());
         assertEquals(100, stats.getPfrPercent().orElseThrow());
@@ -61,10 +66,10 @@ class HandStatisticsTest {
     void preservesPostflopActionKindsForAggregation() {
         PlayStats stats = pending();
         HandStatistics statistics = new HandStatistics(HAND, Map.of("p1", stats));
-        statistics.record(action(HAND, "p1", BettingStreet.FLOP, ResolvedActionType.BET, 10));
-        statistics.record(action(HAND, "p1", BettingStreet.FLOP, ResolvedActionType.CALL, 10));
-        statistics.record(action(HAND, "p1", BettingStreet.TURN, ResolvedActionType.RAISE, 20));
-        statistics.record(action(HAND, "p1", BettingStreet.RIVER, ResolvedActionType.FOLD, 0));
+        statistics.accept(action(HAND, "p1", BettingStreet.FLOP, ResolvedActionType.BET, 10));
+        statistics.accept(action(HAND, "p1", BettingStreet.FLOP, ResolvedActionType.CALL, 10));
+        statistics.accept(action(HAND, "p1", BettingStreet.TURN, ResolvedActionType.RAISE, 20));
+        statistics.accept(action(HAND, "p1", BettingStreet.RIVER, ResolvedActionType.FOLD, 0));
         stats.completeHand(HAND, FLOP_WITHOUT_SHOWDOWN, 0, 0);
         assertEquals(2, stats.getAggressionFactor().orElseThrow());
         assertEquals(50, stats.getAggressionFrequencyPercent().orElseThrow());
@@ -75,7 +80,7 @@ class HandStatisticsTest {
     void nonVoluntaryActionsDoNotCreateVpipOrPfr(ResolvedActionType type) {
         PlayStats stats = pending();
         HandStatistics statistics = new HandStatistics(HAND, Map.of("p1", stats));
-        statistics.record(action(HAND, "p1", BettingStreet.PREFLOP, type,
+        statistics.accept(action(HAND, "p1", BettingStreet.PREFLOP, type,
                 type == ResolvedActionType.FORCED_POST ? 10 : 0));
         stats.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(1, stats.getHandsPlayed());
@@ -91,7 +96,7 @@ class HandStatisticsTest {
         AcceptedAction observation = action(foreign.equals("hand") ? "other" : HAND,
                 foreign.equals("player") ? "other" : "p1",
                 BettingStreet.PREFLOP, ResolvedActionType.CALL, 20);
-        assertThrows(IllegalArgumentException.class, () -> statistics.record(observation));
+        assertThrows(IllegalArgumentException.class, () -> statistics.accept(observation));
         stats.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(0, stats.getVpipPercent().orElseThrow());
     }
@@ -99,8 +104,8 @@ class HandStatisticsTest {
     @Test
     void keepsCollectorValidationForActionsAfterFolding() {
         HandStatistics statistics = new HandStatistics(HAND, Map.of("p1", pending()));
-        statistics.record(action(HAND, "p1", BettingStreet.PREFLOP, ResolvedActionType.FOLD, 0));
-        assertThrows(IllegalArgumentException.class, () -> statistics.record(
+        statistics.accept(action(HAND, "p1", BettingStreet.PREFLOP, ResolvedActionType.FOLD, 0));
+        assertThrows(IllegalArgumentException.class, () -> statistics.accept(
                 action(HAND, "p1", BettingStreet.PREFLOP, ResolvedActionType.CHECK, 0)));
     }
 
@@ -110,7 +115,7 @@ class HandStatisticsTest {
         Map<String, PlayStats> registry = new HashMap<>(Map.of("p1", stats));
         HandStatistics statistics = new HandStatistics(HAND, registry);
         registry.clear();
-        statistics.record(action(HAND, "p1", BettingStreet.PREFLOP, ResolvedActionType.CALL, 20));
+        statistics.accept(action(HAND, "p1", BettingStreet.PREFLOP, ResolvedActionType.CALL, 20));
         stats.completeHand(HAND, NO_FLOP, 0, 0);
         assertEquals(100, stats.getVpipPercent().orElseThrow());
     }
@@ -118,7 +123,7 @@ class HandStatisticsTest {
     @Test
     void startsCollectorsForEveryDealtPlayer() {
         GameState state = dealtHand(new GameInitializer(), Set.of(0, 1));
-        Consumer<AcceptedAction> record = HandStatistics.start(state);
+        Consumer<AcceptedAction> record = new HandStatistics(state);
         for (Player player : state.getPlayers()) {
             String id = player.getId();
             record.accept(action(state.getHandId(), id, BettingStreet.PREFLOP,
@@ -132,7 +137,7 @@ class HandStatisticsTest {
     @Test
     void undealtSeatsCannotRecordVoluntaryActions() {
         GameState state = new GameSetup().create(Set.of(0));
-        Consumer<AcceptedAction> record = HandStatistics.start(state);
+        Consumer<AcceptedAction> record = new HandStatistics(state);
         assertThrows(IllegalArgumentException.class, () -> record.accept(action(
                 state.getHandId(), state.getPlayers().get(0).getId(),
                 BettingStreet.PREFLOP, ResolvedActionType.CALL, 20)));
@@ -146,7 +151,9 @@ class HandStatisticsTest {
 
     private static AcceptedAction action(String hand, String player, BettingStreet street,
             ResolvedActionType type, long added) {
-        return new AcceptedAction(hand, player, street, type, added, added, false,
-                new StatsContext(PreflopRaiseType.NONE, false, false, false));
+        StatsContext context = new StatsContext(PreflopRaiseType.NONE, false, false, false);
+        StatsAction observed = new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(street, type, added), context);
+        return new AcceptedAction(hand, player, observed, added, false);
     }
 }

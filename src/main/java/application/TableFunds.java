@@ -12,16 +12,30 @@ public final class TableFunds {
     }
 
     TableFunds(long balance, long tableChips, long sessionNetChange, long fundingLimit) {
-        if (balance < 0 || tableChips < 0 || tableChips > balance) {
-            throw new IllegalArgumentException("Table chips must fit within the account balance.");
-        }
-        if (fundingLimit < 0 || fundingLimit > balance - tableChips) {
-            throw new IllegalArgumentException("Funding limit must fit the available balance.");
-        }
-        this.fundingLimit = fundingLimit;
         this.balance = balance;
         this.tableChips = tableChips;
         this.sessionNetChange = sessionNetChange;
+        this.fundingLimit = fundingLimit;
+        requireCoveredTableChips();
+        requireAffordableFundingLimit();
+    }
+
+    private void requireCoveredTableChips() {
+        if (balance < 0 || tableChips < 0 || tableChips > balance) {
+            throw new IllegalArgumentException("Table chips must fit within the account balance.");
+        }
+    }
+
+    private void requireAffordableFundingLimit() {
+        if (fundingLimit < 0 || fundingLimit > getAvailableChips()) {
+            throw new IllegalArgumentException("Funding limit must fit the available balance.");
+        }
+    }
+
+    void requireTopUp(long chips) {
+        if (chips < getMinimumTopUp() || chips > getMaximumTopUp()) {
+            throw new IllegalArgumentException("Choose an amount within the funding range.");
+        }
     }
 
     public long getBalance() { return balance; }

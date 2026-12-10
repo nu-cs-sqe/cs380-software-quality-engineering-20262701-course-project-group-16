@@ -7,24 +7,23 @@ import java.util.Optional;
 public final class BotController implements AutoCloseable {
     private final BotSession session;
     private final BotScheduler scheduler;
-    private final Runnable changed;
+    private final Runnable onBotStateChanged;
     private Optional<BotFailure> failure = Optional.empty();
-    private Object generation = new Object();
-    private boolean thinking;
+    private Optional<Object> activeTurnToken = Optional.empty();
     private boolean closed;
     private boolean paused;
 
-    public BotController(BotSession session, BotScheduler scheduler, Runnable changed) {
+    public BotController(BotSession session, BotScheduler scheduler, Runnable onBotStateChanged) {
         this.session = session;
         this.scheduler = scheduler;
-        this.changed = changed;
+        this.onBotStateChanged = onBotStateChanged;
     }
 
     public void advance() {
         if (closed) {
             return;
         }
-        if (thinking) {
+        if (isThinking()) {
             session.invalidateBotTurns();
         }
         scheduler.cancel();
@@ -34,7 +33,9 @@ public final class BotController implements AutoCloseable {
 
     /** Starts an idle turn after a table transition, preserving work and failures. */
     public void continuePlay() {
-        if (!closed && !paused && !thinking && failure.isEmpty()) {
+        boolean running = !closed && !paused;
+        boolean idle = !isThinking() && failure.isEmpty();
+        if (running && idle) {
             captureNext();
         }
     }
@@ -50,7 +51,7 @@ public final class BotController implements AutoCloseable {
 
     private void captureNext() {
         if (paused) {
-            changed.run();
+            onBotStateChanged.run();
             return;
         }
         Optional<BotTurn> turn;
@@ -61,13 +62,13 @@ public final class BotController implements AutoCloseable {
             showFailure(BotFailure.FAILED);
             return;
         }
-        turn.ifPresentOrElse(this::start, changed);
+        turn.ifPresentOrElse(this::start, onBotStateChanged);
     }
 
     private void start(BotTurn turn) {
-        thinking = true;
-        Object expected = generation;
-        changed.run();
+        Object expected = new Object();
+        activeTurnToken = Optional.of(expected);
+        onBotStateChanged.run();
         try {
             scheduler.start(turn, action -> completed(expected, turn, action),
                     reason -> failed(expected, turn, reason));
@@ -105,22 +106,21 @@ public final class BotController implements AutoCloseable {
     }
 
     private boolean current(Object expected) {
-        return !closed && generation == expected;
+        return !closed && activeTurnToken.filter(token -> token == expected).isPresent();
     }
 
     private void showFailure(BotFailure reason) {
         clearStatus();
         failure = Optional.of(reason);
-        changed.run();
+        onBotStateChanged.run();
     }
 
     private void clearStatus() {
-        generation = new Object();
-        thinking = false;
+        activeTurnToken = Optional.empty();
         failure = Optional.empty();
     }
 
-    public boolean isThinking() { return thinking; }
+    public boolean isThinking() { return activeTurnToken.isPresent(); }
     public boolean isPaused() { return paused; }
     public Optional<BotFailure> getFailure() { return failure; }
 
@@ -129,7 +129,7 @@ public final class BotController implements AutoCloseable {
             scheduler.cancel();
             session.invalidateBotTurns();
             clearStatus();
-            changed.run();
+            onBotStateChanged.run();
         }
     }
 
@@ -140,7 +140,7 @@ public final class BotController implements AutoCloseable {
             scheduler.close();
             session.invalidateBotTurns();
             clearStatus();
-            changed.run();
+            onBotStateChanged.run();
         }
     }
 }

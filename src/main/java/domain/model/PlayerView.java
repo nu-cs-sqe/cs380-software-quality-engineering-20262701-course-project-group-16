@@ -10,12 +10,21 @@ public final class PlayerView {
     private final long handContribution;
     private final List<Card> holeCards;
 
+    /** Public seat information before any private cards are revealed. */
+    public PlayerView(PlayerState state) {
+        this(state, List.of());
+    }
+
     PlayerView(PlayerState state, String viewerId) {
+        this(state, state.getPlayer().getId().equals(viewerId) ? state.getHoleCards() : List.of());
+    }
+
+    private PlayerView(PlayerState state, List<Card> holeCards) {
         this.player = state.getPlayer();
         this.status = state.getStatus();
         this.roundContribution = state.getRoundContribution();
         this.handContribution = state.getHandContribution();
-        this.holeCards = player.getId().equals(viewerId) ? state.getHoleCards() : List.of();
+        this.holeCards = List.copyOf(holeCards);
     }
 
     public String getId() { return player.getId(); }

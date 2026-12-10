@@ -21,7 +21,7 @@ public final class PlayerProfile {
         this.displayName = requireNonBlank(displayName, "Display name");
     }
 
-    private static String requireNonBlank(String value, String label) {
+    private String requireNonBlank(String value, String label) {
         if (value.isBlank()) {
             throw new IllegalArgumentException(label + " must contain a non-whitespace character.");
         }

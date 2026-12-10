@@ -5,6 +5,7 @@ Grouped assertions exercise the public getters at the stated boundary; no mutabl
 
 | ID | Public methods | State/input boundary | Expected result | Implemented |
 | --- | --- | --- | --- | --- |
+| Rejected observation | AcceptedAction | Valid check marked rejected | IllegalArgumentException | `rejectedObservationCannotCreateAnAcceptedAction` |
 | AA-01 | AcceptedAction(...); getHandId(); getPlayerId(); getStreet(); getType(); getChipsAdded(); getRoundContributionAfter(); becameAllIn(); getStatsContext(); toStatsAction() | Call adds 10 after prior contribution 10 | Accepted call observation; after=20; all fields retained | Yes |
 | AA-02 | AcceptedAction; toStatsAction | Raise-to 60 from contribution 10 adds 50 | Resolved raise; target total differs from chips added | Yes |
 | AA-04 | AcceptedAction | empty hand ID | IllegalArgumentException | Yes |

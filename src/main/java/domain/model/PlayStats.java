@@ -123,7 +123,7 @@ public final class PlayStats {
         }
     }
 
-    private static boolean hasConflictingFlopCBetRole(StatsContext before, StatsContext next) {
+    private boolean hasConflictingFlopCBetRole(StatsContext before, StatsContext next) {
         boolean openedThenFaced =
                 before.hasFlopCBetOpportunity() && next.hasFacedFlopCBetOpportunity();
         return openedThenFaced
@@ -238,7 +238,7 @@ public final class PlayStats {
         requireActionsMatchOutcome(participation);
     }
 
-    private static void requireNonnegativeAwards(long payout, long refund) {
+    private void requireNonnegativeAwards(long payout, long refund) {
         if (payout < 0 || refund < 0) {
             throw new IllegalArgumentException("Payouts and refunds must not be negative.");
         }
@@ -246,28 +246,31 @@ public final class PlayStats {
 
     private void requireParticipantOutcome(HandParticipation participation, long payout,
             long refund) {
-        if (!dealtIn && (participation.sawFlop() || payout != 0 || refund != 0)) {
+        boolean receivedChips = payout != 0 || refund != 0;
+        if (!dealtIn && (participation.sawFlop() || receivedChips)) {
             throw new IllegalArgumentException("A nonparticipant cannot have hand outcomes.");
         }
     }
 
-    private static void requireShowdownForPayout(HandParticipation participation, long payout) {
+    private void requireShowdownForPayout(HandParticipation participation, long payout) {
         if (payout > 0 && participation != HandParticipation.SHOWDOWN) {
             throw new IllegalArgumentException("A contested showdown payout requires showdown.");
         }
     }
 
     private void requireActionsMatchOutcome(HandParticipation participation) {
-        for (StatsAction action : pendingActions) {
-            boolean preflop = action.getStreet() == BettingStreet.PREFLOP;
-            if (!preflop && !participation.sawFlop()) {
-                throw new IllegalArgumentException("Postflop actions require seeing the flop.");
-            }
-            boolean playedAfterFold = participation == HandParticipation.SHOWDOWN
-                    || (preflop && participation.sawFlop());
-            if (action.getType() == ResolvedActionType.FOLD && playedAfterFold) {
-                throw new IllegalArgumentException("Folded-hand facts contradict participation.");
-            }
+        pendingActions.forEach(action -> requireActionMatchesOutcome(action, participation));
+    }
+
+    private void requireActionMatchesOutcome(StatsAction action, HandParticipation participation) {
+        boolean preflop = action.getStreet() == BettingStreet.PREFLOP;
+        if (!preflop && !participation.sawFlop()) {
+            throw new IllegalArgumentException("Postflop actions require seeing the flop.");
+        }
+        boolean playedAfterFold = participation == HandParticipation.SHOWDOWN
+                || (preflop && participation.sawFlop());
+        if (action.getType() == ResolvedActionType.FOLD && playedAfterFold) {
+            throw new IllegalArgumentException("Folded-hand facts contradict participation.");
         }
     }
 
@@ -289,7 +292,7 @@ public final class PlayStats {
         return totals[counter.ordinal()];
     }
 
-    private static OptionalDouble percentage(double numerator, double denominator) {
+    private OptionalDouble percentage(double numerator, double denominator) {
         return denominator == 0.0 ? OptionalDouble.empty()
                 : OptionalDouble.of(100.0 * numerator / denominator);
     }

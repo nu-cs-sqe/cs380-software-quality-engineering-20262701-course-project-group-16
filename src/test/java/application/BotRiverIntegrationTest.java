@@ -1,5 +1,8 @@
 package application;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import bot.MonteCarloEquityEstimator;
 import bot.UniformDealSampler;
 import domain.model.AcceptedAction;
@@ -18,6 +21,7 @@ import domain.model.PlayerStatus;
 import domain.model.PlayerType;
 import domain.model.PokerHandEvaluator;
 import domain.model.Rank;
+import domain.model.RoundState;
 import domain.model.Settlement;
 import domain.model.Suit;
 import java.util.ArrayList;
@@ -172,9 +176,14 @@ class BotRiverIntegrationTest {
                 thirdFlopCard, turnBurn, turn, riverBurn, river));
         deck.addAll(undealt);
         Set<String> pending = Set.copyOf(PLAYERS);
-        return GameState.create(new GameConfig().withTableTotal(totalOpening()), "river-regression",
-                GamePhase.PREFLOP, seats, new HandPositions(5, 0, 1), Optional.of(BOT_3),
-                List.of(), deck, new BettingProgress(BIG_BLIND, BIG_BLIND, pending, pending));
+        return new GameState(
+                new HandContext(new GameConfig().withTableTotal(totalOpening()),
+                        "river-regression", new HandPositions(5, 0, 1)),
+                seats,
+                new BoardState(List.of(), deck),
+                new RoundState(GamePhase.PREFLOP, Optional.of(BOT_3),
+                        new BettingProgress(BIG_BLIND, BIG_BLIND, pending, pending)),
+                new BettingHistory());
     }
 
     private static long totalOpening() {

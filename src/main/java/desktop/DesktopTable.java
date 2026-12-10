@@ -21,11 +21,9 @@ final class DesktopTable {
     private Payment payment = Payment.IDLE;
     private boolean stopping;
     private boolean open;
-    private boolean immediate;
-    private boolean tableLiveHands;
+    private Set<ReviewedHand.Rule> reviewRules = Set.of();
     private boolean shared;
     private Optional<String> owner = Optional.empty();
-    private boolean showBots;
     private Optional<ReviewedHand> review = Optional.empty();
     private final List<Map<String, Object>> pastHands = new ArrayList<>();
     private long revision;
@@ -52,9 +50,8 @@ final class DesktopTable {
         if (open) {
             throw new IllegalStateException("End the current table first.");
         }
-        immediate = request.flag("immediateFold");
-        showBots = request.flag("showBots");
-        tableLiveHands = !request.flag("manualShowdown");
+        reviewRules = ReviewedHand.Rule.forTable(request.flag("immediateFold"),
+                request.flag("showBots"), !request.flag("manualShowdown"));
         seatAccounts(request);
         pastHands.clear();
         open = true;
@@ -85,7 +82,7 @@ final class DesktopTable {
         if (shared) {
             owner = Optional.empty();
         }
-        review = Optional.of(session.beginReview(immediate, showBots, tableLiveHands));
+        review = Optional.of(session.beginReview(reviewRules));
         handNumber++;
         reportedActions = 0;
         payment = Payment.IDLE;
@@ -144,7 +141,7 @@ final class DesktopTable {
         response.put("categories", hand.categories());
         response.put("folded", hand.folded());
         hand.nextToShow().ifPresent(id -> response.put("showActor", id));
-        response.put("immediateFold", immediate);
+        response.put("immediateFold", reviewRules.contains(ReviewedHand.Rule.IMMEDIATE_FOLD_SHOW));
         Map<String, Object> runout = hand.runout();
         if (!runout.isEmpty()) {
             response.put("runout", runout);

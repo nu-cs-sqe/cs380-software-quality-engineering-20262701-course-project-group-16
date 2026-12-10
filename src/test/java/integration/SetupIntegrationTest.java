@@ -1,5 +1,8 @@
 package integration;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameSetup;
@@ -8,6 +11,7 @@ import domain.model.GameView;
 import domain.model.PlayerState;
 import domain.model.Card;
 import domain.model.Deck;
+import domain.model.RoundState;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -111,8 +115,12 @@ class SetupIntegrationTest {
 
     private static GameState preflop(GameState setup, List<PlayerState> players,
             List<Card> remaining) {
-        return GameState.create(setup.getConfig(), setup.getHandId(), GamePhase.PREFLOP, players,
-                setup.getPositions(), setup.getCurrentActorId(),
-                List.of(), remaining, setup.getBettingProgress());
+        return new GameState(
+                new HandContext(setup.getConfig(), setup.getHandId(), setup.getPositions()),
+                players,
+                new BoardState(List.of(), remaining),
+                new RoundState(GamePhase.PREFLOP, setup.getCurrentActorId(),
+                        setup.getBettingProgress()),
+                new BettingHistory());
     }
 }

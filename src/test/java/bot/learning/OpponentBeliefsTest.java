@@ -1,5 +1,6 @@
 package bot.learning;
 
+import domain.model.StatsAction.Outcome;
 import domain.model.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -125,9 +126,9 @@ class OpponentBeliefsTest {
     }
     @Test
     void obC07AllInCallStaysACallWithoutInventingAThreeBetOpportunity() {
-        AcceptedAction allIn = new AcceptedAction("hand", "p1", BettingStreet.PREFLOP,
-                ResolvedActionType.CALL,
-                20, 20, true, NONE);
+        StatsAction call = new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.CALL, 20), NONE);
+        AcceptedAction allIn = new AcceptedAction("hand", "p1", call, 20, true);
         DecisionContext context = context(BettingStreet.PREFLOP, false, ResolvedActionType.CALL,
                 ResolvedActionType.FOLD);
         OpponentBeliefs beliefs = new OpponentBeliefs().withDecision(new PublicDecision("match", 1,

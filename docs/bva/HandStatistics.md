@@ -1,5 +1,11 @@
 # Pending hand statistics BVA
 
+**Current API (December 10).** `HandStatistics(GameState)` initializes the seat collectors.
+`accept(AcceptedAction)` routes an observation to its player. The original test IDs,
+method names, RED/GREEN results, and Swing-era integration notes are retained below.
+
+## Original implementation and evidence
+
 `HandStatistics` is an application adapter. Its package-private constructor and
 `record` boundary are tested with real PlayStats collectors; `start(GameState)`
 creates collectors for the initialized seats. `SetupSession` uses the real

@@ -302,7 +302,7 @@ class SessionStatisticsIntegrationTest {
                     failRecord = false;
                     throw new IllegalStateException("Collector failure before recording");
                 }
-                adapter.record(action);
+                adapter.accept(action);
                 hand.events.add(action);
             };
         }

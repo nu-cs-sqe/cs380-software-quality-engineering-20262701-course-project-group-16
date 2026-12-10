@@ -1,6 +1,7 @@
 package persistence;
 
 import application.ChipHistoryEntry;
+import application.RecoveryClaim;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,16 +23,20 @@ final class SqliteRecoveryLedger {
     private static final String RECORD_CLAIM = SqlSource.read("recovery/record-claim");
     private static final String READ_RECOVERY_HISTORY = SqlSource.read("recovery/history");
 
-    private SqliteRecoveryLedger() { }
+    private final Connection connection;
 
-    static void createTable(Connection connection) throws SQLException {
+    SqliteRecoveryLedger(Connection connection) {
+        this.connection = connection;
+    }
+
+    void createTable() throws SQLException {
         try (Statement schema = connection.createStatement()) {
             schema.executeUpdate(CREATE_CLAIMS);
             schema.executeUpdate(CREATE_DAY_INDEX);
         }
     }
 
-    static boolean wasClaimed(Connection connection, String profileId, String challengeId)
+    boolean wasClaimed(String profileId, String challengeId)
             throws SQLException, IOException {
         try (PreparedStatement query = connection.prepareStatement(FIND_CLAIM_OWNER)) {
             query.setString(1, challengeId);
@@ -47,7 +52,7 @@ final class SqliteRecoveryLedger {
         }
     }
 
-    static long countClaims(Connection connection, String profileId, LocalDate date)
+    long countClaims(String profileId, LocalDate date)
             throws SQLException {
         try (PreparedStatement query = connection.prepareStatement(COUNT_DAILY_CLAIMS)) {
             query.setString(1, profileId);
@@ -58,13 +63,12 @@ final class SqliteRecoveryLedger {
         }
     }
 
-    static void recordClaim(Connection connection, String profileId, String challengeId,
-            LocalDate date, Instant timestamp, long reward, long balance) throws SQLException {
+    void recordClaim(RecoveryClaim claim, long reward, long balance) throws SQLException {
         try (PreparedStatement insert = connection.prepareStatement(RECORD_CLAIM)) {
-            insert.setString(1, challengeId);
-            insert.setString(2, profileId);
-            insert.setString(3, date.toString());
-            insert.setString(4, timestamp.toString());
+            insert.setString(1, claim.getChallengeId());
+            insert.setString(2, claim.getProfileId());
+            insert.setString(3, claim.getDate().toString());
+            insert.setString(4, claim.getTimestamp().toString());
             insert.setLong(5, reward);
             insert.setLong(6, balance);
             if (insert.executeUpdate() != 1) {
@@ -73,7 +77,7 @@ final class SqliteRecoveryLedger {
         }
     }
 
-    static List<ChipHistoryEntry> readHistory(Connection connection, String profileId)
+    List<ChipHistoryEntry> readHistory(String profileId)
             throws SQLException {
         List<ChipHistoryEntry> entries = new ArrayList<>();
         try (PreparedStatement query = connection.prepareStatement(READ_RECOVERY_HISTORY)) {

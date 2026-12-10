@@ -7,6 +7,7 @@ import application.HandCompletionFixture;
 import application.PasswordHasher;
 import application.ProfileOverview;
 import application.ProfileService;
+import application.RecoveryClaim;
 import application.RecoveryOutcome;
 import domain.model.CompletedStatistics;
 import domain.model.PasswordHash;
@@ -23,7 +24,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -123,14 +124,16 @@ class SqliteHandSettlementTest {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("winner", 100), profile("loser", 100)));
         String challenge = "fixed-recovery";
-        LocalDate date = LocalDate.of(2026, 11, 19);
+        ZonedDateTime claimedAt = PAID_AT.atZone(ZoneOffset.UTC);
+        RecoveryClaim winner = new RecoveryClaim("winner", challenge, claimedAt);
+        RecoveryClaim loser = new RecoveryClaim("loser", challenge, claimedAt);
 
         assertEquals(RecoveryOutcome.AWARDED,
-                repository.grantRecovery("winner", challenge, date, PAID_AT));
+                repository.grantRecovery(winner));
         assertEquals(RecoveryOutcome.ALREADY_AWARDED,
-                repository.grantRecovery("winner", challenge, date, PAID_AT));
+                repository.grantRecovery(winner));
         assertThrows(IOException.class,
-                () -> repository.grantRecovery("loser", challenge, date, PAID_AT));
+                () -> repository.grantRecovery(loser));
         assertEquals(300L, repository.getBalances(java.util.Set.of("winner")).get("winner"));
         assertEquals(100L, repository.getBalances(java.util.Set.of("loser")).get("loser"));
         assertEquals(1, repository.loadChipHistory("winner").size());
@@ -256,8 +259,9 @@ class SqliteHandSettlementTest {
         repository.save(List.of(profile("winner", 200), profile("loser", 400)));
         repository.save(hand("paid", "s", 200, 400, 10, -10));
         Instant rewardTime = PAID_AT.plusSeconds(1);
-        assertEquals(application.RecoveryOutcome.AWARDED, repository.grantRecovery(
-                "winner", "challenge", java.time.LocalDate.of(2026, 11, 19), rewardTime));
+        RecoveryClaim claim = new RecoveryClaim("winner", "challenge",
+                rewardTime.atZone(ZoneOffset.UTC));
+        assertEquals(RecoveryOutcome.AWARDED, repository.grantRecovery(claim));
         List<ChipHistoryEntry> history = repository.loadChipHistory("winner");
         assertEquals(ChipHistoryEntry.Type.RECOVERY_REWARD, history.get(0).getType());
         assertEquals(ChipHistoryEntry.Type.HAND_SETTLEMENT, history.get(1).getType());
@@ -272,9 +276,9 @@ class SqliteHandSettlementTest {
         SqliteProfileRepository repository = repository();
         repository.save(List.of(profile("winner", 200), profile("loser", 400)));
         repository.save(hand("paid", "s", 200, 400, 10, -10));
-        LocalDate recoveryDate = LocalDate.ofInstant(PAID_AT, ZoneOffset.UTC);
-        RecoveryOutcome outcome = repository.grantRecovery(
-                "winner", "challenge", recoveryDate, PAID_AT);
+        RecoveryClaim claim = new RecoveryClaim("winner", "challenge",
+                PAID_AT.atZone(ZoneOffset.UTC));
+        RecoveryOutcome outcome = repository.grantRecovery(claim);
 
         assertEquals(RecoveryOutcome.AWARDED, outcome);
         List<ChipHistoryEntry> history = repository.loadChipHistory("winner");

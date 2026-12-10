@@ -1,5 +1,6 @@
 package bot.learning;
 
+import domain.model.StatsAction.Outcome;
 import domain.model.*;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -66,8 +67,9 @@ class PublicDecisionTest {
                 ? new StatsContext(PreflopRaiseType.THREE_BET, true, false, false) : NONE;
         BettingStreet street =
                 type == ResolvedActionType.BET ? BettingStreet.FLOP : BettingStreet.PREFLOP;
-        AcceptedAction action = new AcceptedAction("hand", "opponent", street, type, 20, 20, true,
-                stats);
+        StatsAction observed = new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(street, type, 20), stats);
+        AcceptedAction action = new AcceptedAction("hand", "opponent", observed, 20, true);
         PublicDecision decision = new PublicDecision("match", 1, action,
                 context(street, false, type), DecisionOrigin.PLAYER_CHOICE);
         assertTrue(decision.isStrategic());

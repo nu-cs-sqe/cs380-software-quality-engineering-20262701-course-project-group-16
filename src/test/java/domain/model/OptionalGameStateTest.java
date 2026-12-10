@@ -20,9 +20,12 @@ class OptionalGameStateTest {
     void ncC02CreatesAClosedSnapshotWithExplicitActorAbsence() {
         FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();
         fixture.betting = new BettingProgress(0, 20, Set.of(), Set.of());
-        GameState after = GameState.create(fixture.config, fixture.hand, fixture.phase,
-                fixture.players, fixture.positions, Optional.empty(), fixture.community,
-                fixture.deck, fixture.betting);
+        GameState after = new GameState(
+                new HandContext(fixture.config, fixture.hand, fixture.positions),
+                fixture.players,
+                new BoardState(fixture.community, fixture.deck),
+                new RoundState(fixture.phase, Optional.empty(), fixture.betting),
+                new BettingHistory());
         assertTrue(after.getCurrentActorId().isEmpty());
         assertTrue(after.getCurrentActorSeat().isEmpty());
         assertEquals(6000, after.getTotalChips());
@@ -31,11 +34,13 @@ class OptionalGameStateTest {
     void ncC03PreservesExplicitEngineHistory() {
         GameState before = FoundationFixtures.fixture().build();
         BettingHistory history = new BettingHistory();
-        GameState after = GameState.create(before.getConfig(), before.getHandId(),
-                before.getPhase(),
-                before.getPlayerStates(), before.getPositions(), before.getCurrentActorId(),
-                before.getCommunityCards(), before.getRemainingDeck(), before.getBettingProgress(),
-                    history);
+        GameState after = new GameState(
+                new HandContext(before.getConfig(), before.getHandId(), before.getPositions()),
+                before.getPlayerStates(),
+                new BoardState(before.getCommunityCards(), before.getRemainingDeck()),
+                new RoundState(before.getPhase(), before.getCurrentActorId(),
+                        before.getBettingProgress()),
+                history);
         assertSame(history, after.getBettingHistory());
         assertEquals(before.getCurrentActorId(), after.getCurrentActorId());
     }
@@ -50,9 +55,11 @@ class OptionalGameStateTest {
         assertThrows(IllegalArgumentException.class, () -> copy(before, Optional.empty()));
     }
     private static GameState copy(GameState state, Optional<String> actor) {
-        return GameState.create(state.getConfig(), state.getHandId(), state.getPhase(),
+        return new GameState(
+                new HandContext(state.getConfig(), state.getHandId(), state.getPositions()),
                 state.getPlayerStates(),
-                state.getPositions(), actor, state.getCommunityCards(), state.getRemainingDeck(),
-                    state.getBettingProgress());
+                new BoardState(state.getCommunityCards(), state.getRemainingDeck()),
+                new RoundState(state.getPhase(), actor, state.getBettingProgress()),
+                new BettingHistory());
     }
 }
