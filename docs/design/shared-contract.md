@@ -14,18 +14,27 @@ completions on the table owner even while stdin waits for another request.
   Status and private-owner changes can advance the snapshot sequence
   independently. The renderer accepts only current snapshots and validates
   private replies against the current engine, hand, request, and visibility.
+- Account commands and lobby seats identify a persistent `accountId`. Table seats
+  and history events identify a match `playerId`. An authorized actor can issue
+  `foldAndShow` to record the fold and disclosure preference together.
+  Stale commands return `STALE_COMMAND`. Native focus rejection returns
+  `FOCUS_REQUIRED`. Expired account access returns `AUTH_REQUIRED`.
 - Java starts bot turns and settlement automatically. `retryBot` and
   `retrySettlement` are explicit intentions accepted in the corresponding
   failed state. `pauseBots` and `resumeBots` refer to the current hand.
   Opening relevant table options permits an active bot job to finish.
-  Java waits to launch its successor until the options close.
+  Java waits to launch its successor until the options close. A successful
+  next deal clears the previous hand's pause. The next-hand capability requires
+  an active seated login, which polling checks without renewing.
 - `wagerQuote` uses the observed engine, hand and revision and an exact
   decimal target string. Java returns the additional cost and remaining stack
   as decimal strings. Java revalidates the target when the player acts.
 - Public snapshots carry public action and disclosure events. The completed
   history includes the current hand after durable payment is published.
   The renderer can still animate an earlier public prefix after payment.
-  `reveal` and `inspect` return private cards only for an authorized request.
+  Public snapshots omit private card fields. An authorized `reveal` reply
+  separates the public `game` snapshot from `cards` and `validForMillis`.
+  An authorized `inspect` reply binds its private cards to the observed turn.
   Recovery question and choice identifiers carry no answer key.
 
 ## Game model foundation

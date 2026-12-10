@@ -73,13 +73,13 @@ final class HandHistory {
     }
 
     private void blind(PlayerState seat, String kind) {
-        append(kind, Map.of("id", seat.getPlayer().getId(),
+        append(kind, Map.of("playerId", seat.getPlayer().getId(),
                 "amount", Long.toString(seat.getHandContribution()),
                 "allIn", seat.getPlayer().getChipStack() == 0));
     }
 
     void action(AcceptedAction action) {
-        append(action.getType().name(), Map.of("id", action.getPlayerId(),
+        append(action.getType().name(), Map.of("playerId", action.getPlayerId(),
                 "target", Long.toString(action.getRoundContributionAfter()),
                 "amount", Long.toString(action.getChipsAdded()), "allIn", action.becameAllIn()));
     }
@@ -113,12 +113,12 @@ final class HandHistory {
     }
 
     void muck(String id) {
-        append("MUCKED", Map.of("id", id));
+        append("MUCKED", Map.of("playerId", id));
     }
 
     void show(String id, String kind, List<Card> cards, Optional<String> category) {
         Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("id", id);
+        fields.put("playerId", id);
         fields.put("cards", cards);
         category.ifPresent(name -> fields.put("category", name));
         append(kind, fields);

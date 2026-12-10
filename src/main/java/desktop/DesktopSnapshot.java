@@ -39,7 +39,8 @@ final class DesktopSnapshot {
         bindings = session.getProfileIds();
     }
 
-    Map<String, Object> render(long revision, long handNumber, Map<String, String> before) {
+    Map<String, Object> render(long revision, long handNumber, Map<String, String> before,
+            boolean hasSignedInSeat) {
         Map<String, Object> game = handFields(revision, handNumber);
         game.put("players", view.getPlayers().stream().map(this::player)
                 .collect(Collectors.toList()));
@@ -52,13 +53,19 @@ final class DesktopSnapshot {
         game.put("metrics", project(session.getStatistics(), DesktopAccounts::metrics));
         Map<String, TableFunds> funds = session.getTableFunds();
         game.put("funds", project(funds, DesktopSnapshot::funds));
-        continuationReason(funds).ifPresent(reason -> game.put("continuationReason", reason));
+        Optional<String> blocked = continuationReason(funds, hasSignedInSeat);
+        game.put("canNext", session.getSettlement().isPresent() && blocked.isEmpty());
+        blocked.ifPresent(reason -> game.put("continuationReason", reason));
         return game;
     }
 
-    private Optional<String> continuationReason(Map<String, TableFunds> funds) {
-        if (session.getSettlement().isEmpty() || session.canStartNextHand()) {
+    private Optional<String> continuationReason(Map<String, TableFunds> funds,
+            boolean hasSignedInSeat) {
+        if (session.getSettlement().isEmpty()) {
             return Optional.empty();
+        }
+        if (session.canStartNextHand()) {
+            return hasSignedInSeat ? Optional.empty() : Optional.of("signInToDeal");
         }
         List<Player> humans = view.getPlayers().stream()
                 .filter(player -> player.getType() == PlayerType.HUMAN)
@@ -83,10 +90,8 @@ final class DesktopSnapshot {
         fields.put("phase", view.getPhase());
         fields.put("pot", Long.toString(view.getPot()));
         fields.put("board", cards(view.getCommunityCards()));
-        fields.put("hole", List.of());
         fields.put("actor", session.getResult().isPresent() ? -1 : view.getCurrentActorSeat());
         fields.put("paid", session.getSettlement().isPresent());
-        fields.put("canNext", session.canStartNextHand());
         return fields;
     }
 
@@ -94,7 +99,7 @@ final class DesktopSnapshot {
         int seat = player.getSeat();
         String id = player.getId();
         Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("id", id);
+        fields.put("playerId", id);
         fields.put("seat", seat);
         fields.put("name", name(player));
         Optional.ofNullable(bindings.get(id)).ifPresent(accountId ->

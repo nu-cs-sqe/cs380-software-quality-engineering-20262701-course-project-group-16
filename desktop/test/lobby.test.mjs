@@ -4,18 +4,18 @@ import * as lobby from '../src/lobby-model.mjs';
 
 test('signed-in seats send their physical positions and optional buy-ins for Java to resolve', () => {
   const seats = lobby.emptySeats(6);
-  const account = {id: 'a', name: 'Alice', balance: '900', history: ['private'], metrics: {}};
+  const account = {accountId: 'a', name: 'Alice', balance: '900', history: ['private'], metrics: {}};
   seats[0] = lobby.occupy(seats, 0, account);
-  seats[3] = lobby.occupy(seats, 3, {id: 'b', name: 'Bob'});
+  seats[3] = lobby.occupy(seats, 3, {accountId: 'b', name: 'Bob'});
   seats[3] = {...seats[3], buyIn: '400'};
-  assert.deepEqual(lobby.lobbyEntries(seats), [{id:'a', seat:0}, {id:'b', buyIn:'400', seat:3}]);
-  assert.deepEqual(seats[0], {id:'a', name:'Alice', buyIn:''});
+  assert.deepEqual(lobby.lobbyEntries(seats), [{accountId:'a', seat:0}, {accountId:'b', buyIn:'400', seat:3}]);
+  assert.deepEqual(seats[0], {accountId:'a', name:'Alice', buyIn:''});
   assert.equal(seats.length, 6);
 });
 
 test('one account can unlock its own seat but cannot occupy a second', () => {
   const seats = lobby.emptySeats(6);
-  const account = {id:'a', name:'Alice'};
+  const account = {accountId:'a', name:'Alice'};
   seats[0] = {...lobby.occupy(seats, 0, account), buyIn:'429'};
   assert.equal(lobby.occupy(seats, 0, account).buyIn, '429');
   assert.throws(() => lobby.occupy(seats, 5, account), /duplicate/);
@@ -24,16 +24,16 @@ test('one account can unlock its own seat but cannot occupy a second', () => {
 test('only unoccupied slots can be removed when changing the local player count', () => {
   const seats = lobby.emptySeats(6);
   assert.equal(lobby.minimumPlayerCount(seats), 1);
-  seats[2] = lobby.occupy(seats, 2, {id:'a', name:'Alice'});
+  seats[2] = lobby.occupy(seats, 2, {accountId:'a', name:'Alice'});
   assert.equal(lobby.minimumPlayerCount(seats), 3);
 });
 
 test('same-name login choices keep distinct identifiers even when one account is seated', () => {
   const profiles = [
-    {id:'common-0001', name:'Jules'}, {id:'common-0002', name:'Jules'}, {id:'s', name:'Sam'}
+    {accountId:'common-0001', name:'Jules'}, {accountId:'common-0002', name:'Jules'}, {accountId:'s', name:'Sam'}
   ];
   const seats = lobby.emptySeats(6);
-  const labels = () => lobby.availableProfiles(profiles, seats).map(p => [p.id, p.label]);
+  const labels = () => lobby.availableProfiles(profiles, seats).map(p => [p.accountId, p.label]);
   assert.deepEqual(labels(), [
     ['common-0001','Jules · common-0001'], ['common-0002','Jules · common-0002'], ['s','Sam']
   ]);
@@ -43,25 +43,25 @@ test('same-name login choices keep distinct identifiers even when one account is
 
 test('ready hands the computer to the next unready human and skips bot seats', () => {
   const seats = lobby.emptySeats(6);
-  seats[1] = {id:'p2', name:'P2', buyIn:'400'};
+  seats[1] = {accountId:'p2', name:'P2', buyIn:'400'};
   assert.equal(lobby.nextUnreadySeat(seats, 3, 1), 2);
-  seats[2] = {id:'p3', name:'P3', buyIn:'800'};
+  seats[2] = {accountId:'p3', name:'P3', buyIn:'800'};
   assert.equal(lobby.nextUnreadySeat(seats, 3, 2), 0);
-  seats[0] = {id:'p1', name:'P1', buyIn:'500'};
+  seats[0] = {accountId:'p1', name:'P1', buyIn:'500'};
   assert.equal(lobby.nextUnreadySeat(seats, 3, 0), 0);
   assert.equal(lobby.nextUnreadySeat(seats, 1, 0), 0);
 });
 
 test('each guest can move to any open chair, retaining their identity and buy-in', () => {
   const seats = lobby.emptySeats(6);
-  seats[0] = {id:'a', name:'A', buyIn:'400'};
-  seats[1] = {id:'b', name:'B', buyIn:'600'};
+  seats[0] = {accountId:'a', name:'A', buyIn:'400'};
+  seats[1] = {accountId:'b', name:'B', buyIn:'600'};
   const original = [0,1,2,3,4,5];
   assert.equal(lobby.choosePosition(original,seats,0,1),original);
   for (const chair of [0,2,3,4,5]) {
     const selected = lobby.choosePosition(original,seats,0,chair);
     assert.deepEqual(lobby.lobbyEntries(seats,selected), [
-      {id:'a',buyIn:'400',seat:chair}, {id:'b',buyIn:'600',seat:1}
+      {accountId:'a',buyIn:'400',seat:chair}, {accountId:'b',buyIn:'600',seat:1}
     ]);
     assert.equal(new Set(selected).size,6);
   }

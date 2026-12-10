@@ -32,8 +32,8 @@ export function handoffGate() {
 }
 
 export function publicSnapshot(snapshot) {
-  const { validForMillis, ...publicFields } = snapshot;
-  return { ...publicFields, hole: [] };
+  const { cards, hole, validForMillis, ...publicFields } = snapshot;
+  return publicFields;
 }
 
 export function validTarget(value, min, max) {
@@ -56,12 +56,12 @@ export function seatedNames(game, lang) {
   const localized = game.players.map(player => player.type === 'BOT'
     ? { ...player, name: table.botName(player.seat + 1) } : player);
   const players = localized.map(player => {
-    if (!localized.some(other => other.id !== player.id && other.name === player.name)) return player;
+    if (!localized.some(other => other.playerId !== player.playerId && other.name === player.name)) return player;
     const seat = lobby.physicalSeat(player.seat + 1);
     return { ...player, name: player.name + ' (' + seat + ')' };
   });
   const action = game.lastAction;
-  const lastAction = action && { ...action, name: players.find(p => p.id === action.playerId)?.name ?? action.name };
+  const lastAction = action && { ...action, name: players.find(p => p.playerId === action.playerId)?.name ?? action.name };
   return { ...game, players, lastAction };
 }
 

@@ -22,7 +22,7 @@ export default function Recovery({lang = DEFAULT_LOCALE, id, request, onAccount,
     let current = true;
     setChallenge(undefined);
     setError('');
-    request('recovery', {id}).then(data => {
+    request('recovery', {accountId:id}).then(data => {
       if (current) setChallenge(data);
     }).catch(() => { if (current) setError('recovery'); });
     return () => { current = false; };
@@ -36,7 +36,7 @@ export default function Recovery({lang = DEFAULT_LOCALE, id, request, onAccount,
     setError('');
     try {
       const ordered = challenge.questions.map(question => answers[question.id]);
-      const result = await request('claim', {id, challengeId:challenge.challengeId, answers:ordered});
+      const result = await request('claim', {accountId:id, challengeId:challenge.challengeId, answers:ordered});
       if (active.current) {
         setOutcome(result.outcome);
         onAccount(result.account);

@@ -31,7 +31,7 @@ export default function TableOptions({ game, copy, lang, request, execute, refre
   }
 
   async function changeSeat(op, fields) {
-    const ok = await execute(op, { id, ...fields });
+    const ok = await execute(op, { accountId:id, ...fields });
     if (ok) close();
   }
 
@@ -43,7 +43,7 @@ export default function TableOptions({ game, copy, lang, request, execute, refre
       <button type="button" className="rr-x" aria-label={copy.close} onClick={close}>×</button></div>
     {page === 'seats' && <>
       <h2>{copy.choose}</h2><p>{copy.manageNote}</p>
-      <div className="rr-seat-list">{humans.map(p => <button type="button" key={p.id} onClick={() => select(p)}>
+      <div className="rr-seat-list">{humans.map(p => <button type="button" key={p.playerId} onClick={() => select(p)}>
         <span>{p.name}</span><small>{copy.seat} {p.seat + 1}　›</small></button>)}</div>
       {game.paid && <button type="button" className="rr-secondary" onClick={() => setPage('end')}>{copy.end}</button>}
     </>}
@@ -85,14 +85,14 @@ export default function TableOptions({ game, copy, lang, request, execute, refre
         {funds.needsRecovery && <button type="button" className="rr-primary"
           onClick={() => setPage('recover')}>{copy.recovery}</button>}
       </>}
-      <div className="rr-row">{back}{game.seatOptions[person.id]?.canLeave &&
+      <div className="rr-row">{back}{game.seatOptions[person.playerId]?.canLeave &&
         <button type="button" className="rr-secondary fold"
           onClick={() => setPage('leave')}>{copy.leave}</button>}</div>
     </>}
     {page === 'leave' && person && <>
       <h2>{copy.leaveConfirm(person.name)}</h2><p>{copy.leaveNote}</p>
       <div className="rr-row">{back}<button className="rr-secondary fold" type="button"
-        disabled={busy || !game.seatOptions[person.id]?.canLeave}
+        disabled={busy || !game.seatOptions[person.playerId]?.canLeave}
         onClick={() => changeSeat('quit', {})}>{copy.leave}</button></div>
     </>}
     {page === 'recover' && person && <Recovery key={id} lang={lang} id={id} request={request}

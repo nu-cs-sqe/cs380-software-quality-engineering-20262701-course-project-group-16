@@ -77,15 +77,15 @@ function PaidControls({ game, copy, busy, execute, openOptions, showDetails }) {
 
 function TurnStrip({ game, actor, hole, copy, lang, request, busy, execute, conceal, openOptions, solo, showDetails }) {
   if (game.showActor) {
-    const showing = game.players.find(player => player.id === game.showActor);
+    const showing = game.players.find(player => player.playerId === game.showActor);
     return <section className="rr-actions"><div className="rr-turn-copy"><small>{copy.SHOWDOWN}</small>
       <h2>{copy.pass(showing.name)}</h2></div><button type="button" className="rr-primary"
         hidden={Boolean(solo && game.privateOwner === showing.accountId)} disabled={busy} onClick={async () => {
-          if (await execute('handoff', { id: showing.accountId })) openOptions('showdown');
+          if (await execute('handoff', { accountId: showing.accountId })) openOptions('showdown');
         }}>{copy.showdownChoice}</button></section>;
   }
   if (game.result) {
-    const winners = game.players.filter(player => game.result.winners.includes(player.id));
+    const winners = game.players.filter(player => game.result.winners.includes(player.playerId));
     return <section className="rr-actions rr-outcome">
       <div className="rr-outcome-icon" aria-hidden="true">♠</div>
       <div className="rr-turn-copy"><small>{game.result.uncontested ? copy.uncontested : copy[game.phase]}</small>
@@ -113,13 +113,14 @@ function TurnStrip({ game, actor, hole, copy, lang, request, busy, execute, conc
     return <BettingControls key={game.handId + ':' + game.revision}
       player={actor} hole={hole} solo={solo} busy={locked}
       game={game} copy={copy} lang={lang} request={request} conceal={conceal}
-      submit={fields => execute('act', { id: actor.accountId, ...fields })} />;
+      submit={fields => execute('act', { accountId: actor.accountId, ...fields })}
+      foldAndShow={() => execute('foldAndShow', { accountId: actor.accountId })} />;
   }
   return <section className="rr-actions rr-handoff" data-testid="handoff">
     <div className="rr-handoff-icon"><CardBacks /></div>
     <div className="rr-turn-copy"><small>{copy.ready}</small><h2>{copy.pass(actor.name)}</h2><p>{copy.privacy}</p></div>
     <button type="button" className="rr-primary" disabled={busy}
-      onClick={() => execute('reveal', { id: actor.accountId })}>
+      onClick={() => execute('reveal', { accountId: actor.accountId })}>
       <span aria-hidden="true">♢</span>{copy.confirm(actor.name)}</button>
   </section>;
 }
@@ -144,7 +145,7 @@ function Runout({ game, copy, lang, onFinish }) {
   const frame = replayAt(events, events.length - 1);
   const visibility = Object.fromEntries(frame.dealt.map(id => [id, frame.visibility[id] || 'HIDDEN']));
   const players = game.players.map(player => ({
-    ...player, stack: String(frame.stacks[player.id]), round: '0',
+    ...player, stack: String(frame.stacks[player.playerId]), round: '0',
   }));
   const publicGame = { ...game, board: game.board.slice(0, boardSize), phase, result: '',
     shown: frame.shown, visibility, categories: frame.categories, events, actor: -1,
@@ -276,7 +277,7 @@ export default function Table({ lang, request, initialGame, onEnd }) {
             <span aria-hidden="true">← </span>{copy.backToTable}
           </button>
           <h2>
-            {game.players.filter(p => game.result.winners.includes(p.id))
+            {game.players.filter(p => game.result.winners.includes(p.playerId))
               .map(player => player.name).join(' / ')} · {copy.won}
           </h2>
           <SettlementSummary game={game} copy={copy} lang={lang} />
@@ -316,7 +317,7 @@ export default function Table({ lang, request, initialGame, onEnd }) {
             {showCurtain ? (
               <HandoffCurtain game={game} actor={actor} copy={copy}
                 busy={busy} error={error} viewTable={() => setScreen('board')}
-                reveal={() => execute('reveal', { id: actor.accountId })} />
+                reveal={() => execute('reveal', { accountId: actor.accountId })} />
             ) : waitingForHandoff ? (
               <section className="rr-actions">
                 <div className="rr-turn-copy"><small>{copy.ready}</small>

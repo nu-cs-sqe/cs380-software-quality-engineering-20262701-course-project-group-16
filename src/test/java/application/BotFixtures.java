@@ -6,7 +6,7 @@ import domain.model.*;
 import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
-final class BotFixtures {
+public final class BotFixtures {
     private static final int HAND_ACTION_LIMIT = 200;
     private static final int TRIALS_PER_DECISION = 32;
 
@@ -19,6 +19,12 @@ final class BotFixtures {
             }
         };
         return new GameInitializer(new GameConfig(), dealer, new Random(380));
+    }
+
+    public static SetupSession seededTableSession() {
+        Random nextDeal = new Random(380);
+        return new SetupSession(initializer(), new BettingEngine(), new ShowdownResolver(),
+                HandStatistics::start, nextDeal);
     }
 
     static SetupSession started(int humans) {

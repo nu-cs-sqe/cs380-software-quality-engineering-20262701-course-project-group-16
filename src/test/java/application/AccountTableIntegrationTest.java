@@ -893,8 +893,7 @@ class AccountTableIntegrationTest {
         }
 
         SetupSession start() {
-            SetupSession session = new SetupSession(BotFixtures.initializer(), new BettingEngine(),
-                    new ShowdownResolver(), HandStatistics::start, new java.util.Random(380));
+            SetupSession session = BotFixtures.seededTableSession();
             session.startTable(profiles, accounts, store);
             return session;
         }

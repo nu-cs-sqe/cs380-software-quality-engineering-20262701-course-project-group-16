@@ -14,10 +14,10 @@ function SeatSelection({t, seats, positions, slot, choose, busy}) {
         const selected = index === slot;
         return <button type="button" key={position} data-position={position}
           className={'rr-seat rr-chair pos-' + position} aria-pressed={selected}
-          disabled={busy || (!selected && Boolean(occupant.id))} onClick={() => choose(position)}>
+          disabled={busy || (!selected && Boolean(occupant.accountId))} onClick={() => choose(position)}>
           <small>{t.physicalSeat(position + 1)}</small>
           <strong>{occupant.name || (selected ? t.yourSeat : t.availableSeat)}</strong>
-          {occupant.id && selected && <small>{t.yourSeat}</small>}
+          {occupant.accountId && selected && <small>{t.yourSeat}</small>}
         </button>;
       })}
     </TableFrame>
@@ -26,7 +26,7 @@ function SeatSelection({t, seats, positions, slot, choose, busy}) {
 
 function humanSlotStatus(seat, t) {
   if (seat.buyIn) return t.ready;
-  return seat.id ? t.signed : t.waiting;
+  return seat.accountId ? t.signed : t.waiting;
 }
 
 function PlayerSlots({t, seats, count, slot, busy, onSelect}) {
@@ -154,8 +154,8 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
       if (!mounted.current) return;
       const occupant = occupy(seats, slot, authenticated);
       replaceSeat(slot, occupant);
-      setProfiles(old => old.some(profile => profile.id === occupant.id) ? old :
-        [...old, {id:occupant.id, name:occupant.name}]);
+      setProfiles(old => old.some(profile => profile.accountId === occupant.accountId) ? old :
+        [...old, {accountId:occupant.accountId, name:occupant.name}]);
       setAttempt(value => value + 1);
       if (ticket === generation.current) setAccount(authenticated);
     });
@@ -163,7 +163,7 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
 
   function confirmBuyIn(amount) {
     return perform('buyIn', async ticket => {
-      const buyIn = seat.buyIn ? '' : (await request('buyInQuote', {id:seat.id, buyIn:amount})).buyIn;
+      const buyIn = seat.buyIn ? '' : (await request('buyInQuote', {accountId:seat.accountId, buyIn:amount})).buyIn;
       if (mounted.current && generation.current === ticket) markSeat(buyIn);
     });
   }
@@ -180,7 +180,7 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
 
   function signOut() {
     return perform('logout', async () => {
-      await request('logout', {id:seat.id});
+      await request('logout', {accountId:seat.accountId});
       if (mounted.current) { replaceSeat(slot, emptySeats(seats.length)[slot]); conceal(); }
     });
   }
@@ -237,7 +237,7 @@ export default function Lobby({lang = DEFAULT_LOCALE, request, onStart}) {
         {loadState === 'pending' ? <p role="status">{t.loading}</p> :
           loadState === 'failed' ? <><p className="rr-error" role="alert">{t.errors.profiles}</p>
             <button type="button" className="rr-secondary" onClick={() => setReload(value => value + 1)}>{t.retry}</button></> :
-          account ? <PrivateAccount key={account.id} lang={lang} account={account} seat={seat} slot={slot}
+          account ? <PrivateAccount key={account.accountId} lang={lang} account={account} seat={seat} slot={slot}
             request={request} onAccount={updated => {
               if (epoch === generation.current) setAccount(updated);
               setAttempt(value => value + 1);

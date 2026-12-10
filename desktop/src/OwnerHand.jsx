@@ -12,9 +12,9 @@ export default function OwnerHand({game, player, copy, request, execute, busy, s
   const generation = useRef(0);
   const account = player.accountId;
   const authorized = account === game.privateOwner && !needsLogin;
-  const fields = {handId:game.handId, revision:game.revision, id:account};
-  const visibility = game.visibility[player.id];
-  const seatOptions = game.seatOptions[player.id];
+  const fields = {handId:game.handId, revision:game.revision, accountId:account};
+  const visibility = game.visibility[player.playerId];
+  const seatOptions = game.seatOptions[player.playerId];
   const choice = seatOptions?.disclosure;
   const holding = inspection?.engineId === game.engineId && inspection.handId === game.handId
     && inspection.revision === game.revision && inspection.account === account ? inspection : undefined;
@@ -61,7 +61,7 @@ export default function OwnerHand({game, player, copy, request, execute, busy, s
 
   async function unlock(event) {
     event.preventDefault();
-    const fields = {id:account, password:credential.current.value};
+    const fields = {accountId:account, password:credential.current.value};
     credential.current.value = '';
     if (await execute('switchOwner', fields)) {
       setNeedsLogin(false);
@@ -70,7 +70,7 @@ export default function OwnerHand({game, player, copy, request, execute, busy, s
     } else setError(copy.cardAccessError);
   }
   async function choose(choice) {
-    if (await execute('disclose', {id:account, choice})) {
+    if (await execute('disclose', {accountId:account, choice})) {
       setError('');
       close?.();
     } else setError(copy.cardAccessError);

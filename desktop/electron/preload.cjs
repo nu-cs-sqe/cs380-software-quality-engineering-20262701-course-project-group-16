@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('poker', {
   requestReply,
   request: async (op, fields) => {
     const reply = await requestReply(op, fields);
-    if (!reply.ok) throw new Error(reply.error);
+    if (!reply.ok) throw Object.assign(new Error(reply.error), { code: reply.code });
     return reply.data;
   },
 });

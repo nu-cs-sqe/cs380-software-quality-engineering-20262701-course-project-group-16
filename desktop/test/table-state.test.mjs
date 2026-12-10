@@ -47,9 +47,9 @@ test('public replies cannot overwrite a newer snapshot from this engine', () => 
 });
 
 test('public snapshots discard the private hand and its display lifetime', () => {
-  const state = { ...turn, hole, pot: '100', validForMillis: 1_800_000 };
-  assert.deepEqual(publicSnapshot(state), { ...turn, hole: [], pot: '100' });
-  assert.equal(state.hole.length, 2);
+  const state = { ...turn, hole, cards: hole, pot: '100', validForMillis: 1_800_000 };
+  assert.deepEqual(publicSnapshot(state), { ...turn, pot: '100' });
+  assert.equal(state.cards.length, 2);
 });
 
 test('raise-to validates inclusive integer boundaries beyond Number precision', () => {
@@ -65,9 +65,9 @@ test('raise-to validates inclusive integer boundaries beyond Number precision', 
 
 test('duplicate display names are disambiguated by physical seat, including public actions', () => {
   const game = { players: [
-    { id: 'a', type: 'HUMAN', seat: 0, name: 'Alex' },
-    { id: 'b', type: 'HUMAN', seat: 2, name: 'Alex' },
-    { id: 'c', type: 'BOT', seat: 1, name: 'Bot 2' },
+    { playerId: 'a', type: 'HUMAN', seat: 0, name: 'Alex' },
+    { playerId: 'b', type: 'HUMAN', seat: 2, name: 'Alex' },
+    { playerId: 'c', type: 'BOT', seat: 1, name: 'Bot 2' },
   ], lastAction: { playerId: 'b', name: 'Alex' } };
   const view = seatedNames(game, 'en');
   assert.deepEqual(view.players.map(p => p.name), ['Alex (Seat 1)', 'Alex (Seat 3)', 'Bot 2']);

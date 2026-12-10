@@ -93,6 +93,26 @@ class ReviewedHandTest {
     }
 
     @Test
+    void headsUpButtonOnTheFinalSeatPlacesTheBigBlindAcrossTheGap() {
+        List<PlayerState> seats = new ArrayList<>();
+        for (int seat = 0; seat < 6; seat++) {
+            seats.add(seat(seat, 0, 0, PlayerStatus.ELIMINATED, List.of()));
+        }
+        List<Card> buttonCards = pair(Rank.KING, Suit.HEARTS, Suit.SPADES);
+        List<Card> blindCards = pair(Rank.QUEEN, Suit.CLUBS, Suit.DIAMONDS);
+        seats.set(5, seat(5, 2990, 10, PlayerStatus.ACTIVE, buttonCards));
+        seats.set(1, seat(1, 2980, 20, PlayerStatus.ACTIVE, blindCards));
+        Set<String> pending = Set.of("p5", "p1");
+        GameState opening = GameState.create(new GameConfig(), "sparse", GamePhase.PREFLOP,
+                seats, new HandPositions(5, 5, 1), Optional.of("p5"), List.of(), List.of(),
+                new BettingProgress(20, 20, pending, pending));
+
+        ReviewedHand review = new ReviewedHand(opening, false, false);
+
+        assertEquals(Map.of("p5", "BTN/SB", "p1", "BB"), review.events().get(0).get("positions"));
+    }
+
+    @Test
     void royalBoardTiesTheMainAndSidePotsAfterAllLiveHandsAreExposed() {
         List<Card> deck = new ArrayList<>(new Deck().deal(52));
         List<Card> board = List.of(new Card(Rank.TEN, Suit.HEARTS),
@@ -243,7 +263,7 @@ class ReviewedHandTest {
         assertSame(paid, session.getSettlement().orElseThrow());
         assertEquals(0L, paid.getPayouts().get(folder));
         assertEquals(Map.of("kind", "VOLUNTARILY_SHOWN", "street", GamePhase.SHOWDOWN,
-                "id", folder, "cards", review.ownerCards(folder)), lastEvent(review));
+                "playerId", folder, "cards", review.ownerCards(folder)), lastEvent(review));
         assertEquals(1, review.events().stream()
                 .filter(event -> "AWARD".equals(event.get("kind"))).count());
     }
@@ -262,17 +282,20 @@ class ReviewedHandTest {
         Map<String, String> stacks = new HashMap<>();
         opening.getPlayers().forEach(p -> stacks.put(p.getId(), "1000"));
         assertEquals(stacks, openingEvents.get(0).get("stacks"));
+        String smallBlindId = opening.getPlayers().get(smallSeat).getId();
+        String bigBlindId = opening.getPlayers().get(bigSeat).getId();
         assertEquals(Map.of("kind", "SMALL_BLIND", "street", GamePhase.PREFLOP,
-                "id", opening.getPlayers().get(smallSeat).getId(), "amount", "10", "allIn", false),
+                "playerId", smallBlindId, "amount", "10", "allIn", false),
                 openingEvents.get(1));
         assertEquals(Map.of("kind", "BIG_BLIND", "street", GamePhase.PREFLOP,
-                "id", opening.getPlayers().get(bigSeat).getId(), "amount", "20", "allIn", false),
+                "playerId", bigBlindId, "amount", "20", "allIn", false),
                 openingEvents.get(2));
 
         String caller = current(session);
         session.submitAction(new ActionRequest(caller, ActionType.CALL));
         assertEquals(Map.of("kind", "CALL", "street", GamePhase.PREFLOP,
-                "id", caller, "target", "20", "amount", "20", "allIn", false), lastEvent(review));
+                "playerId", caller, "target", "20", "amount", "20", "allIn", false),
+                lastEvent(review));
         playToShowdown(session, review);
         assertEquals(3, openingEvents.size());
         List<Card> board = session.getView().orElseThrow().getCommunityCards();
@@ -312,7 +335,7 @@ class ReviewedHandTest {
         session.showCards(winner);
         assertEquals(Map.of(winner, category), review.categories());
         assertEquals(Map.of("kind", "VOLUNTARILY_SHOWN", "street", GamePhase.SHOWDOWN,
-                "id", winner, "cards", holeCards, "category", category), lastEvent(review));
+                "playerId", winner, "cards", holeCards, "category", category), lastEvent(review));
         assertSame(paid, session.getSettlement().orElseThrow());
     }
 
@@ -374,7 +397,7 @@ class ReviewedHandTest {
         assertFalse(review.showAfterHand(folder));
         assertTrue(review.withdrawnClaims().isEmpty());
         assertEquals(ReviewedHand.Visibility.MUCKED, review.visibility().get(folder));
-        assertEquals(Map.of("kind", "MUCKED", "street", GamePhase.PREFLOP, "id", folder),
+        assertEquals(Map.of("kind", "MUCKED", "street", GamePhase.PREFLOP, "playerId", folder),
                 lastEvent(review));
         List<Map<String, Object>> afterMuck = review.events();
         session.muckCards(folder);
@@ -426,7 +449,7 @@ class ReviewedHandTest {
         assertEquals(botMucked ? ReviewedHand.Visibility.MUCKED
                 : ReviewedHand.Visibility.SHOWDOWN_REVEALED, review.visibility().get("p0"));
         assertEquals(botMucked ? "MUCKED" : "SHOWDOWN_REVEALED", lastEvent(review).get("kind"));
-        assertEquals("p0", lastEvent(review).get("id"));
+        assertEquals("p0", lastEvent(review).get("playerId"));
         assertEquals(botMucked ? Set.of("p1") : Set.of("p0", "p1"), review.shown().keySet());
         assertEquals(expectedHeadsUpPayout(botPair).keySet(),
                 Set.copyOf(session.getResult().orElseThrow().getWinnerIds()));
@@ -602,7 +625,7 @@ class ReviewedHandTest {
         assertTrue(review.categories().isEmpty());
         assertTrue(review.winningCards().isEmpty());
         assertEquals(Map.of("kind", "VOLUNTARILY_SHOWN", "street", GamePhase.SHOWDOWN,
-                "id", winner, "cards", cards), lastEvent(review));
+                "playerId", winner, "cards", cards), lastEvent(review));
         assertSame(paid, session.getSettlement().orElseThrow());
     }
 

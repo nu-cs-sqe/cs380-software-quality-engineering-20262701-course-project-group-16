@@ -6,11 +6,11 @@ const { Engine } = require('./engine.cjs');
 
 const page = path.join(__dirname, '..', 'dist', 'index.html');
 const allowed = new Set(['profiles', 'register', 'login', 'overview', 'logout', 'recovery',
-  'claim', 'lobby', 'buyInQuote', 'start', 'state', 'openTable', 'hide', 'reveal', 'act',
+  'claim', 'lobby', 'buyInQuote', 'start', 'state', 'openTable', 'hide', 'reveal', 'act', 'foldAndShow',
   'pauseBots', 'resumeBots', 'retryBot', 'retrySettlement', 'next', 'topup', 'wagerQuote',
   'quit', 'end', 'inspect', 'disclose', 'history', 'handoff', 'switchOwner']);
 const FOCUS_REQUIRED_OPERATIONS = [
-  'reveal', 'act', 'inspect', 'disclose', 'handoff', 'switchOwner',
+  'reveal', 'act', 'foldAndShow', 'inspect', 'disclose', 'handoff', 'switchOwner',
 ];
 
 let engine;
@@ -59,7 +59,8 @@ function handleCommand(event, command) {
     throw new Error('Unknown desktop request.');
   }
   if (FOCUS_REQUIRED_OPERATIONS.includes(command.op) && !window.isFocused()) {
-    throw new Error('Bring the table into focus to take your turn.');
+    throw Object.assign(new Error('Bring the table into focus to take your turn.'),
+      { code: 'FOCUS_REQUIRED' });
   }
   return engine.request(command);
 }

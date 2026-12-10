@@ -55,6 +55,9 @@ final class DesktopBridge {
             return error("Could not complete the local account operation.");
         } catch (ArithmeticException outsideRange) {
             return error("The amount is outside the supported range.");
+        } catch (DesktopTable.StaleCommand stale) {
+            return JSON.toJson(Map.of("ok", false, "error", stale.getMessage(),
+                    "code", "STALE_COMMAND"));
         } catch (DesktopAccounts.AuthenticationRequired required) {
             return JSON.toJson(Map.of(
                     "ok", false, "error", required.getMessage(), "code", "AUTH_REQUIRED"));
@@ -85,11 +88,11 @@ final class DesktopBridge {
             case "login":
                 return accounts.login(request);
             case "overview":
-                return accounts.overview(accounts.require(request.text("id")));
+                return accounts.overview(accounts.require(request.text("accountId")));
             case "logout":
-                return logout(request.text("id"));
+                return logout(request.text("accountId"));
             case "recovery":
-                return recovery.begin(accounts.require(request.text("id")));
+                return recovery.begin(accounts.require(request.text("accountId")));
             case "claim":
                 return claim(request);
             case "lobby":
@@ -119,7 +122,7 @@ final class DesktopBridge {
     }
 
     private Map<String, Object> claim(DesktopRequest request) throws IOException {
-        String id = request.text("id");
+        String id = request.text("accountId");
         AuthenticatedProfile account = accounts.require(id);
         table.requireRecoverable(id);
         RecoveryOutcome outcome = recovery.claim(account, request);

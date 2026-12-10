@@ -123,18 +123,18 @@ export function useTableRequests({
   }, [adopt]);
 
   const showPrivateHand = useCallback((ticket, response, requestedAt) => {
-    if (!sameTurn(ticket, response)) return false;
+    if (!sameTurn(ticket, response.game)) return false;
     // Count the time spent in transit against the display period.
     const expiresAt = requestedAt + response.validForMillis;
     if (!Number.isFinite(expiresAt) || expiresAt <= performance.now()) {
       concealAndLockOwnerIfRequired();
       return false;
     }
-    if (!adopt(response)) return false;
+    if (!adopt(response.game)) return false;
     // An authorized reveal can replace the previous owner during snapshot adoption.
-    const visibleTicket = gate.current.begin(response);
+    const visibleTicket = gate.current.begin(response.game);
     privatePending.current = true;
-    setPrivateHand({ cards: response.hole, ticket: visibleTicket, expiresAt });
+    setPrivateHand({ cards: response.cards, ticket: visibleTicket, expiresAt });
     onRevealed();
     return true;
   }, [adopt, concealAndLockOwnerIfRequired, onRevealed]);
@@ -154,7 +154,7 @@ export function useTableRequests({
     if (locked.current) return false;
     locked.current = true;
     const turn = latest.current;
-    if (op === 'act') {
+    if (op === 'act' || op === 'foldAndShow') {
       flushSync(() => {
         setBusy(true);
         clearPrivate();
@@ -184,7 +184,7 @@ export function useTableRequests({
       clearPrivate();
       await refresh();
       if (mounted.current) {
-        setFailure(op);
+        setFailure(op === 'foldAndShow' ? 'act' : op);
       }
       return false;
     } finally {

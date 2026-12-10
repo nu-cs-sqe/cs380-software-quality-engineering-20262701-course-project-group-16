@@ -47,6 +47,7 @@ final class DesktopTable {
     private int reportedActions;
     private final String engineId = UUID.randomUUID().toString();
     private long snapshotSequence;
+    private boolean projectedDealAuthorization;
     private Optional<Map<String, Object>> publicSnapshot = Optional.empty();
     private Optional<String> projectedOwner = Optional.empty();
     private Map<String, String> before = Map.of();
@@ -112,10 +113,16 @@ final class DesktopTable {
         before = Map.copyOf(stacks);
     }
 
+    private boolean hasSignedInSeat() {
+        return session.getProfileIds().values().stream().anyMatch(accounts::active);
+    }
+
     Map<String, Object> state() {
         requireOpen();
         Optional<String> activeOwner = owner.filter(accounts::active);
-        if (!projectedOwner.equals(activeOwner)) {
+        boolean dealAuthorized = session.getSettlement().isPresent() && hasSignedInSeat();
+        if (!projectedOwner.equals(activeOwner) || projectedDealAuthorization != dealAuthorized) {
+            projectedDealAuthorization = dealAuthorized;
             projectedOwner = activeOwner;
             invalidateSnapshot();
         }
@@ -140,7 +147,8 @@ final class DesktopTable {
 
     private Map<String, Object> buildSnapshot() {
         DesktopSnapshot snapshot = new DesktopSnapshot(session, accounts);
-        Map<String, Object> response = snapshot.render(revision, handNumber, before);
+        Map<String, Object> response =
+                snapshot.render(revision, handNumber, before, projectedDealAuthorization);
         ReviewedHand hand = review.orElseThrow();
         response.put("visibility", hand.visibility());
         response.put("shown", hand.shown());
@@ -155,7 +163,6 @@ final class DesktopTable {
         if (!runout.isEmpty()) {
             response.put("runout", runout);
         }
-        response.put("pastHands", pastHands.size());
         response.put("mode", shared ? "SHARED" : "SOLO");
         response.put("capacity", view().getPlayers().size());
         response.put("seatOptions", seatOptions(hand));
@@ -255,8 +262,13 @@ final class DesktopTable {
                 break;
             case "reveal":
                 return reveal(request);
+            case "foldAndShow":
+                session.foldAndShow(authorizedActor(request));
+                break;
             case "act":
-                act(request);
+                String actor = authorizedActor(request);
+                ActionRequest action = bettingIntent(request, actor);
+                session.submitAction(action);
                 break;
             case "retryBot":
                 if (bots.getFailure().isEmpty()) {
@@ -265,7 +277,7 @@ final class DesktopTable {
                 bots.advance();
                 return state();
             case "quit":
-                session.quit(playerFor(request.text("id")));
+                session.quit(playerFor(request.text("accountId")));
                 break;
             case "retrySettlement":
                 if (payment != Payment.FAILED) {
@@ -277,7 +289,7 @@ final class DesktopTable {
                 startNextHand();
                 break;
             case "topup":
-                String id = request.text("id");
+                String id = request.text("accountId");
                 playerFor(id);
                 session.addTableChips(id, request.chips("amount"));
                 break;
@@ -320,13 +332,14 @@ final class DesktopTable {
     }
 
     private void startNextHand() {
-        if (session.getProfileIds().values().stream().noneMatch(accounts::active)) {
+        if (!hasSignedInSeat()) {
             throw new IllegalStateException("Sign in to deal the next hand.");
         }
         Map<String, Object> previous = publicHistory();
         session.nextHand();
         pastHands.add(previous);
         beginHand();
+        bots.resume();
     }
 
     private void closeTable() {
@@ -373,7 +386,7 @@ final class DesktopTable {
     }
 
     private void switchOwner(DesktopRequest request) throws IOException, GeneralSecurityException {
-        String account = request.text("id");
+        String account = request.text("accountId");
         if (!binds(account)) {
             throw new IllegalArgumentException("Choose a seated human account.");
         }
@@ -382,7 +395,7 @@ final class DesktopTable {
     }
 
     private void showdownHandoff(DesktopRequest request) {
-        String account = request.text("id");
+        String account = request.text("accountId");
         String player = playerFor(account);
         if (!review.orElseThrow().nextToShow().filter(player::equals).isPresent()) {
             throw new IllegalStateException("Wait for this seat's showdown turn.");
@@ -391,7 +404,7 @@ final class DesktopTable {
     }
 
     private String authorizedPlayer(DesktopRequest request) {
-        String account = request.text("id");
+        String account = request.text("accountId");
         requirePrivateOwner(account);
         return playerFor(account);
     }
@@ -440,24 +453,32 @@ final class DesktopTable {
             String name = Optional.ofNullable(session.getProfileIds().get(id))
                     .map(accounts::displayName)
                     .orElseGet(() -> "Bot " + (player.getSeat() + 1));
-            seats.add(Map.of("id", id, "name", name, "seat", player.getSeat(),
+            seats.add(Map.of("playerId", id, "name", name, "seat", player.getSeat(),
                     "type", player.getType()));
         }
         return Map.of("number", handNumber, "handId", view().getHandId(),
                 "players", seats, "events", review.orElseThrow().events());
     }
 
+    static final class StaleCommand extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        private StaleCommand() {
+            super("This table view is out of date.");
+        }
+    }
+
     private void requireCurrent(DesktopRequest request) {
         requireHand(request);
         if (revision != request.number("revision")) {
-            throw new IllegalStateException("This table view is out of date.");
+            throw new StaleCommand();
         }
     }
 
     private void requireHand(DesktopRequest request) {
         requireOpen();
         if (!view().getHandId().equals(request.text("handId"))) {
-            throw new IllegalStateException("This table view is out of date.");
+            throw new StaleCommand();
         }
     }
 
@@ -480,7 +501,7 @@ final class DesktopTable {
     }
 
     private String humanActor(DesktopRequest request) {
-        String playerId = playerFor(request.text("id"));
+        String playerId = playerFor(request.text("accountId"));
         SetupView view = view();
         int actor = view.getCurrentActorSeat();
         if (session.getResult().isPresent() || actor < 0
@@ -493,29 +514,21 @@ final class DesktopTable {
     private Map<String, Object> reveal(DesktopRequest request) {
         session.selectViewer(humanActor(request));
         session.revealCards();
-        owner = Optional.of(request.text("id"));
+        owner = Optional.of(request.text("accountId"));
         try {
-            Map<String, Object> privateView = new LinkedHashMap<>(state());
-            privateView.put("hole", DesktopSnapshot.cards(view().getHoleCards()));
-            privateView.put("validForMillis", accounts.idleLimitMillis());
-            return privateView;
+            Map<String, Object> publicState = state();
+            List<Map<String, String>> cards = DesktopSnapshot.cards(view().getHoleCards());
+            return Map.of("game", publicState, "cards", cards,
+                    "validForMillis", accounts.idleLimitMillis());
         } finally {
             session.hideCards();
         }
     }
 
-    private void act(DesktopRequest request) {
-        String id = humanActor(request);
-        requirePrivateOwner(request.text("id"));
-        ActionRequest action = bettingIntent(request, id);
-        if (request.flag("showFold")) {
-            if (action.getType() != ActionType.FOLD) {
-                throw new IllegalArgumentException("Only a fold can request optional disclosure.");
-            }
-            session.foldAndShow(id);
-        } else {
-            session.submitAction(action);
-        }
+    private String authorizedActor(DesktopRequest request) {
+        String playerId = humanActor(request);
+        requirePrivateOwner(request.text("accountId"));
+        return playerId;
     }
 
     private ActionRequest bettingIntent(DesktopRequest request, String id) {
@@ -530,7 +543,7 @@ final class DesktopTable {
 
     private Map<String, Object> wagerQuote(DesktopRequest request) {
         if (!engineId.equals(request.text("engineId"))) {
-            throw new IllegalStateException("This table view is out of date.");
+            throw new StaleCommand();
         }
         DesktopSnapshot snapshot = new DesktopSnapshot(session, accounts);
         long target = request.chips("target");

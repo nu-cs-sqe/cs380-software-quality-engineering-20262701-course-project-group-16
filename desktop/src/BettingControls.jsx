@@ -102,7 +102,7 @@ function WagerSizing({
 }
 
 export default function BettingControls({
-  game, player, hole, copy, lang, request, submit, conceal, solo, busy,
+  game, player, hole, copy, lang, request, submit, foldAndShow, conceal, solo, busy,
 }) {
   const { legal } = game;
   const [showFold, setShowFold] = useState(false);
@@ -123,7 +123,7 @@ export default function BettingControls({
         <div className="rr-action-buttons">
           {canFold && (
             <button type="button" className="rr-secondary fold" disabled={busy}
-              onClick={() => submit({ action: 'FOLD', ...(showFold && { showFold }) })}>
+              onClick={() => showFold ? foldAndShow() : submit({ action: 'FOLD' })}>
               {copy.FOLD}
             </button>
           )}
