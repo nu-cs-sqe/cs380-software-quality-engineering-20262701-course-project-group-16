@@ -6,10 +6,12 @@ import domain.model.ActionType;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BotComputerTest {
+    @Tag("integration")
     @Test
     void bc01UsesOnlyCapturedInputsAndSuppliedRandomness() {
         SetupSession session = BotFixtures.started(1);
@@ -31,10 +33,20 @@ class BotComputerTest {
         assertTrue(session.getAcceptedActions().isEmpty());
     }
 
+    @Tag("unit")
     @Test
-    void bc02CancellationBeforeAndAfterSimulationPublishesNothing() {
-        BotTurn turn = BotFixtures.started(1).getBotTurn(64).orElseThrow();
-        AtomicBoolean cancelled = new AtomicBoolean(true);
+    void bc02CancellationBeforeCalculationSkipsEstimationAndSampling() {
+        BotComputer computer = new BotComputer((request, stop) -> fail("Unneeded estimate"),
+                () -> fail("Unneeded random draw"));
+        BotTurn turn = BotFixtures.turn(64);
+        assertThrows(CancellationException.class, () -> computer.decide(turn, () -> true));
+    }
+
+    @Tag("integration")
+    @Test
+    void bc02CancellationAfterSimulationSkipsSampling() {
+        BotTurn turn = BotFixtures.turn(64);
+        AtomicBoolean cancelled = new AtomicBoolean(false);
         AtomicInteger estimates = new AtomicInteger();
         AtomicInteger draws = new AtomicInteger();
         BotComputer computer = new BotComputer((request, stop) -> {
@@ -46,20 +58,26 @@ class BotComputerTest {
             return 0.5;
         });
         assertThrows(CancellationException.class, () -> computer.decide(turn, cancelled::get));
-        assertEquals(0, estimates.get());
-        cancelled.set(false);
-        assertThrows(CancellationException.class, () -> computer.decide(turn, cancelled::get));
         assertEquals(1, estimates.get());
         assertEquals(0, draws.get());
     }
 
+    @Tag("integration")
     @Test
-    void bc03FailuresRemainFailuresWithoutAnInventedFallback() {
-        BotTurn turn = BotFixtures.started(1).getBotTurn(1).orElseThrow();
+    void bc03EstimatorFailureReachesTheCaller() {
+        BotTurn turn = BotFixtures.turn(1);
+        IllegalStateException failure = new IllegalStateException("estimator failed");
         BotComputer broken = new BotComputer((request, stop) -> {
-            throw new IllegalStateException("estimator failed");
-        }, () -> 0.5);
-        assertThrows(IllegalStateException.class, () -> broken.decide(turn, () -> false));
+            throw failure;
+        }, () -> fail("A failed estimate must not sample the policy"));
+        assertSame(failure, assertThrows(IllegalStateException.class,
+                () -> broken.decide(turn, () -> false)));
+    }
+
+    @Tag("integration")
+    @Test
+    void bc03InvalidQuantileIsRejectedByTheSampledPolicy() {
+        BotTurn turn = BotFixtures.turn(1);
         BotComputer badDraw = new BotComputer((request, stop) ->
                 BotEstimateValues.fixed(request, 0.9), () -> 1);
         assertThrows(IllegalArgumentException.class, () -> badDraw.decide(turn, () -> false));

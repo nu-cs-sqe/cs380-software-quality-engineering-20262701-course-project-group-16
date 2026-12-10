@@ -8,9 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.Random;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class ShortAllInIntegrationTest {
     @Test
     void cumulativeReopeningRunsThroughTheRealSessionAndSettlement() {

@@ -2,9 +2,7 @@ package application;
 
 import bot.EquityRequest;
 import bot.policy.BotPersonality;
-import domain.model.GameState;
-import domain.model.GameView;
-import domain.model.LegalActions;
+import domain.model.*;
 
 /** Projects the acting bot's view and hypothetical call into immutable worker input. */
 final class BotTurnCapture {

@@ -1,5 +1,6 @@
 package integration;
 
+import org.junit.jupiter.api.Tag;
 import domain.model.PasswordHash;
 import java.security.GeneralSecurityException;
 import org.junit.jupiter.api.DisplayName;
@@ -10,6 +11,7 @@ import security.Pbkdf2PasswordHasher;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class Pbkdf2PasswordHasherIntegrationTest {
     private static final String SALT = "AAECAwQFBgcICQoLDA0ODw==";
     private static final String HASH = "/JGVI+bQrJH+dHGHwfHOyz9ErSMZNIfma88nn8bg6UE=";

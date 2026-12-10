@@ -7,7 +7,7 @@ import {
 const turn = { engineId: 'engine-a', handId: 'hand-7', revision: 2, actor: 3 };
 const hole = [{ rank: 'ACE', suit: 'HEARTS' }, { rank: 'KING', suit: 'SPADES' }];
 
-test('seat badges describe the accepted action or current table state', () => {
+test('unit | seat badges describe the accepted action or current table state', () => {
   for (const action of ['BET', 'RAISE', 'CALL', 'CHECK', 'FORCED_POST']) {
     assert.equal(seatLabel('ACTIVE', action, false, false), action);
   }
@@ -20,7 +20,7 @@ test('seat badges describe the accepted action or current table state', () => {
   assert.equal(seatLabel('FOLDED', undefined, false, false), 'FOLDED');
 });
 
-test('a late reveal cannot restore private cards after focus loss or an action', () => {
+test('unit | a late reveal cannot restore private cards after focus loss or an action', () => {
   const gate = handoffGate();
   const ticket = gate.begin(turn);
   gate.conceal();
@@ -30,7 +30,7 @@ test('a late reveal cannot restore private cards after focus loss or an action',
   assert.equal(gate.accepts(ticket, turn), false);
 });
 
-test('a response for another engine, hand, revision or actor cannot reveal cards', () => {
+test('unit | a response for another engine, hand, revision or actor cannot reveal cards', () => {
   const gate = handoffGate();
   const ticket = gate.begin(turn);
   for (const changed of [{ engineId: 'engine-b' }, { handId: 'hand-8' }, { revision: 3 }, { actor: 4 }]) {
@@ -38,7 +38,7 @@ test('a response for another engine, hand, revision or actor cannot reveal cards
   }
 });
 
-test('public replies cannot overwrite a newer snapshot from this engine', () => {
+test('unit | public replies cannot overwrite a newer snapshot from this engine', () => {
   const current = { ...turn, sequence: 12 };
   assert.equal(acceptsSnapshot(current, { ...current, sequence: 11 }), false);
   assert.equal(acceptsSnapshot(current, { ...current, sequence: 12 }), true);
@@ -46,24 +46,27 @@ test('public replies cannot overwrite a newer snapshot from this engine', () => 
   assert.equal(acceptsSnapshot(current, { ...current, engineId: 'expired', sequence: 40 }), false);
 });
 
-test('public snapshots discard the private hand and its display lifetime', () => {
+test('unit | public snapshots discard the private hand and its display lifetime', () => {
   const state = { ...turn, hole, cards: hole, pot: '100', validForMillis: 1_800_000 };
   assert.deepEqual(publicSnapshot(state), { ...turn, pot: '100' });
   assert.equal(state.cards.length, 2);
 });
 
-test('raise-to validates inclusive integer boundaries beyond Number precision', () => {
+test('unit | raise-to validates inclusive integer boundaries beyond Number precision', () => {
   const min = '9007199254740993';
   const max = '9007199254740995';
   for (const good of [min, '9007199254740994', max]) assert.equal(validTarget(good, min, max), true);
   for (const bad of ['9007199254740992', '9007199254740996', '', '-1', '1.5', '1e18', ' 42']) {
     assert.equal(validTarget(bad, min, max), false);
   }
-  assert.equal(chipText(max, 'en'), '9,007,199,254,740,995');
+});
+
+test('integration | chip text preserves exact signed values in the configured locales', () => {
+  assert.equal(chipText('9007199254740995', 'en'), '9,007,199,254,740,995');
   assert.equal(chipText('-1520', 'zh'), '-1,520');
 });
 
-test('duplicate display names are disambiguated by physical seat, including public actions', () => {
+test('integration | duplicate display names are disambiguated by physical seat, including public actions', () => {
   const game = { players: [
     { playerId: 'a', type: 'HUMAN', seat: 0, name: 'Alex' },
     { playerId: 'b', type: 'HUMAN', seat: 2, name: 'Alex' },
@@ -76,7 +79,7 @@ test('duplicate display names are disambiguated by physical seat, including publ
   assert.equal(game.players[0].name, 'Alex');
 });
 
-test('slider endpoints and intermediate positions preserve exact legal chip targets', () => {
+test('unit | slider endpoints and intermediate positions preserve exact legal chip targets', () => {
   const min = 9007199254740993n;
   const small = wagerScale(String(min), String(min + 2n));
   assert.equal(small.steps, 2);

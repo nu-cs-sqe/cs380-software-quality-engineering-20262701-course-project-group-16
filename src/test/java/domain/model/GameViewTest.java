@@ -1,11 +1,13 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
 class GameViewTest {
 
+    @Tag("integration")
     @Test
     void GV_01() {
         FoundationFixtures.Fixture tableFixture = FoundationFixtures.fixture();
@@ -31,6 +33,7 @@ class GameViewTest {
         assertEquals(37, state.getRemainingDeck().size());
     }
 
+    @Tag("integration")
     @Test
     void GV_02() {
         FoundationFixtures.Fixture tableFixture = FoundationFixtures.fixture();
@@ -43,12 +46,14 @@ class GameViewTest {
         assertTrue(view.getPlayers().get(0).getHoleCards().isEmpty());
     }
 
+    @Tag("integration")
     @Test
     void GV_03() {
         assertTrue(FoundationFixtures.fixture().build().viewFor("p0").getPlayers().get(0)
                 .getHoleCards().isEmpty());
     }
 
+    @Tag("integration")
     @Test
     void GV_04_concealedViewStaysHiddenWhenOwnerReveals() {
         FoundationFixtures.Fixture tableFixture = FoundationFixtures.fixture();
@@ -63,24 +68,28 @@ class GameViewTest {
         assertTrue(hidden.getPlayers().stream().allMatch(seat -> seat.getHoleCards().isEmpty()));
     }
 
+    @Tag("unit")
     @Test
     void GV_05() {
         assertThrows(IllegalArgumentException.class,
                 () -> FoundationFixtures.fixture().build().viewFor(""));
     }
 
+    @Tag("unit")
     @Test
     void GV_06() {
         assertThrows(IllegalArgumentException.class,
                 () -> FoundationFixtures.fixture().build().viewFor(" "));
     }
 
+    @Tag("unit")
     @Test
     void GV_07() {
         assertThrows(IllegalArgumentException.class,
                 () -> FoundationFixtures.fixture().build().viewFor("unknown"));
     }
 
+    @Tag("integration")
     @Test
     void GV_08() {
         FoundationFixtures.Fixture tableFixture = FoundationFixtures.fixture();

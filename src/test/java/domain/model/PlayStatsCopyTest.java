@@ -1,12 +1,14 @@
 package domain.model;
 
 import domain.model.StatsAction.Outcome;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static domain.model.HandParticipation.NO_FLOP;
 import static domain.model.HandParticipation.SHOWDOWN;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class PlayStatsCopyTest {
     @Test
     void copyKeepsTotalsPendingActionsAndCompletedIdsIndependent() {

@@ -1,11 +1,7 @@
 package application;
 
-import domain.model.GameState;
-import domain.model.Player;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import domain.model.*;
+import java.util.*;
 
 /** Seat-to-account assignments and the account totals carried from hand to hand. */
 final class TableBalances {

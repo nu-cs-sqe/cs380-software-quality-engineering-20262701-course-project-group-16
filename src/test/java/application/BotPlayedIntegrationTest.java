@@ -4,11 +4,13 @@ import static application.FundedTableFixture.dealtHand;
 
 import domain.model.*;
 import java.util.*;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static application.BotFixtures.chipTotal;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Real engine/evaluator/policy/model/statistics integration, with controlled randomness. */
+@Tag("integration")
 class BotPlayedIntegrationTest {
     @Test
     void bp01AdaptiveActionsReachPaymentAndRetainLearningForTheNextHand() {

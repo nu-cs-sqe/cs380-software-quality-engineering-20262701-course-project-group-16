@@ -1,5 +1,6 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ReopeningProgressTest {
+    @Tag("unit")
     @Test
     void savedDecisionLevelsAreIndependentAndImmutable() {
         Map<String, Long> input = new HashMap<>();
@@ -24,6 +26,7 @@ class ReopeningProgressTest {
                 Set.of()).getLastDecisionTargets().isEmpty());
     }
 
+    @Tag("unit")
     @ParameterizedTest
     @CsvSource({"-1,false", "0,true", "19,true", "20,true", "21,false"})
     void decisionLevelsMustFitWithinTheRoundTarget(long level, boolean valid) {
@@ -37,6 +40,7 @@ class ReopeningProgressTest {
         }
     }
 
+    @Tag("unit")
     @ParameterizedTest
     @EmptySource
     @ValueSource(strings = {" "})
@@ -47,6 +51,7 @@ class ReopeningProgressTest {
                 () -> new BettingProgress(0, 20, Set.of(), Set.of(), targets));
     }
 
+    @Tag("integration")
     @Test
     void gameStateRejectsDecisionHistoryForAnUnknownOrInactivePlayer() {
         FoundationFixtures.Fixture fixture = PostflopFixtures.street(GamePhase.FLOP);
@@ -58,6 +63,7 @@ class ReopeningProgressTest {
         assertThrows(IllegalArgumentException.class, fixture::build);
     }
 
+    @Tag("integration")
     @Test
     void anAcceptedDecisionIsRetainedUntilTheNextStreetAndDoesNotAlterItsInput() {
         GameState state = PostflopFixtures.street(GamePhase.FLOP).build();

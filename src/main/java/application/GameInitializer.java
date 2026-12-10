@@ -1,12 +1,8 @@
 package application;
 
-import domain.model.GameConfig;
-import domain.model.GameSetup;
-import domain.model.GameState;
-import java.util.Random;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.function.UnaryOperator;
+import domain.model.*;
+import java.util.*;
+import java.util.function.*;
 
 /** Supplies the seat setup and card dealer for a funded session. */
 public final class GameInitializer {

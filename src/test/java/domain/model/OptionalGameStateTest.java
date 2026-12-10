@@ -1,11 +1,13 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OptionalGameStateTest {
+    @Tag("unit")
     @Test
     void ncC01CreatesTheActingSnapshotWithExplicitPresence() {
         GameState before = FoundationFixtures.fixture().build();
@@ -16,6 +18,7 @@ class OptionalGameStateTest {
         assertEquals(before.getTotalChips(), after.getTotalChips());
         assertTrue(after.getBettingHistory().getFinalPreflopAggressorId().isEmpty());
     }
+    @Tag("unit")
     @Test
     void ncC02CreatesAClosedSnapshotWithExplicitActorAbsence() {
         FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();
@@ -30,6 +33,7 @@ class OptionalGameStateTest {
         assertTrue(after.getCurrentActorSeat().isEmpty());
         assertEquals(6000, after.getTotalChips());
     }
+    @Tag("unit")
     @Test
     void ncC03PreservesExplicitEngineHistory() {
         GameState before = FoundationFixtures.fixture().build();
@@ -44,15 +48,20 @@ class OptionalGameStateTest {
         assertSame(history, after.getBettingHistory());
         assertEquals(before.getCurrentActorId(), after.getCurrentActorId());
     }
+    @Tag("integration")
     @Test
     void ncC05RejectsAnUnknownPresentActor() {
-        GameState before = FoundationFixtures.fixture().build();
-        assertThrows(IllegalArgumentException.class, () -> copy(before, Optional.of("unknown")));
+        FoundationFixtures.Fixture table = FoundationFixtures.fixture();
+        table.actor = Optional.of("unknown");
+        table.betting = new BettingProgress(0, 20, Set.of("unknown"), Set.of());
+        assertThrows(IllegalArgumentException.class, table::build);
     }
+    @Tag("unit")
     @Test
     void ncC06DoesNotLosePendingDecisionValidation() {
-        GameState before = FoundationFixtures.fixture().build();
-        assertThrows(IllegalArgumentException.class, () -> copy(before, Optional.empty()));
+        BettingProgress bets = new BettingProgress(0, 20, Set.of("p3"), Set.of());
+        assertThrows(IllegalArgumentException.class,
+                () -> new RoundState(GamePhase.SETUP, Optional.empty(), bets));
     }
     private static GameState copy(GameState state, Optional<String> actor) {
         return new GameState(

@@ -4,6 +4,74 @@
 
 ## Week 11 · December 7–13, 2026
 
+### December 10 test audit on main
+
+Kevin restored the detailed Weeks 5–8 reports and the checkpoint archive and
+reviewed Java, Node and Electron tests by their intended scope. Bot scheduling
+tests now use fixed turns, and isolated policy tests receive explicit legal actions.
+Tests of action acceptance still exercise the betting engine. A JDBC failure double
+wraps real SQLite in the rollback and resource-cleanup integration tests.
+
+The BVA tables now point to the tests that exercise each boundary. The initializer
+receives sets of zero or seven human seats for the two invalid roster sizes.
+The renderer tests separate exact wager validation from localized chip formatting,
+and check the final five-card board when no later street remains.
+The original TDD records identify which features had observed RED and GREEN runs.
+The scope corrections in this audit are retrospective. [Test scopes](../quality.md)
+
+At the earlier audit checkpoint on `e70f8f9`, the full Gradle build passed all 1,637 Java cases. Separate runs executed 779
+unit cases and 858 integration cases, with zero failures, skips or overlapping
+cases. Checkstyle and SpotBugs reported zero findings. The desktop build, 37 Node
+tests, 13 Electron window scenarios and the Java 11 engine restart smoke test
+passed. This run did not include PIT.
+
+### December 10 rubric verification after PR #43
+
+Reviewed all 52 application source files. Moving table funding into `FundedTable`
+reduced `SetupSession` from 15 to 11 instance fields. Separating claims from
+showdown order reduced `ShowdownChoices` from eight to six. The package has
+140 import declarations across 52 files, compared with 173 across 50 before
+this review. Bot equity calculation now names its inputs and result in a domain
+interface. Stable collaborators and immutable snapshots retain their final fields.
+
+Two new regression scenarios reproduced a blocked runout and a 90-chip call
+where the active small blind owed only 10 after the raiser left. A desktop
+integration test reproduced a departed account authorizing another hand.
+New locale tests reproduced missing thousands grouping and percentage-point
+units in the results display. [Observed RED and GREEN runs](../tdd/README.md)
+
+The [rubric evidence](../quality.md#grading-rubric-evidence) links game
+requirements, test scope, reports, board and automation. JaCoCo and PIT now
+include seven desktop controllers/adapters and the SQL resource reader. CI
+also runs the Electron walkthroughs. [CI workflow](../../.github/workflows/ci.yml)
+
+The combined run passed all 1,698 JUnit cases. Separate tag runs passed 813 unit
+and 885 integration cases. Their union matched the combined run exactly, with
+zero overlaps, omissions or skips. The production and test
+Checkstyle and SpotBugs reports and the additional seat-rule check had zero
+findings. All 39 Node tests and 13 real Electron window scenarios passed,
+along with the React production build and Java 11 registration/restart smoke test. In the desktop controller tests, real
+SQLite and authentication policy are exercised with a low-cost test derivation.
+The production entry point, credential restart and window scenarios use the
+production password derivation.
+
+With the expanded Java scope, JaCoCo covered 5,077 of 5,095 lines (99.65%),
+2,161 of 2,178 branches (99.22%) and 2,633 of 2,655 complexity counters
+(99.17%). All 109 non-View/non-Main top-level concrete Java classes are in
+the measurement list. Remaining missed complexity counts were DesktopTable
+(10), DesktopBridge (4), GameState and SqliteRecoveryLedger (2 each), and
+DesktopSnapshot, DesktopAccounts, HandHistory and SqliteChipLedger (1 each).
+The full XML reports identify the affected methods and source lines. The
+100% complexity target remains open.
+
+The full Gradle build and PIT run succeeded in 47 minutes. PIT generated
+3,083 mutants with its DEFAULTS operators. The XML reports 2,971 killed by
+tests, 4 timed out, 97 survived and 11 had no covering test. PIT's headline
+counts the four timeouts as detected (2,975/3,083). Of the 97 survivors,
+41 were in DesktopTable, 18 in DesktopSnapshot and 10 in DesktopAccounts.
+These survivors still need individual review for missing assertions or
+equivalent behavior. The CI workflow retains the XML and HTML reports.
+
 ### December 9–10 integration
 
 | Contributor | Completed task | Commit |
@@ -18,9 +86,9 @@
 - [x] **TDD.** The local regression exposed an opening deal that was discarded before a second deal was published. It passed after the correction included in `42ab3d4`. [Integration checkpoint](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/42ab3d45cbf972daa17e41ec616379a9722050da/docs/weekly-report/report.md)
 - [x] **Verify the integration checkpoint.** All 1,632 JUnit tests passed with zero skips. Checkstyle and SpotBugs reported zero findings. All 34 desktop unit tests and 13 packaged Electron walkthroughs passed. A Java 11 smoke test verified SQLite data after restart. In scope, JaCoCo covered 4,176/4,177 lines, 1,892/1,896 branches and 2,129/2,133 complexity counters. That PIT run stopped before completion. [Checkpoint results](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/42ab3d45cbf972daa17e41ec616379a9722050da/docs/weekly-report/report.md)
 
-### December 10 working-tree review
+### December 10 feature-branch review (`fbe47b3`)
 
-- [x] **Review and refactor.** Grouped the hand, board and round inputs to `GameState`. Grouped the five `StatsAction` inputs into three and exercised every invalid-case row for both outcomes. Separated bot scheduling and cancellation, account funding, and public player views. The changes are uncommitted. [StatsAction cases](../bva/StatsAction.md) [Accepted actions](../bva/AcceptedAction.md) · [Game state](../bva/GameState.md) · [Hand statistics](../bva/HandStatistics.md)
+- [x] **Review and refactor.** Grouped the hand, board and round inputs to `GameState`. Grouped the five `StatsAction` inputs into three and exercised every invalid-case row for both outcomes. Separated bot scheduling and cancellation, account funding, and public player views. These changes reached main through PR #43 (`68aac01`). [StatsAction cases](../bva/StatsAction.md) [Accepted actions](../bva/AcceptedAction.md) · [Game state](../bva/GameState.md) · [Hand statistics](../bva/HandStatistics.md)
 - [x] **Separate session responsibilities.** Each deal owns its action log, comparison and review. Seat authentication and settlement retries have separate owners. Showdown choices keep deferred shows in order, and each holding keeps its own visibility and winner status. [Session boundaries](../bva/SessionBetting.md) · [Settlement retries](../bva/PreparedSettlement.md)
 - [x] **Simplify display and decision inputs.** The setup screen reuses the seat-specific game view. Game views share immutable hand and betting-round state, and funded deals share their stake settings. The bot worker accepts a decision budget and funding capacity uses the table balance snapshot. GV-04 checks that revealing the owner's new snapshot leaves all six holdings concealed in the earlier one. [Game view](../bva/GameView.md) · [Worker deadlines](../bva/BotWorker.md) · [Funding limits](../bva/FundingCapacity.md)
 - [x] **Record TDD scope.** Existing boundary and regression tests verify behavior during this refactor. There is no separately recorded new feature RED/GREEN cycle for the working-tree edits.

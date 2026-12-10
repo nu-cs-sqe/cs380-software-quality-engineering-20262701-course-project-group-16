@@ -1,8 +1,6 @@
 package application;
 
-import domain.model.AcceptedAction;
-import domain.model.GameState;
-import domain.model.Settlement;
+import domain.model.*;
 import java.util.List;
 
 /** Payout and statistics for a finished hand, before publishing any session changes. */

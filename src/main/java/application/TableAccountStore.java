@@ -1,8 +1,7 @@
 package application;
 
 import java.io.IOException;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /** Storage boundary for an authenticated table, implemented by the account database. */
 public interface TableAccountStore {

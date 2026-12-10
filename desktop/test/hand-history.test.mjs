@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replayAt, runoutBoardSizes, runoutEvents, runoutView, streetHistory } from '../src/hand-history.mjs';
 
-test('rewinding an award and a voluntary show restores the public information at that step', () => {
+test('unit | rewinding an award and a voluntary show restores the public information at that step', () => {
   const cards = [{ rank: 'ACE', suit: 'CLUBS' }, { rank: 'KING', suit: 'SPADES' }];
   const events = [
     { kind: 'OPEN', stacks: { a: '9007199254740993', b: '20' }, dealer: 0, dealt: ['a','b'] },
@@ -29,7 +29,7 @@ test('rewinding an award and a voluntary show restores the public information at
   assert.equal(replayAt(events, 0).stacks.a, 9007199254740993n);
 });
 
-test('every all-in replay step conserves chips and reveals only the board dealt so far', () => {
+test('unit | every all-in replay step conserves chips and reveals only the board dealt so far', () => {
   const pockets = {
     a: [{rank:'ACE',suit:'HEARTS'},{rank:'ACE',suit:'CLUBS'}],
     b: [{rank:'KING',suit:'DIAMONDS'},{rank:'KING',suit:'SPADES'}],
@@ -69,7 +69,7 @@ test('every all-in replay step conserves chips and reveals only the board dealt 
   assert.deepEqual(replayAt(events,13).stacks,{a:150n,b:100n,c:50n});
 });
 
-test('inline history groups blinds and preserves the pot at each street boundary', () => {
+test('unit | inline history groups blinds and preserves the pot at each street boundary', () => {
   const events = [
     {kind:'OPEN'}, {kind:'SMALL_BLIND',amount:'10'}, {kind:'BIG_BLIND',amount:'20'},
     {street:'PREFLOP',kind:'CALL',amount:'10'}, {street:'FLOP',kind:'DEAL',board:[]},
@@ -83,7 +83,7 @@ test('inline history groups blinds and preserves the pot at each street boundary
     [['blinds',30n],['PREFLOP',40n],['FLOP',80n],['SHOWDOWN',0n]]);
 });
 
-test('a deferred folded show cannot enter the live runout presentation early', () => {
+test('unit | a deferred folded show cannot enter the live runout presentation early', () => {
   const events = [{kind:'SHOWDOWN_REVEALED'}, {kind:'DEAL',board:[1,2,3]},
     {kind:'DEAL',board:[1,2,3,4]}, {kind:'DEAL',board:[1,2,3,4,5]},
     {kind:'SHOWDOWN'}, {kind:'VOLUNTARILY_SHOWN'}];
@@ -92,7 +92,15 @@ test('a deferred folded show cannot enter the live runout presentation early', (
   }
 });
 
-test('runout follows recorded streets and keeps paid seat outcomes behind showdown', () => {
+test('unit | runout starts at the visible board and includes only later street sizes', () => {
+  const board = ['2C', '3D', '4S', '5D', '6S'];
+  const events = [3, 4, 5].map(size => ({ kind: 'DEAL', board: board.slice(0, size) }));
+  for (const [visible, expected] of [[0, [0, 3, 4, 5]], [3, [3, 4, 5]], [4, [4, 5]], [5, [5]]]) {
+    assert.deepEqual(runoutBoardSizes(events, visible), expected);
+  }
+});
+
+test('integration | a runout frame replays the visible street and hides the paid outcome', () => {
   const players = [
     {playerId:'a', status:'ACTIVE'},
     {playerId:'b', status:'ELIMINATED'},
@@ -110,9 +118,6 @@ test('runout follows recorded streets and keeps paid seat outcomes behind showdo
     {kind:'VOLUNTARILY_SHOWN', street:'SHOWDOWN', playerId:'c', cards:['4D','5H']},
   ];
   const game = {events, players, paid:true, result:{winners:['a']}};
-  assert.deepEqual(runoutBoardSizes(events, 0), [0,3,4,5]);
-  assert.deepEqual(runoutBoardSizes(events, 3), [3,4,5]);
-  assert.deepEqual(runoutBoardSizes(events, 4), [4,5]);
   const frame = runoutView(game, 3);
   assert.equal(frame.phase, 'FLOP');
   assert.deepEqual(frame.board, events[4].board);

@@ -3,6 +3,7 @@ package integration;
 import domain.model.BettingHistory;
 import domain.model.BoardState;
 import domain.model.HandContext;
+import org.junit.jupiter.api.Tag;
 import static application.FundedTableFixture.dealtHand;
 
 import application.GameInitializer;
@@ -29,6 +30,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class StreetAdvancementIntegrationTest {
     private final BettingEngine engine = new BettingEngine();
 

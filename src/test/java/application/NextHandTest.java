@@ -20,9 +20,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.UnaryOperator;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class NextHandTest {
     private static NextHand dealer() {
         return new NextHand(new InitialDeal(new Random(1))::deal);
@@ -76,7 +79,8 @@ class NextHandTest {
         List<Player> roster = new ArrayList<>(before.getPlayers());
         java.util.Collections.reverse(roster);
 
-        GameState next = dealer().dealOpeningRoster(before, roster);
+        NextHand prepare = new NextHand(UnaryOperator.identity());
+        GameState next = prepare.dealOpeningRoster(before, roster);
 
         PlayerState small = next.getPlayerStates().get(1);
         PlayerState big = next.getPlayerStates().get(2);
@@ -111,7 +115,8 @@ class NextHandTest {
     @Test
     void loneActiveSmallBlindStillRespondsToShortAllInBigBlind() {
         GameState paid = completed(15, 0, 0, 5985, 0, 0);
-        GameState next = dealer().dealNextRoster(paid, paid.getPlayers());
+        NextHand prepare = new NextHand(UnaryOperator.identity());
+        GameState next = prepare.dealNextRoster(paid, paid.getPlayers());
         assertEquals(3, next.getCurrentActorSeat().orElseThrow());
         assertEquals(15, next.getCurrentBet());
         assertTrue(next.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
@@ -120,7 +125,7 @@ class NextHandTest {
 
     @Test
     void cannotAssignPositionsWithOnlyOneFundedSeat() {
-        NextHand service = dealer();
+        NextHand service = new NextHand(table -> fail("A single funded seat cannot deal"));
         GameState paid = completed(6000, 0, 0, 0, 0, 0);
         assertThrows(IllegalStateException.class,
                 () -> service.dealNextRoster(paid, paid.getPlayers()));

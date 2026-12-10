@@ -1,11 +1,17 @@
 package application;
 
+import bot.EquityPot;
+import bot.EquityRequest;
 import bot.MonteCarloEquityEstimator;
+import bot.policy.BotPersonality;
 import bot.UniformDealSampler;
 import domain.model.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class BotFixtures {
@@ -13,6 +19,34 @@ public final class BotFixtures {
     private static final int TRIALS_PER_DECISION = 32;
 
     private BotFixtures() { }
+
+    /** A fixed preflop decision without opening a session or running a betting engine. */
+    static BotTurn turn(int trials) {
+        List<Card> heroCards = List.of(new Card(Rank.ACE, Suit.HEARTS),
+                new Card(Rank.KING, Suit.HEARTS));
+        List<PlayerState> seats = new ArrayList<>();
+        seats.add(new PlayerState(new Player("hero", 0, PlayerType.BOT, 2990),
+                PlayerStatus.ACTIVE, heroCards, 10, 10));
+        seats.add(new PlayerState(new Player("opponent", 1, PlayerType.HUMAN, 2980),
+                PlayerStatus.ACTIVE, List.of(new Card(Rank.QUEEN, Suit.SPADES),
+                        new Card(Rank.JACK, Suit.SPADES)), 20, 20));
+        for (int seat = 2; seat < GameConfig.SEAT_COUNT; seat++) {
+            seats.add(new PlayerState(new Player("out-" + seat, seat, PlayerType.BOT, 0),
+                    PlayerStatus.ELIMINATED, List.of(), 0, 0));
+        }
+        Set<String> live = Set.of("hero", "opponent");
+        HandContext hand = new HandContext(new GameConfig(), "hand", new HandPositions(0, 0, 1));
+        RoundState round = new RoundState(GamePhase.PREFLOP, Optional.of("hero"),
+                new BettingProgress(20, 20, live, live));
+        GameState state = new GameState(hand, seats, new BoardState(List.of(), List.of()),
+                round, new BettingHistory());
+        EquityRequest scenario = new EquityRequest("hero", heroCards, List.of(),
+                List.of("opponent"), List.of(new EquityPot("main", 40, live)), trials);
+        LegalActions legal = PolicyLegalFixtures.wager(10, ActionType.RAISE, 20, 20, 3000);
+        BotTurn.Decision decision = new BotTurn.Decision("match", 1, state.viewFor("hero"), legal);
+        return new BotTurn(decision, new BotCallProjection(scenario, 0),
+                Map.of(), BotPersonality.BALANCED);
+    }
 
     static GameInitializer initializer() {
         Random dealer = new Random(1) {

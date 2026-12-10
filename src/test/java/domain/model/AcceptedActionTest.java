@@ -1,6 +1,7 @@
 package domain.model;
 
 import domain.model.StatsAction.Outcome;
+import org.junit.jupiter.api.Tag;
 import static domain.model.HandParticipation.FLOP_WITHOUT_SHOWDOWN;
 import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,6 +20,7 @@ class AcceptedActionTest {
         return new AcceptedAction(hand, player, observed, after, allIn);
     }
 
+    @Tag("unit")
     @Test
     void rejectedObservationCannotCreateAnAcceptedAction() {
         StatsAction rejected = new StatsAction(Outcome.REJECTED,
@@ -27,6 +29,7 @@ class AcceptedActionTest {
                 () -> new AcceptedAction("hand", "player", rejected, 0, false));
     }
 
+    @Tag("unit")
     @Test
     void AA_01() {
         AcceptedAction acceptedAction = event("h", "p", BettingStreet.PREFLOP,
@@ -46,6 +49,7 @@ class AcceptedActionTest {
         assertEquals(10, observation.getChipsAdded());
     }
 
+    @Tag("unit")
     @Test
     void AA_02() {
         StatsContext context = new StatsContext(PreflopRaiseType.OPENING_RAISE, false, false,
@@ -59,6 +63,7 @@ class AcceptedActionTest {
         assertEquals(ResolvedActionType.RAISE, acceptedAction.toStatsAction().getType());
     }
 
+    @Tag("unit")
     @Test
     void AA_04() {
         assertThrows(IllegalArgumentException.class,
@@ -66,6 +71,7 @@ class AcceptedActionTest {
                     none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_05() {
         assertThrows(IllegalArgumentException.class,
@@ -73,6 +79,7 @@ class AcceptedActionTest {
                     none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_07() {
         assertThrows(IllegalArgumentException.class,
@@ -80,6 +87,7 @@ class AcceptedActionTest {
                     none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_08() {
         assertThrows(IllegalArgumentException.class,
@@ -87,13 +95,14 @@ class AcceptedActionTest {
                     none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_12() {
-        assertThrows(IllegalArgumentException.class,
-                () -> event("h", "p", BettingStreet.PREFLOP, ResolvedActionType.CALL, -1, 20, false,
-                    none()));
+        assertThrows(IllegalArgumentException.class, () ->
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.CALL, -1));
     }
 
+    @Tag("unit")
     @Test
     void AA_13() {
         assertThrows(IllegalArgumentException.class,
@@ -101,6 +110,7 @@ class AcceptedActionTest {
                     none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_14() {
         assertThrows(IllegalArgumentException.class,
@@ -108,13 +118,14 @@ class AcceptedActionTest {
                     none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_15() {
-        assertThrows(IllegalArgumentException.class,
-                () -> event("h", "p", BettingStreet.PREFLOP, ResolvedActionType.CALL, 0, 20, false,
-                    none()));
+        assertThrows(IllegalArgumentException.class, () ->
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.CALL, 0));
     }
 
+    @Tag("unit")
     @Test
     void AA_16() {
         assertThrows(IllegalArgumentException.class,
@@ -122,6 +133,7 @@ class AcceptedActionTest {
                     none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_17() {
         assertThrows(IllegalArgumentException.class,
@@ -129,27 +141,30 @@ class AcceptedActionTest {
                     none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_18() {
+        ResolvedAction raise = new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.RAISE,
+                50);
         assertThrows(IllegalArgumentException.class,
-                () -> event("h", "p", BettingStreet.PREFLOP, ResolvedActionType.RAISE, 50, 60,
-                    false, none()));
+                () -> new StatsAction(Outcome.ACCEPTED, raise, none()));
     }
 
+    @Tag("unit")
     @Test
     void AA_19() {
-        assertThrows(IllegalArgumentException.class,
-                () -> event("h", "p", BettingStreet.PREFLOP, ResolvedActionType.BET, 50, 50, false,
-                    none()));
+        assertThrows(IllegalArgumentException.class, () ->
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.BET, 50));
     }
 
+    @Tag("unit")
     @Test
     void AA_20() {
-        assertThrows(IllegalArgumentException.class,
-                () -> event("h", "p", BettingStreet.FLOP, ResolvedActionType.FORCED_POST, 10, 10,
-                    false, none()));
+        assertThrows(IllegalArgumentException.class, () ->
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.FORCED_POST, 10));
     }
 
+    @Tag("unit")
     @Test
     void AA_21() {
         AcceptedAction acceptedAction = event("h", "p", BettingStreet.PREFLOP,
@@ -159,6 +174,7 @@ class AcceptedActionTest {
         assertEquals(ResolvedActionType.CALL, acceptedAction.toStatsAction().getType());
     }
 
+    @Tag("unit")
     @Test
     void AA_22() {
         AcceptedAction acceptedAction = event("h", "p", BettingStreet.PREFLOP,
@@ -168,6 +184,7 @@ class AcceptedActionTest {
         assertEquals(ResolvedActionType.RAISE, acceptedAction.toStatsAction().getType());
     }
 
+    @Tag("unit")
     @Test
     void AA_23() {
         AcceptedAction acceptedAction = event("h", "p", BettingStreet.FLOP, ResolvedActionType.BET,
@@ -177,6 +194,7 @@ class AcceptedActionTest {
         assertEquals(ResolvedActionType.BET, acceptedAction.toStatsAction().getType());
     }
 
+    @Tag("unit")
     @Test
     void AA_24() {
         AcceptedAction acceptedAction = event("h", "p", BettingStreet.PREFLOP,
@@ -186,6 +204,7 @@ class AcceptedActionTest {
         assertEquals(ResolvedActionType.FORCED_POST, acceptedAction.toStatsAction().getType());
     }
 
+    @Tag("unit")
     @Test
     void AA_25() {
         AcceptedAction acceptedAction = event("h", "p", BettingStreet.PREFLOP,
@@ -195,6 +214,7 @@ class AcceptedActionTest {
         assertEquals(Long.MAX_VALUE, acceptedAction.getRoundContributionAfter());
     }
 
+    @Tag("unit")
     @Test
     void AA_26() {
         AcceptedAction acceptedAction = event("h", "p", BettingStreet.PREFLOP,
@@ -204,6 +224,7 @@ class AcceptedActionTest {
         assertEquals(20, acceptedAction.getRoundContributionAfter());
     }
 
+    @Tag("integration")
     @Test
     void AA_27() {
         PlayStats stats = new PlayStats();
@@ -217,6 +238,7 @@ class AcceptedActionTest {
         assertEquals(0, stats.getPfrPercent().orElseThrow());
     }
 
+    @Tag("integration")
     @Test
     void AA_28() {
         PlayStats stats = new PlayStats();

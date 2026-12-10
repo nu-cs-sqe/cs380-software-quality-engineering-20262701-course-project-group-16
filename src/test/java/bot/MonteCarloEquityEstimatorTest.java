@@ -4,11 +4,13 @@ import domain.model.*;
 import java.util.*;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class MonteCarloEquityEstimatorTest {
     private static final HandEvaluator ORDER = (first, second) ->
             Integer.compare(first.get(0).getRank().ordinal(), second.get(0).getRank().ordinal());

@@ -5,9 +5,11 @@ import domain.model.ActionType;
 import java.util.*;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class BotControllerTest {
     @Test
     void pauseKeepsAnActiveTurnAndResumeStartsItsSuccessorOnce() {
@@ -173,7 +175,7 @@ class BotControllerTest {
     }
 
     private static BotTurn turn() {
-        return BotFixtures.started(1).getBotTurn(64).orElseThrow();
+        return BotFixtures.turn(64);
     }
 
     private static final class Harness {

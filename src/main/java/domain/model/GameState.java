@@ -180,9 +180,8 @@ public final class GameState {
     }
 
     private void validateBettingAmounts() {
-        long maximum = players.stream().mapToLong(PlayerState::getRoundContribution)
-                .max().orElseThrow();
-        boolean validTarget = getCurrentBet() == maximum || hasShortBlindTarget(maximum);
+        long target = BettingProgress.wagerToMatch(players);
+        boolean validTarget = getCurrentBet() == target || hasShortBlindTarget(target);
         boolean validRaise = getLastFullRaiseSize() >= getConfig().getBigBlind();
         if (!validTarget || !validRaise) {
             throw new IllegalArgumentException("Current bet or last full raise is inconsistent.");

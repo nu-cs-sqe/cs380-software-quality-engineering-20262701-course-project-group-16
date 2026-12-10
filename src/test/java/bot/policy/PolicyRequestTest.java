@@ -3,19 +3,21 @@ package bot.policy;
 import bot.learning.OpponentBeliefs;
 import domain.model.*;
 import java.util.*;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PolicyRequestTest {
+    @Tag("integration")
     @ParameterizedTest
     @EnumSource(value = GamePhase.class, names = {"PREFLOP", "FLOP", "TURN", "RIVER"})
     void pr01RetainsFilteredValuesAndCopiesBeliefs(GamePhase phase) {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
         if (phase != GamePhase.PREFLOP) fixture.street(phase);
         GameView view = fixture.state().viewFor("p3");
-        LegalActions legal = fixture.legal();
+        LegalActions legal = fixture.options;
         CallValue call = new CallValue(0.5, view.getPot() + legal.getCallCost(), 0);
         Map<String, OpponentBeliefs> beliefs = new HashMap<>();
         OpponentBeliefs prior = new OpponentBeliefs();
@@ -35,22 +37,30 @@ class PolicyRequestTest {
         assertTrue(view.getPlayers().get(1).getHoleCards().isEmpty());
     }
 
+    @Tag("unit")
     @Test
     void pr02RejectsHumanNonActorInactiveAndUncontestedViews() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
-        GameView view = fixture.state().viewFor("p0");
-        assertThrows(IllegalArgumentException.class, () -> create(view, fixture.legal(), 50));
-        fixture.hero = 4;
-        assertThrows(IllegalArgumentException.class, () -> fixture.request(0.5));
+        fixture.actor = 0;
+        GameView humanActor = fixture.state().viewFor("p0");
+        assertThrows(IllegalArgumentException.class, () -> create(humanActor, fixture.options, 50));
+
+        fixture.actor = 3;
+        GameView nonActor = fixture.state().viewFor("p4");
+        assertThrows(IllegalArgumentException.class, () -> create(nonActor, fixture.options, 50));
         fixture.statuses[4] = PlayerStatus.FOLDED;
-        assertThrows(IllegalArgumentException.class, () -> fixture.request(0.5));
-        fixture.hero = 3;
+        GameView inactive = fixture.state().viewFor("p4");
+        assertThrows(IllegalArgumentException.class, () -> create(inactive, fixture.options, 50));
+
         for (int seat : new int[] {0, 1, 2, 4, 5}) {
             fixture.statuses[seat] = PlayerStatus.FOLDED;
         }
-        assertThrows(IllegalArgumentException.class, () -> fixture.request(0.5));
+        GameView uncontested = fixture.state().viewFor("p3");
+        assertThrows(IllegalArgumentException.class,
+                () -> create(uncontested, fixture.options, 50));
     }
 
+    @Tag("unit")
     @Test
     void pr03RejectsSetupEmptyOptionsAndMismatchedCallingCosts() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
@@ -62,30 +72,33 @@ class PolicyRequestTest {
         assertThrows(IllegalArgumentException.class,
                 () -> create(view, PolicyLegalFixtures.passive(21), 51));
         fixture.phase = GamePhase.SETUP;
-        assertThrows(IllegalArgumentException.class, () -> fixture.request(0.5));
+        GameView setup = fixture.state().viewFor("p3");
+        assertThrows(IllegalArgumentException.class, () -> create(setup, fixture.options, 50));
     }
 
+    @Tag("unit")
     @Test
     void pr04RejectsImpossibleScenarioAndUnknownBeliefs() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
         GameView view = fixture.state().viewFor("p3");
-        assertThrows(IllegalArgumentException.class, () -> create(view, fixture.legal(), 51));
-        assertThrows(IllegalArgumentException.class, () -> create(view, fixture.legal(), 19));
-        assertThrows(IllegalArgumentException.class, () -> new PolicyRequest(view, fixture.legal(),
+        assertThrows(IllegalArgumentException.class, () -> create(view, fixture.options, 51));
+        assertThrows(IllegalArgumentException.class, () -> create(view, fixture.options, 19));
+        assertThrows(IllegalArgumentException.class, () -> new PolicyRequest(view, fixture.options,
                 new CallValue(0.5, 50, 21), Map.of()));
-        assertThrows(IllegalArgumentException.class, () -> new PolicyRequest(view, fixture.legal(),
+        assertThrows(IllegalArgumentException.class, () -> new PolicyRequest(view, fixture.options,
                 new CallValue(0.5, 50, 1), Map.of()));
         for (String id : List.of("p3", "unknown")) {
             assertThrows(IllegalArgumentException.class, () -> new PolicyRequest(view,
-                    fixture.legal(), new CallValue(0.5, 50, 0), Map.of(id, new OpponentBeliefs())));
+                    fixture.options, new CallValue(0.5, 50, 0), Map.of(id, new OpponentBeliefs())));
         }
-        PolicyRequest sidePot = create(view, fixture.legal(), 20);
+        PolicyRequest sidePot = create(view, fixture.options, 20);
         assertEquals(1, sidePot.getCallValue().breakEvenEquity(20).orElseThrow());
-        PolicyRequest refund = new PolicyRequest(view, fixture.legal(),
+        PolicyRequest refund = new PolicyRequest(view, fixture.options,
                 new CallValue(0.5, 40, 10), Map.of());
         assertEquals(0.25, refund.getCallValue().breakEvenEquity(20).orElseThrow());
     }
 
+    @Tag("unit")
     @Test
     void pr05RejectsMismatchedWagerAndAcceptsClosedRaiseRights() {
         GameView view = PolicyFixtures.table().state().viewFor("p3");
@@ -95,18 +108,20 @@ class PolicyRequestTest {
             assertThrows(IllegalArgumentException.class, () -> create(view, legal, 50));
         }
         PolicyFixtures.Fixture closed = PolicyFixtures.table();
-        closed.raiseRights = false;
+        closed.closeRaiseRights(20);
         assertThrows(IllegalArgumentException.class, () -> create(closed.state().viewFor("p3"),
                 PolicyLegalFixtures.wager(20, ActionType.RAISE, 20, 20, 1000), 50));
         PolicyRequest passive = create(view, PolicyLegalFixtures.passive(20), 50);
         assertTrue(passive.getLegalActions().getWager().isEmpty());
     }
 
+    @Tag("integration")
     @Test
     void pr06UsesPublicStreetOrderAndSkipsFoldedOrAllInOpponents() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
         fixture.hero = 2;
         fixture.actor = 2;
+        fixture.options = PolicyLegalFixtures.wager(0, ActionType.RAISE, 20, 20, 1000);
         assertTrue(fixture.request(0.5).isInPosition());
         fixture.street(GamePhase.FLOP);
         assertFalse(fixture.request(0.5).isInPosition());
@@ -117,6 +132,7 @@ class PolicyRequestTest {
         }
         fixture.statuses[3] = PlayerStatus.ALL_IN;
         fixture.stacks[3] = 0;
+        fixture.closeRaiseRights(0);
         PolicyRequest request = fixture.request(0.5);
         assertEquals(2, request.getParticipantCount());
         assertTrue(request.getActiveOpponents().isEmpty());

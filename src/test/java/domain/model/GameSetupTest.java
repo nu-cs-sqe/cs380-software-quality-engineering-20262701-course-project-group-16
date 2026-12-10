@@ -1,5 +1,6 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ class GameSetupTest {
         return new GameSetup(new GameConfig(), new DealerRandom(dealer));
     }
 
+    @Tag("integration")
     @Test
     void GU_01() {
         GameState state = new GameSetup().create(Set.of(0, 1));
@@ -34,6 +36,7 @@ class GameSetupTest {
         assertTrue(state.getDealerSeat()>=0 && state.getDealerSeat()<6);
     }
 
+    @Tag("integration")
     @Test
     void GU_04() {
         DealerRandom random = new DealerRandom(0);
@@ -43,6 +46,7 @@ class GameSetupTest {
         assertEquals(0, random.calls);
     }
 
+    @Tag("unit")
     @Test
     void GU_05() {
         DealerRandom random = new DealerRandom(0);
@@ -52,6 +56,7 @@ class GameSetupTest {
         assertEquals(0, random.calls);
     }
 
+    @Tag("unit")
     @Test
     void GU_06() {
         DealerRandom random = new DealerRandom(0);
@@ -62,6 +67,7 @@ class GameSetupTest {
         assertEquals(0, random.calls);
     }
 
+    @Tag("integration")
     @Test
     void GU_07() {
         DealerRandom random = new DealerRandom(0);
@@ -71,6 +77,7 @@ class GameSetupTest {
         assertEquals(0, random.calls);
     }
 
+    @Tag("integration")
     @Test
     void GU_08() {
         GameState state = setup(0).create(Set.of(0));
@@ -89,6 +96,7 @@ class GameSetupTest {
         }
     }
 
+    @Tag("integration")
     @Test
     void GU_09() {
         GameState state = setup(0).create(Set.of(0, 1));
@@ -107,6 +115,7 @@ class GameSetupTest {
         }
     }
 
+    @Tag("integration")
     @Test
     void GU_10() {
         GameState state = setup(0).create(Set.of(0, 1, 2, 3, 4));
@@ -125,6 +134,7 @@ class GameSetupTest {
         }
     }
 
+    @Tag("integration")
     @Test
     void GU_11() {
         GameState state = setup(0).create(Set.of(0, 1, 2, 3, 4, 5));
@@ -143,6 +153,7 @@ class GameSetupTest {
         }
     }
 
+    @Tag("integration")
     @Test
     void GU_12() {
         GameState state = setup(0).create(Set.of(0, 1));
@@ -165,6 +176,7 @@ class GameSetupTest {
         assertEquals(6000, state.getTotalChips());
     }
 
+    @Tag("integration")
     @Test
     void GU_13() {
         DealerRandom random = new DealerRandom(0);
@@ -178,6 +190,7 @@ class GameSetupTest {
         assertEquals(3, state.getCurrentActorSeat().orElseThrow());
     }
 
+    @Tag("integration")
     @Test
     void GU_14() {
         DealerRandom random = new DealerRandom(1);
@@ -191,6 +204,7 @@ class GameSetupTest {
         assertEquals(4, state.getCurrentActorSeat().orElseThrow());
     }
 
+    @Tag("integration")
     @Test
     void GU_15() {
         DealerRandom random = new DealerRandom(2);
@@ -204,6 +218,7 @@ class GameSetupTest {
         assertEquals(5, state.getCurrentActorSeat().orElseThrow());
     }
 
+    @Tag("integration")
     @Test
     void GU_16() {
         DealerRandom random = new DealerRandom(3);
@@ -217,6 +232,7 @@ class GameSetupTest {
         assertEquals(0, state.getCurrentActorSeat().orElseThrow());
     }
 
+    @Tag("integration")
     @Test
     void GU_17() {
         DealerRandom random = new DealerRandom(4);
@@ -230,6 +246,7 @@ class GameSetupTest {
         assertEquals(1, state.getCurrentActorSeat().orElseThrow());
     }
 
+    @Tag("integration")
     @Test
     void GU_18() {
         DealerRandom random = new DealerRandom(5);
@@ -243,6 +260,7 @@ class GameSetupTest {
         assertEquals(2, state.getCurrentActorSeat().orElseThrow());
     }
 
+    @Tag("integration")
     @Test
     void GU_19() {
         GameState state = setup(0).create(Set.of(0, 1));
@@ -261,6 +279,7 @@ class GameSetupTest {
         assertEquals(dealtPlayerIds, state.getBettingProgress().getPlayersAllowedToRaise());
     }
 
+    @Tag("integration")
     @Test
     void GU_20() {
         GameState state = new GameSetup(new GameConfig(2000, 20, 40),
@@ -273,6 +292,7 @@ class GameSetupTest {
         assertEquals(40, state.getLastFullRaiseSize());
     }
 
+    @Tag("integration")
     @Test
     void GU_21() {
         GameSetup setup = new GameSetup(new GameConfig(20, 10, 20), new DealerRandom(0));
@@ -288,6 +308,7 @@ class GameSetupTest {
         assertEquals(120, state.getTotalChips());
     }
 
+    @Tag("integration")
     @Test
     void GU_22() {
         GameSetup setup = new GameSetup(new GameConfig(2, 1, 2), new DealerRandom(0));
@@ -299,6 +320,7 @@ class GameSetupTest {
         assertEquals(12, state.getTotalChips());
     }
 
+    @Tag("integration")
     @Test
     void GU_23() {
         long stack = Long.MAX_VALUE / 6;
@@ -313,6 +335,7 @@ class GameSetupTest {
         assertEquals(expectedBigBlindStack, state.getPlayers().get(2).getChipStack());
     }
 
+    @Tag("integration")
     @Test
     void GU_24() {
         DealerRandom random = new DealerRandom(0);
@@ -330,6 +353,7 @@ class GameSetupTest {
         assertEquals(2, random.calls);
     }
 
+    @Tag("integration")
     @Test
     void GU_25() {
         GameSetup first = new GameSetup(new GameConfig(), new Random(2026));
@@ -342,6 +366,7 @@ class GameSetupTest {
         }
     }
 
+    @Tag("integration")
     @Test
     void rejectsSelectedSeatsImmediatelyOutsideTheTableBeforeChoosingADealer() {
         DealerRandom random = new DealerRandom(0);
@@ -352,12 +377,4 @@ class GameSetupTest {
         assertEquals(0, random.calls);
     }
 
-    @Test
-    void rejectsAnAllBotTableBeforeDrawingTheDealer() {
-        DealerRandom random = new DealerRandom(0);
-        GameSetup setup = new GameSetup(new GameConfig(), random);
-
-        assertThrows(IllegalArgumentException.class, () -> setup.create(Set.of()));
-        assertEquals(0, random.calls);
-    }
 }

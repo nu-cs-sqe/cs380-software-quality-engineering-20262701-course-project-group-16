@@ -1,9 +1,13 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+@Tag("unit")
 class GameConfigTest {
 
     @Test
@@ -127,4 +131,25 @@ class GameConfigTest {
         assertEquals(20, first.getBigBlind());
     }
 
+    @ParameterizedTest
+    @ValueSource(longs = {-1L, 0L})
+    void fundedTableRejectsNonpositiveTotals(long total) {
+        GameConfig stakes = new GameConfig();
+        assertThrows(IllegalArgumentException.class, () -> {
+            GameConfig accepted = stakes.withTableTotal(total);
+            fail("Accepted a nonpositive table total: " + accepted.getInitialTotalChips());
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1L, Long.MAX_VALUE})
+    void fundedTablePreservesPositiveTotalAndStakes(long total) {
+        GameConfig stakes = new GameConfig(1000, 10, 20);
+        GameConfig funded = stakes.withTableTotal(total);
+        assertEquals(total, funded.getInitialTotalChips());
+        assertEquals(1000, funded.getStartingChips());
+        assertEquals(10, funded.getSmallBlind());
+        assertEquals(20, funded.getBigBlind());
+        assertEquals(6000, stakes.getInitialTotalChips());
+    }
 }

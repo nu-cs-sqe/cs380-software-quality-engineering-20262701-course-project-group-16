@@ -1,6 +1,6 @@
 # AcceptedAction boundary value analysis
 
-Each case maps to the JUnit method with the same ID (hyphens become underscores).
+The numbered cases map to methods in [AcceptedActionTest](../../src/test/java/domain/model/AcceptedActionTest.java), with hyphens replaced by underscores. AA-12, AA-15, AA-19 and AA-20 construct the invalid resolved action directly. AA-18 supplies a valid resolved raise and invalid context directly to `StatsAction`. AA-27 and AA-28 also exercise the real statistics collector.
 Grouped assertions exercise the public getters at the stated boundary; no mutable state is exposed.
 
 | ID | Public methods | State/input boundary | Expected result | Implemented |
@@ -12,15 +12,15 @@ Grouped assertions exercise the public getters at the stated boundary; no mutabl
 | AA-05 | AcceptedAction | blank hand ID | IllegalArgumentException | Yes |
 | AA-07 | AcceptedAction | empty player ID | IllegalArgumentException | Yes |
 | AA-08 | AcceptedAction | blank player ID | IllegalArgumentException | Yes |
-| AA-12 | AcceptedAction | negative added chips | IllegalArgumentException | Yes |
+| AA-12 | ResolvedAction constructor | negative added chips | IllegalArgumentException | Yes |
 | AA-13 | AcceptedAction | negative resulting contribution | IllegalArgumentException | Yes |
 | AA-14 | AcceptedAction | added chips exceed resulting contribution | IllegalArgumentException | Yes |
-| AA-15 | AcceptedAction | zero-chip call | IllegalArgumentException | Yes |
+| AA-15 | ResolvedAction constructor | zero-chip call | IllegalArgumentException | Yes |
 | AA-16 | AcceptedAction | check claims to become all-in | IllegalArgumentException | Yes |
 | AA-17 | AcceptedAction | fold claims to become all-in | IllegalArgumentException | Yes |
-| AA-18 | AcceptedAction | unresolved preflop raise context | IllegalArgumentException | Yes |
-| AA-19 | AcceptedAction | preflop BET rather than RAISE | IllegalArgumentException | Yes |
-| AA-20 | AcceptedAction | forced post on flop | IllegalArgumentException | Yes |
+| AA-18 | StatsAction constructor | unresolved preflop raise context | IllegalArgumentException | Yes |
+| AA-19 | ResolvedAction constructor | preflop BET rather than RAISE | IllegalArgumentException | Yes |
+| AA-20 | ResolvedAction constructor | forced post on flop | IllegalArgumentException | Yes |
 | AA-21 | AcceptedAction; becameAllIn; toStatsAction | All-in resolved as CALL | Preserve underlying meaning and all-in flag | Yes |
 | AA-22 | AcceptedAction; becameAllIn; toStatsAction | All-in resolved as RAISE | Preserve underlying meaning and all-in flag | Yes |
 | AA-23 | AcceptedAction; becameAllIn; toStatsAction | All-in resolved as BET | Preserve underlying meaning and all-in flag | Yes |
@@ -32,4 +32,4 @@ Grouped assertions exercise the public getters at the stated boundary; no mutabl
 
 Readability follow-up (November 15): identity and resulting
 contribution/all-in consistency are named constructor rules; resolved-action
-structure remains validated by StatsAction. Public behavior is unchanged.
+structure at that checkpoint was validated by StatsAction. The table identifies the current owner of each rule.

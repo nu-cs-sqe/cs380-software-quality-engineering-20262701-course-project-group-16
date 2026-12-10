@@ -1,5 +1,6 @@
 package integration;
 
+import org.junit.jupiter.api.Tag;
 import application.FundedTableFixture;
 import application.SetupSession;
 import application.SetupView;
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class PlayedHandIntegrationTest {
     @ParameterizedTest(name = "SS-INT-{0}: real played hand, unique winner = {0}")
     @ValueSource(booleans = {false, true})

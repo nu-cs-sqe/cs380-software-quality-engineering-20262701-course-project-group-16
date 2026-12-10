@@ -2,7 +2,7 @@
 
 | ID | Methods | State/boundary | Expected | Status / evidence |
 | --- | --- | --- | --- | --- |
-| TF01 | constructor/getBalance/getTableChips/getAvailableChips | Negative balance/reservation; reservation above balance; equal/zero | Invalid ranges reject; available = total - reserved | GREEN, AccountTableIntegrationTest.tableFundingBoundariesRejectNegativeOrUnreservedAmounts / buyInsUseAccountTotalsAndSettledChangesAreSavedExactlyOnce |
+| TF01 | constructor/getBalance/getTableChips/getAvailableChips | Negative balance/reservation; reservation above balance; equal/zero | Invalid ranges reject; available = total - reserved | GREEN, TableFundsTest.tableFundingBoundariesRejectNegativeOrUnreservedAmounts / buyInsUseAccountTotalsAndSettledChangesAreSavedExactlyOnce |
 | TF02 | needsRecovery/needsTopUp | Busted balance 399/400; funded stack below 400 | Recovery below 400 only when busted; top-up/rebuy when the minimum is affordable | GREEN, tableFundingBoundariesRejectNegativeOrUnreservedAmounts / aBustedHumanCanUseARecoveredBalanceWithoutRestartingTheTable |
 | TF03 | getSessionNetChange | Paid hand then buy-in/top-up | Hand gain/loss only; funding excluded | GREEN, returnedCompletionsAreDetachedAndReportPreBlindStacksAndSessionNet |
 | TF04 | needsTopUp | Empty stack, balance 500, funding headroom 399/400 | Recommend a top-up only at 400, when the minimum fits both limits | TableFundsTest.recommendsTopUpOnlyWhenAnEmptyStackCanReachTheMinimum |
