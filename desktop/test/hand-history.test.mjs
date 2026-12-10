@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handPositions, replayAt, runoutEvents, streetHistory } from '../src/hand-history.mjs';
+import { replayAt, runoutEvents, streetHistory } from '../src/hand-history.mjs';
 
 test('rewinding an award and a voluntary show restores the public information at that step', () => {
   const cards = [{ rank: 'ACE', suit: 'CLUBS' }, { rank: 'KING', suit: 'SPADES' }];
@@ -81,13 +81,6 @@ test('inline history groups blinds and preserves the pot at each street boundary
   assert.deepEqual(streets.flatMap(group => group.events),events);
   assert.deepEqual(streets.map(group => [group.street,group.pot]),
     [['blinds',30n],['PREFLOP',40n],['FLOP',80n],['SHOWDOWN',0n]]);
-});
-
-test('action positions rotate around occupied chairs, including heads-up', () => {
-  const players = [0,1,2,3,4,5].map(seat => ({seat,id:String(seat)}));
-  assert.deepEqual(handPositions(players,{dealer:4,dealt:['1','4']}),{'1':'BB','4':'BTN/SB'});
-  assert.deepEqual(handPositions(players,{dealer:4,dealt:players.map(p => p.id)}),
-    {'0':'BB','1':'UTG','2':'HJ','3':'CO','4':'BTN','5':'SB'});
 });
 
 test('a deferred folded show cannot enter the live runout presentation early', () => {

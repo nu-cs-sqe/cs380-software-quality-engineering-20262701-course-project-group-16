@@ -42,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ReviewedHandTest {
     private static final int PASSIVE_ACTION_LIMIT = 4 * GameConfig.SEAT_COUNT;
     private static final long DEALER_SEED = 17;
+    private static final long WRAPPING_DEALER_SEED = 7;
     private static final long DECK_SEED = 42;
     private static final long FIVE_WAY_POT = 100;
 
@@ -73,6 +74,25 @@ class ReviewedHandTest {
     }
 
     @Test
+    void openingJournalLabelsPositionsClockwiseAcrossTheLastPhysicalSeat() {
+        Random dealer = new Random(WRAPPING_DEALER_SEED);
+        Random deck = new Random(DECK_SEED);
+        GameInitializer initializer = new GameInitializer(new GameConfig(), dealer, deck);
+        SetupSession session = new SetupSession(initializer);
+        session.start(6);
+        SetupView opening = session.getView().orElseThrow();
+        assertEquals(4, opening.getPositions().getDealerSeat());
+
+        ReviewedHand review = session.beginReview(false, false);
+        List<Player> players = opening.getPlayers();
+        Map<String, String> positions = Map.of(
+                players.get(0).getId(), "BB", players.get(1).getId(), "UTG",
+                players.get(2).getId(), "HJ", players.get(3).getId(), "CO",
+                players.get(4).getId(), "BTN", players.get(5).getId(), "SB");
+        assertEquals(positions, review.events().get(0).get("positions"));
+    }
+
+    @Test
     void royalBoardTiesTheMainAndSidePotsAfterAllLiveHandsAreExposed() {
         List<Card> deck = new ArrayList<>(new Deck().deal(52));
         List<Card> board = List.of(new Card(Rank.TEN, Suit.HEARTS),
@@ -93,6 +113,8 @@ class ReviewedHandTest {
                 new BettingProgress(200, 100, Set.of("p2"), Set.of()));
         ReviewedHand review = new ReviewedHand(before, false, false);
         assertTrue(review.shown().isEmpty());
+        assertEquals(Map.of("p0", "BTN", "p1", "SB", "p2", "BB"),
+                review.events().get(0).get("positions"));
         BettingEngine engine = new BettingEngine();
         BettingResult call = engine.apply(before, new ActionRequest("p2", ActionType.CALL));
         GameState finalHand = call.getState();
@@ -133,7 +155,9 @@ class ReviewedHandTest {
         session.start(6);
         ReviewedHand review = session.beginReview(false, false);
         String folder = current(session);
+        assertTrue(review.disclosure(folder).isEmpty());
         session.submitAction(new ActionRequest(folder, ActionType.FOLD));
+        assertEquals(Optional.of(ReviewedHand.Disclosure.DEFERRED), review.disclosure(folder));
         session.showCards(folder);
         assertTrue(review.shown().isEmpty());
         var earlier = review.events();
@@ -162,6 +186,7 @@ class ReviewedHandTest {
         assertTrue(session.getResult().isEmpty());
         assertThrows(IllegalStateException.class, session::settleHand);
         String claimant = review.nextToShow().orElseThrow();
+        assertEquals(Optional.of(ReviewedHand.Disclosure.REQUIRED), review.disclosure(claimant));
 
         Set<String> mucked = showFirstAndMuckOthers(session, review, claimant);
         List<Card> board = session.getView().orElseThrow().getCommunityCards();
@@ -174,6 +199,7 @@ class ReviewedHandTest {
         assertEquals(List.of(claimant), session.getResult().orElseThrow().getWinnerIds());
         List<Map<String, Object>> closedShowdown = review.events();
         for (String id : mucked) {
+            assertTrue(review.disclosure(id).isEmpty());
             assertThrows(IllegalArgumentException.class, () -> session.showCards(id));
         }
         assertEquals(closedShowdown, review.events());
@@ -282,6 +308,7 @@ class ReviewedHandTest {
         Settlement paid = session.settleHand();
         assertEquals(List.of(Map.of(winner, 120L)), paid.getPots());
         assertEquals(Map.of(), lastEvent(review).get("categories"));
+        assertEquals(Optional.of(ReviewedHand.Disclosure.OPTIONAL), review.disclosure(winner));
         session.showCards(winner);
         assertEquals(Map.of(winner, category), review.categories());
         assertEquals(Map.of("kind", "VOLUNTARILY_SHOWN", "street", GamePhase.SHOWDOWN,
@@ -469,6 +496,8 @@ class ReviewedHandTest {
         assertEquals("p0", foldCurrentPlayer(session));
 
         assertThrows(IllegalArgumentException.class, () -> session.showCards("p0"));
+        assertTrue(review.disclosure("p0").isEmpty());
+        assertTrue(review.disclosure("unseated").isEmpty());
         assertEquals(ReviewedHand.Visibility.HIDDEN, review.visibility().get("p0"));
         assertTrue(review.shown().isEmpty());
         assertEquals(List.of(Map.of("p1", 200L)), session.settleHand().getPots());
@@ -521,6 +550,7 @@ class ReviewedHandTest {
         String winner = current(session);
         session.submitAction(new ActionRequest(winner, ActionType.RAISE, 1000));
         String folder = foldCurrentPlayer(session);
+        assertEquals(Optional.of(ReviewedHand.Disclosure.OPTIONAL), review.disclosure(folder));
         session.showCards(folder);
         while (session.getResult().isEmpty()) {
             foldCurrentPlayer(session);
@@ -544,6 +574,7 @@ class ReviewedHandTest {
         ReviewedHand review = session.beginReview(false, false);
         session.submitAction(new ActionRequest("p1", ActionType.BET, 2900));
         assertTrue(review.shown().isEmpty());
+        assertEquals(Map.of("p0", "BTN/SB", "p1", "BB"), review.events().get(0).get("positions"));
         session.submitAction(new ActionRequest("p0", ActionType.CALL));
         assertTrue(review.runout().isEmpty());
         assertEquals(Set.of("p0", "p1"), review.shown().keySet());

@@ -156,6 +156,25 @@ class BotWorkerTest {
     }
 
     @Test
+    void bw09ClosedOwnerDropsLateCallbacksWithoutTreatingAnActiveRejectionAsSuccess() {
+        List<Runnable> jobs = new ArrayList<>();
+        BotWorker worker = new BotWorker((turn, stop) -> action(turn), jobs::add, () -> { },
+                command -> { throw new RejectedExecutionException("Owner stopped"); },
+                () -> 0, 10);
+        BotTurn turn = turn();
+        worker.start(turn, ignored -> fail("No action was published"),
+                ignored -> fail("No failure was published"));
+        Runnable active = jobs.remove(0);
+        assertThrows(RejectedExecutionException.class, active::run);
+
+        worker.start(turn, ignored -> fail("No action was published"),
+                ignored -> fail("No failure was published"));
+        worker.close();
+        Runnable late = jobs.remove(0);
+        assertDoesNotThrow(late::run);
+    }
+
+    @Test
     void bw07ThreadFactoryCreatesAnIdleNamedDaemon() throws InterruptedException {
         AtomicBoolean ran = new AtomicBoolean();
         List<Thread> children = new ArrayList<>();

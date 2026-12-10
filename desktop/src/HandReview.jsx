@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlayingCard, PotBreakdown } from './TableSurface.jsx';
 import { chipText, RIVER_BOARD_SIZE, seatedNames } from './table-state.mjs';
-import { handPositions, replayAt, streetHistory } from './hand-history.mjs';
+import { replayAt, streetHistory } from './hand-history.mjs';
 import OwnerHand from './OwnerHand.jsx';
 
 export function ReviewDialog({ title, close, children, copy, wide }) {
@@ -21,7 +21,7 @@ export function ReviewDialog({ title, close, children, copy, wide }) {
 
 export function CardDecision({ game, initialId, request, execute, copy, busy, close }) {
   const [id, setId] = useState(initialId || '');
-  const owners = game.players.filter(p => p.type === 'HUMAN' && game.visibility[p.id]);
+  const owners = game.players.filter(p => game.seatOptions[p.id]?.canInspect);
   const owner = owners.find(p => p.id === id);
   return <ReviewDialog title={copy.sharedCards} close={close} copy={copy}>
     {owner ? <OwnerHand key={owner.id} game={game} player={owner} copy={copy} request={request}
@@ -48,7 +48,7 @@ export function TableHistory({game, copy, lang}) {
   useEffect(() => {
     if (following.current) journal.current.scrollTop = journal.current.scrollHeight;
   }, [game.handId, game.events.length]);
-  const positions = handPositions(game.players, game.events[0]);
+  const positions = game.events[0].positions;
   const names = Object.fromEntries(game.players.map(player => {
     const playerId = player.id;
     const name = player.name;

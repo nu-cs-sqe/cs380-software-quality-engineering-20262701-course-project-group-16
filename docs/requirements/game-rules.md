@@ -89,9 +89,10 @@ all-in players remain eligible. If everyone else folds, the sole remaining
 player wins uncontested. If further betting is impossible, finish the board
 without inventing player actions.
 
-Comparison returns winner(s) with **AWAITING_SETTLEMENT**. Choose **Settle hand**
-to distribute the pot, then **Next hand** to continue. Settlement forms separate
-pots from contribution levels; folded chips stay in those pots, while only
+Java starts settlement automatically once the hand reaches a result and any
+required disclosure choices are complete. Choose **Deal next hand** after
+payment to continue. Settlement forms separate pots from contribution levels.
+Folded chips stay in those pots, while only
 eligible live contributors can win. Split tied pots separately, giving odd
 chips clockwise after the dealer, and return uncalled excess as a refund.
 These follow the [Poker TDA payout rules](https://www.pokertda.com/view-poker-tda-rules/).
@@ -106,9 +107,10 @@ the game discards the match. Backend profile-bound matches additionally retain
 completed lifetime counters and completed-hand IDs locally, separately from
 match totals; new matches do not reset lifetime data. Save failures leave hand
 settlement retryable without paying chips or incrementing statistics twice.
-During the profile save the table stays responsive, but hand progression and
-account actions are disabled. The payout appears after the save succeeds. If
-saving fails, fix the storage problem and choose **Settle hand** again.
+During the save the table stays responsive. The engine freezes changes to the
+hand and seated balances until payment is published. The payout appears after
+the save succeeds and the View finishes any public runout animation. If saving
+fails, fix the storage problem and choose **Retry save**.
 No unfinished hand is serialized. The existing desktop Statistics tab still
 shows match totals; Profiles displays the selected signed-in account's completed
 lifetime statistics. Accounts reopen on this device after password verification.

@@ -12,6 +12,7 @@ public final class BotController implements AutoCloseable {
     private Object generation = new Object();
     private boolean thinking;
     private boolean closed;
+    private boolean paused;
 
     public BotController(BotSession session, BotScheduler scheduler, Runnable changed) {
         this.session = session;
@@ -31,7 +32,27 @@ public final class BotController implements AutoCloseable {
         captureNext();
     }
 
+    /** Starts an idle turn after a table transition, preserving work and failures. */
+    public void continuePlay() {
+        if (!closed && !paused && !thinking && failure.isEmpty()) {
+            captureNext();
+        }
+    }
+
+    public void pause() {
+        paused = true;
+    }
+
+    public void resume() {
+        paused = false;
+        continuePlay();
+    }
+
     private void captureNext() {
+        if (paused) {
+            changed.run();
+            return;
+        }
         Optional<BotTurn> turn;
         try {
             session.playDepartureTurns();
@@ -47,8 +68,12 @@ public final class BotController implements AutoCloseable {
         thinking = true;
         Object expected = generation;
         changed.run();
-        scheduler.start(turn, action -> completed(expected, turn, action),
-                reason -> failed(expected, turn, reason));
+        try {
+            scheduler.start(turn, action -> completed(expected, turn, action),
+                    reason -> failed(expected, turn, reason));
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            showFailure(BotFailure.FAILED);
+        }
     }
 
     private void completed(Object expected, BotTurn turn, ActionRequest action) {
@@ -96,6 +121,7 @@ public final class BotController implements AutoCloseable {
     }
 
     public boolean isThinking() { return thinking; }
+    public boolean isPaused() { return paused; }
     public Optional<BotFailure> getFailure() { return failure; }
 
     public void cancel() {

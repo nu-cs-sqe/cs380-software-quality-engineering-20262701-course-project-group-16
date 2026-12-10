@@ -6,7 +6,8 @@ const { Engine } = require('./engine.cjs');
 
 const page = path.join(__dirname, '..', 'dist', 'index.html');
 const allowed = new Set(['profiles', 'register', 'login', 'overview', 'logout', 'recovery',
-  'claim', 'lobby', 'buyInQuote', 'start', 'state', 'hide', 'reveal', 'act', 'bot', 'settle', 'next', 'topup',
+  'claim', 'lobby', 'buyInQuote', 'start', 'state', 'openTable', 'hide', 'reveal', 'act',
+  'pauseBots', 'resumeBots', 'retryBot', 'retrySettlement', 'next', 'topup', 'wagerQuote',
   'quit', 'end', 'inspect', 'disclose', 'history', 'handoff', 'switchOwner']);
 const FOCUS_REQUIRED_OPERATIONS = [
   'reveal', 'act', 'inspect', 'disclose', 'handoff', 'switchOwner',

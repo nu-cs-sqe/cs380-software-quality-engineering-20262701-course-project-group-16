@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 /** Owns disclosure and the public journal for one deal. The undealt deck never enters the log. */
 public final class ReviewedHand {
     public enum Visibility { HIDDEN, VOLUNTARILY_SHOWN, SHOWDOWN_REVEALED, MUCKED }
+    public enum Disclosure { REQUIRED, OPTIONAL, DEFERRED }
     private final Map<String, List<Card>> pockets = new LinkedHashMap<>();
     private final Map<String, Visibility> visibility = new LinkedHashMap<>();
     private final Set<String> bots = new HashSet<>();
@@ -204,9 +205,7 @@ public final class ReviewedHand {
 
     private boolean requiresShowdownChoice(String id) {
         requireDealtHuman(id);
-        Visibility current = visibility.get(id);
-        boolean mayReviseOptionalMuck = current == Visibility.MUCKED && !forfeited.contains(id);
-        if (current != Visibility.HIDDEN && !mayReviseOptionalMuck) {
+        if (!mayChangeDisclosure(id)) {
             throw new IllegalArgumentException("This seat cannot make a disclosure decision.");
         }
         boolean atShowdownTurn = nextToShow().filter(id::equals).isPresent();
@@ -214,6 +213,26 @@ public final class ReviewedHand {
             throw new IllegalArgumentException("Wait for this seat's showdown turn.");
         }
         return atShowdownTurn;
+    }
+
+    public Optional<Disclosure> disclosure(String id) {
+        if (bots.contains(id) || !pockets.containsKey(id) || !mayChangeDisclosure(id)) {
+            return Optional.empty();
+        }
+        if (nextToShow().filter(id::equals).isPresent()) {
+            return Optional.of(Disclosure.REQUIRED);
+        }
+        if (showdownChoicesComplete() || folded.contains(id)) {
+            return Optional.of(immediate || showdownChoicesComplete()
+                    ? Disclosure.OPTIONAL : Disclosure.DEFERRED);
+        }
+        return Optional.empty();
+    }
+
+    private boolean mayChangeDisclosure(String id) {
+        Visibility current = visibility.get(id);
+        return current == Visibility.HIDDEN
+                || (current == Visibility.MUCKED && !forfeited.contains(id));
     }
 
     private void showOptionally(String id) {

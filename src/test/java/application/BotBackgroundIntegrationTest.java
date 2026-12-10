@@ -6,36 +6,60 @@ import domain.model.PokerHandEvaluator;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import java.util.ArrayList;
-import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BotBackgroundIntegrationTest {
+    private final AtomicReference<Thread> ownerThread = new AtomicReference<>();
+    private final ExecutorService ownerExecutor = Executors.newSingleThreadExecutor(command -> {
+        Thread thread = new Thread(command, "bot-test-owner");
+        ownerThread.set(thread);
+        return thread;
+    });
+
+    @AfterEach
+    void stopOwner() {
+        ownerExecutor.shutdownNow();
+    }
+
+    private void onOwner(Runnable command)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        ownerExecutor.submit(command).get(5, TimeUnit.SECONDS);
+    }
+
+    private boolean isOwner() {
+        return Thread.currentThread() == ownerThread.get();
+    }
+
     @Test
-    void bg01ComputesOffTheEventThreadAndDispatchesBackToIt()
-            throws InterruptedException, InvocationTargetException {
+    void bg01ComputesOffTheOwnerThreadAndDispatchesBackToIt()
+            throws InterruptedException, ExecutionException, TimeoutException {
         BotTurn turn = BotFixtures.started(1).getBotTurn(64).orElseThrow();
         CountDownLatch done = new CountDownLatch(1);
         AtomicBoolean background = new AtomicBoolean();
         AtomicBoolean owner = new AtomicBoolean();
         List<ActionRequest> actions = new ArrayList<>();
         List<BotFailure> errors = new ArrayList<>();
-        BotWorker worker = BotWorker.background((input, stop) -> {
-            background.set(!SwingUtilities.isEventDispatchThread());
+        BotWorker worker = BotWorker.interruptible((input, stop) -> {
+            background.set(!isOwner());
             return new BotComputer().decide(input, stop);
-        }, SwingUtilities::invokeLater);
+        }, ownerExecutor::execute);
         try {
-            SwingUtilities.invokeAndWait(() -> worker.start(turn, action -> {
-                owner.set(SwingUtilities.isEventDispatchThread());
+            onOwner(() -> worker.start(turn, action -> {
+                owner.set(isOwner());
                 actions.add(action);
                 done.countDown();
             }, reason -> {
@@ -49,13 +73,13 @@ class BotBackgroundIntegrationTest {
             assertEquals(1, actions.size());
             assertTrue(turn.getLegalActions().getActions().contains(actions.get(0).getType()));
         } finally {
-            SwingUtilities.invokeAndWait(worker::close);
+            onOwner(worker::close);
         }
     }
 
     @Test
     void bg02ReplacementKeepsOnlyTheNewestQueuedJob()
-            throws InterruptedException, InvocationTargetException {
+            throws InterruptedException, ExecutionException, TimeoutException {
         BotTurn turn = BotFixtures.started(1).getBotTurn(1).orElseThrow();
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
@@ -73,7 +97,7 @@ class BotBackgroundIntegrationTest {
                 }
             }
             return new ActionRequest(input.getView().getViewerId(), ActionType.CALL);
-        }, SwingUtilities::invokeLater);
+        }, ownerExecutor::execute);
         try {
             Runnable start = () -> worker.start(turn, action -> {
                 accepted.incrementAndGet();
@@ -82,9 +106,9 @@ class BotBackgroundIntegrationTest {
                 errors.add(reason);
                 done.countDown();
             });
-            SwingUtilities.invokeAndWait(start);
+            onOwner(start);
             assertTrue(entered.await(5, TimeUnit.SECONDS));
-            SwingUtilities.invokeAndWait(() -> {
+            onOwner(() -> {
                 start.run();
                 start.run();
             });
@@ -95,25 +119,25 @@ class BotBackgroundIntegrationTest {
             assertEquals(1, accepted.get());
         } finally {
             release.countDown();
-            SwingUtilities.invokeAndWait(worker::close);
+            onOwner(worker::close);
         }
     }
 
     @Test
     void bg03RealAdaptiveTurnsReachAHumanWithoutBlockingTheOwner()
-            throws InterruptedException, InvocationTargetException {
+            throws InterruptedException, ExecutionException, TimeoutException {
         AtomicReference<CountDownLatch> done = new AtomicReference<>(new CountDownLatch(1));
         List<SetupSession> sessions = new ArrayList<>();
         List<BotController> controllers = new ArrayList<>();
         AtomicBoolean owner = new AtomicBoolean(true);
         long started = System.nanoTime();
-        SwingUtilities.invokeAndWait(() -> {
+        onOwner(() -> {
             SetupSession session = BotFixtures.started(1);
             sessions.add(session);
             BotWorker worker = BotWorker.background(seededComputer()::decide,
-                    SwingUtilities::invokeLater);
+                    ownerExecutor::execute);
             BotController controller = new BotController(session, worker, () -> {
-                owner.compareAndSet(true, SwingUtilities.isEventDispatchThread());
+                owner.compareAndSet(true, isOwner());
                 BotController current = controllers.get(0);
                 if (current.getFailure().isPresent()) {
                     done.get().countDown();
@@ -127,7 +151,7 @@ class BotBackgroundIntegrationTest {
         try {
             awaitHuman(done, controllers.get(0));
             assertTrue(owner.get());
-            SwingUtilities.invokeAndWait(() -> {
+            onOwner(() -> {
                 SetupSession session = sessions.get(0);
                 assertEquals(0, session.getView().orElseThrow().getCurrentActorSeat());
                 assertEquals(3, session.getAcceptedActions().size());
@@ -141,7 +165,7 @@ class BotBackgroundIntegrationTest {
                     "E06 live bot-to-human flow: %.3f ms%n",
                     (System.nanoTime() - started) / 1_000_000.0);
         } finally {
-            SwingUtilities.invokeAndWait(() -> controllers.get(0).close());
+            onOwner(() -> controllers.get(0).close());
         }
     }
     private static BotComputer seededComputer() {
@@ -152,8 +176,8 @@ class BotBackgroundIntegrationTest {
     }
 
     // The test drives explicit user retries; production never retries automatically.
-    private static void awaitHuman(AtomicReference<CountDownLatch> done, BotController controller)
-            throws InterruptedException, InvocationTargetException {
+    private void awaitHuman(AtomicReference<CountDownLatch> done, BotController controller)
+            throws InterruptedException, ExecutionException, TimeoutException {
         int maximumRetries = 2;
         for (int retries = 0; retries <= maximumRetries; retries++) {
             assertTrue(done.get().await(5, TimeUnit.SECONDS), "Owner callback did not arrive");
@@ -164,14 +188,14 @@ class BotBackgroundIntegrationTest {
             assertEquals(Optional.of(BotFailure.TIMED_OUT), failure);
             assertTrue(retries < maximumRetries, "All explicitly retried jobs timed out");
             done.set(new CountDownLatch(1));
-            SwingUtilities.invokeAndWait(controller::advance);
+            onOwner(controller::advance);
         }
     }
 
-    private static Optional<BotFailure> readFailure(BotController controller)
-            throws InterruptedException, InvocationTargetException {
+    private Optional<BotFailure> readFailure(BotController controller)
+            throws InterruptedException, ExecutionException, TimeoutException {
         AtomicReference<Optional<BotFailure>> failure = new AtomicReference<>(Optional.empty());
-        SwingUtilities.invokeAndWait(() -> failure.set(controller.getFailure()));
+        onOwner(() -> failure.set(controller.getFailure()));
         return failure.get();
     }
 

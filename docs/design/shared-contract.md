@@ -1,5 +1,35 @@
 # Foundation contract
 
+## Desktop command and state contract
+
+The Java child flushes one response per UTF-8 JSON line. Electron pairs replies
+with requests in submission order. Java dispatches commands and applies worker
+completions on the table owner even while stdin waits for another request.
+
+- `state` returns a public snapshot. Send its `engineId` and `sequence` with
+  the next read to receive `unchanged` if the view is still current.
+  `openTable` lets a newly attached renderer find the current open table.
+- Mutating play commands identify the observed `handId` and `revision`. Java
+  advances the revision for autonomous actions and published settlement.
+  Status and private-owner changes can advance the snapshot sequence
+  independently. The renderer accepts only current snapshots and validates
+  private replies against the current engine, hand, request, and visibility.
+- Java starts bot turns and settlement automatically. `retryBot` and
+  `retrySettlement` are explicit intentions accepted in the corresponding
+  failed state. `pauseBots` and `resumeBots` refer to the current hand.
+  Opening relevant table options permits an active bot job to finish.
+  Java waits to launch its successor until the options close.
+- `wagerQuote` uses the observed engine, hand and revision and an exact
+  decimal target string. Java returns the additional cost and remaining stack
+  as decimal strings. Java revalidates the target when the player acts.
+- Public snapshots carry public action and disclosure events. The completed
+  history includes the current hand after durable payment is published.
+  The renderer can still animate an earlier public prefix after payment.
+  `reveal` and `inspect` return private cards only for an authorized request.
+  Recovery question and choice identifiers carry no answer key.
+
+## Game model foundation
+
 This contract covers immutable state, match initialization, seat order, action messages and
 player-specific views. `GameSetup` prepares the table; Member A supplies the shared card/deck model and shuffling/dealing primitives.
 The application initializer and Swing setup session now connect setup and dealing. Hand evaluation and closed-state winner/tie resolution are implemented through the

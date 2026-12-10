@@ -9,10 +9,6 @@ const BALANCE_FIELDS = [
   ['sessionNet', 'net'],
 ];
 
-function hasTopUpRange(funds) {
-  return BigInt(funds.max) >= BigInt(funds.min);
-}
-
 export default function TableOptions({ game, copy, lang, request, execute, refresh, close, busy, error, initialPage }) {
   const dialog = useRef();
   const [page, setPage] = useState(initialPage);
@@ -74,7 +70,7 @@ export default function TableOptions({ game, copy, lang, request, execute, refre
       {game.paid && funds && <>
         {funds.needsRecovery && <p>{copy.needsRecovery}</p>}
         {funds.needsTopUp && <p>{copy.needsTopUp}</p>}
-        {hasTopUpRange(funds) && <form className="rr-topup" onSubmit={event => {
+        {funds.canTopUp && <form className="rr-topup" onSubmit={event => {
           event.preventDefault();
           if (validTarget(amount, funds.min, funds.max)) {
             const topUpChips = BigInt(amount).toString();
@@ -89,13 +85,15 @@ export default function TableOptions({ game, copy, lang, request, execute, refre
         {funds.needsRecovery && <button type="button" className="rr-primary"
           onClick={() => setPage('recover')}>{copy.recovery}</button>}
       </>}
-      <div className="rr-row">{back}<button type="button" className="rr-secondary fold"
-        onClick={() => setPage('leave')}>{copy.leave}</button></div>
+      <div className="rr-row">{back}{game.seatOptions[person.id]?.canLeave &&
+        <button type="button" className="rr-secondary fold"
+          onClick={() => setPage('leave')}>{copy.leave}</button>}</div>
     </>}
     {page === 'leave' && person && <>
       <h2>{copy.leaveConfirm(person.name)}</h2><p>{copy.leaveNote}</p>
       <div className="rr-row">{back}<button className="rr-secondary fold" type="button"
-        disabled={busy} onClick={() => changeSeat('quit', {})}>{copy.leave}</button></div>
+        disabled={busy || !game.seatOptions[person.id]?.canLeave}
+        onClick={() => changeSeat('quit', {})}>{copy.leave}</button></div>
     </>}
     {page === 'recover' && person && <Recovery key={id} lang={lang} id={id} request={request}
       onAccount={refresh} onClose={() => setPage('funds')} />}

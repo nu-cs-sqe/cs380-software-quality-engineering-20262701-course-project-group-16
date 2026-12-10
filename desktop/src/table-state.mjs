@@ -7,15 +7,20 @@ export const TURN_BOARD_SIZE = 4;
 export const RIVER_BOARD_SIZE = 5;
 
 export function sameTurn(first, second) {
-  return first.handId === second.handId && first.revision === second.revision
+  return first.engineId === second.engineId
+    && first.handId === second.handId && first.revision === second.revision
     && first.actor === second.actor;
+}
+
+export function acceptsSnapshot(current, response) {
+  return response.engineId === current.engineId && response.sequence >= current.sequence;
 }
 
 export function handoffGate() {
   let generation = 0;
   return {
-    begin({ handId, revision, actor }) {
-      return { handId, revision, actor, generation: ++generation };
+    begin({ engineId, handId, revision, actor }) {
+      return { engineId, handId, revision, actor, generation: ++generation };
     },
     conceal() {
       generation++;
@@ -60,58 +65,8 @@ export function seatedNames(game, lang) {
   return { ...game, players, lastAction };
 }
 
-export function needsSettlement(game, lastAttemptedHand) {
-  return Boolean(game.result) && !game.paid && game.handId !== lastAttemptedHand;
-}
-
 export function remainingHumans(players) {
   return players.filter(player => player.type === 'HUMAN' && player.status !== 'DEPARTED');
-}
-
-export function continuationNotice(game) {
-  if (game.canNext) return undefined;
-  const humans = remainingHumans(game.players);
-  if (!humans.length) return 'noHumans';
-  const needsFunding = humans.some(player => {
-    const funds = game.funds[player.accountId];
-    return funds?.needsTopUp || funds?.needsRecovery;
-  });
-  return needsFunding ? 'fundNextHand' : 'cannotNext';
-}
-
-export function wagerPreview(target, limits, committed, stack) {
-  if (!validTarget(target, limits.min, limits.max)) return undefined;
-  const addedChips = BigInt(target) - BigInt(committed);
-  const cost = addedChips.toString();
-  const remainingStack = BigInt(stack) - addedChips;
-  return {cost, remaining: remainingStack.toString()};
-}
-
-const QUARTERS_PER_POT = 4n;
-const POT_PRESETS = [
-  { label: 'halfPot', quarters: 2n },
-  { label: 'threeQuarterPot', quarters: 3n },
-  { label: 'fullPot', quarters: QUARTERS_PER_POT },
-];
-
-export function wagerPresets(limits, pot, committed) {
-  const call = BigInt(limits.call);
-  const potAfterCall = BigInt(pot) + call;
-  const calledTo = BigInt(committed) + call;
-  const minimum = BigInt(limits.min);
-  const allIn = BigInt(limits.max);
-  const usedTargets = new Set([allIn]);
-  const presets = [];
-  for (const { label, quarters } of POT_PRESETS) {
-    const raiseIncrement = potAfterCall * quarters / QUARTERS_PER_POT;
-    const target = calledTo + raiseIncrement;
-    if (target >= minimum && target <= allIn && !usedTargets.has(target)) {
-      presets.push({ label, target: String(target) });
-      usedTargets.add(target);
-    }
-  }
-  presets.push({ label: 'ALL_IN', target: limits.max });
-  return presets;
 }
 
 // Native sliders use floating-point numbers. Keep chip amounts exact and limit

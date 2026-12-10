@@ -8,8 +8,10 @@ import domain.model.Card;
 import domain.model.HandPositions;
 import domain.model.LegalActions;
 import domain.model.Player;
+import domain.model.PlayerType;
 import domain.model.Settlement;
 import domain.model.ShowdownResult;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +22,11 @@ import java.util.stream.Collectors;
 
 /** Explicit renderer data projection. Its only card source is the privacy-filtered view. */
 final class DesktopSnapshot {
+    private static final BigInteger POT_QUARTERS = BigInteger.valueOf(4);
+    private static final int HALF_POT_QUARTERS = 2;
+    private static final List<String> POT_PRESETS =
+            List.of("halfPot", "threeQuarterPot", "fullPot");
+
     private final SetupSession session;
     private final SetupView view;
     private final DesktopAccounts accounts;
@@ -43,8 +50,27 @@ final class DesktopSnapshot {
         game.put("result", session.getResult().<Object>map(result -> result(result, before))
                 .orElse(""));
         game.put("metrics", project(session.getStatistics(), DesktopAccounts::metrics));
-        game.put("funds", project(session.getTableFunds(), DesktopSnapshot::funds));
+        Map<String, TableFunds> funds = session.getTableFunds();
+        game.put("funds", project(funds, DesktopSnapshot::funds));
+        continuationReason(funds).ifPresent(reason -> game.put("continuationReason", reason));
         return game;
+    }
+
+    private Optional<String> continuationReason(Map<String, TableFunds> funds) {
+        if (session.getSettlement().isEmpty() || session.canStartNextHand()) {
+            return Optional.empty();
+        }
+        List<Player> humans = view.getPlayers().stream()
+                .filter(player -> player.getType() == PlayerType.HUMAN)
+                .filter(player -> !session.hasDeparted(player.getId()))
+                .collect(Collectors.toList());
+        if (humans.isEmpty()) {
+            return Optional.of("noHumans");
+        }
+        boolean needsFunding = humans.stream().map(player -> bindings.get(player.getId()))
+                .filter(funds::containsKey).map(funds::get)
+                .anyMatch(account -> account.needsTopUp() || account.needsRecovery());
+        return Optional.of(needsFunding ? "fundNextHand" : "cannotNext");
     }
 
     private Map<String, Object> handFields(long revision, long handNumber) {
@@ -57,7 +83,7 @@ final class DesktopSnapshot {
         fields.put("phase", view.getPhase());
         fields.put("pot", Long.toString(view.getPot()));
         fields.put("board", cards(view.getCommunityCards()));
-        fields.put("hole", cards(view.getHoleCards()));
+        fields.put("hole", List.of());
         fields.put("actor", session.getResult().isPresent() ? -1 : view.getCurrentActorSeat());
         fields.put("paid", session.getSettlement().isPresent());
         fields.put("canNext", session.canStartNextHand());
@@ -124,18 +150,78 @@ final class DesktopSnapshot {
         return String.join(",", roles);
     }
 
-    private static List<Map<String, String>> cards(List<Card> cards) {
+    static List<Map<String, String>> cards(List<Card> cards) {
         return cards.stream().map(card -> Map.of("rank", card.getRank().name(),
                 "suit", card.getSuit().name())).collect(Collectors.toList());
     }
 
-    private static Map<String, Object> legal(LegalActions legal) {
+    private Map<String, Object> legal(LegalActions legal) {
+        long call = legal.getCallCost();
+        int actor = view.getCurrentActorSeat();
+        boolean allInCall = call > 0 && call == view.getPlayers().get(actor).getChipStack();
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("actions", legal.getActions());
+        options.put("call", Long.toString(call));
+        options.put("allInCall", allInCall);
         Optional<LegalActions.Wager> wager = legal.getWager();
-        long min = wager.map(value -> value.getShortAllInTarget()
-                .orElse(value.getMinimumFullTarget().orElse(0))).orElse(0L);
-        long max = wager.map(LegalActions.Wager::getMaximumTarget).orElse(0L);
-        return Map.of("actions", legal.getActions(), "call", Long.toString(legal.getCallCost()),
-                "min", Long.toString(min), "max", Long.toString(max));
+        if (wager.isPresent()) {
+            LegalActions.Wager limits = wager.orElseThrow();
+            long min = minimum(limits);
+            options.put("min", Long.toString(min));
+            options.put("max", Long.toString(limits.getMaximumTarget()));
+            options.put("minQuote", costOf(min));
+            options.put("presets", presets(limits, call));
+        } else {
+            options.put("min", "0");
+            options.put("max", "0");
+        }
+        return Map.copyOf(options);
+    }
+
+    private static long minimum(LegalActions.Wager limits) {
+        return limits.getShortAllInTarget()
+                .orElseGet(() -> limits.getMinimumFullTarget().orElseThrow());
+    }
+
+    private List<Map<String, Object>> presets(LegalActions.Wager limits, long call) {
+        int actor = view.getCurrentActorSeat();
+        long calledTarget = Math.addExact(view.getRoundContribution(actor), call);
+        BigInteger potAfterCall = BigInteger.valueOf(Math.addExact(view.getPot(), call));
+        BigInteger allIn = BigInteger.valueOf(limits.getMaximumTarget());
+        List<Map<String, Object>> choices = new ArrayList<>();
+        long previous = 0;
+        for (int index = 0; index < POT_PRESETS.size(); index++) {
+            int quarters = index + HALF_POT_QUARTERS;
+            BigInteger raise = potAfterCall.multiply(BigInteger.valueOf(quarters))
+                    .divide(POT_QUARTERS);
+            BigInteger suggested = BigInteger.valueOf(calledTarget).add(raise);
+            if (suggested.compareTo(allIn) < 0) {
+                long target = suggested.longValueExact();
+                if (target != previous && limits.allows(target)) {
+                    choices.add(preset(POT_PRESETS.get(index), target));
+                    previous = target;
+                }
+            }
+        }
+        choices.add(preset("ALL_IN", limits.getMaximumTarget()));
+        return List.copyOf(choices);
+    }
+
+    private Map<String, Object> preset(String label, long target) {
+        return Map.of("label", label, "target", Long.toString(target), "quote", costOf(target));
+    }
+
+    Map<String, String> wagerQuote(long target) {
+        session.getLegalActions().getWager().filter(wager -> wager.allows(target))
+                .orElseThrow(() -> new IllegalArgumentException("Choose a legal wager."));
+        return costOf(target);
+    }
+
+    private Map<String, String> costOf(long target) {
+        int actor = view.getCurrentActorSeat();
+        long cost = Math.subtractExact(target, view.getRoundContribution(actor));
+        long remaining = Math.subtractExact(view.getPlayers().get(actor).getChipStack(), cost);
+        return Map.of("cost", Long.toString(cost), "remaining", Long.toString(remaining));
     }
 
     private Map<String, Object> result(ShowdownResult result, Map<String, String> before) {
@@ -167,7 +253,8 @@ final class DesktopSnapshot {
                 "net", Long.toString(funds.getSessionNetChange()),
                 "min", Long.toString(funds.getMinimumTopUp()),
                 "max", Long.toString(funds.getMaximumTopUp()),
-                "needsTopUp", funds.needsTopUp(), "needsRecovery", funds.needsRecovery());
+                "needsTopUp", funds.needsTopUp(), "needsRecovery", funds.needsRecovery(),
+                "canTopUp", funds.getMaximumTopUp() > 0);
     }
 
     private static <T, R> Map<String, R> project(Map<String, T> items, Function<T, R> convert) {

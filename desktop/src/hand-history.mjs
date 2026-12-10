@@ -66,17 +66,3 @@ export function runoutEvents(events, boardSize) {
   const end = events.findIndex(endsVisibleRunout);
   return end < 0 ? events : events.slice(0,end);
 }
-
-// Positions follow dealt seats clockwise. A player's physical chair never changes.
-export function handPositions(players, opening) {
-  if (!opening) return {};
-  const dealt = players.filter(p => opening.dealt.includes(p.id))
-    .sort((a,b) => a.seat - b.seat);
-  const button = dealt.findIndex(p => p.seat === opening.dealer);
-  const order = [...dealt.slice(button), ...dealt.slice(0,button)];
-  const names = {
-    2: ['BTN/SB','BB'], 3: ['BTN','SB','BB'], 4: ['BTN','SB','BB','CO'],
-    5: ['BTN','SB','BB','HJ','CO'], 6: ['BTN','SB','BB','UTG','HJ','CO'],
-  }[order.length] || [];
-  return Object.fromEntries(order.map((player,i) => [player.id,names[i]]));
-}

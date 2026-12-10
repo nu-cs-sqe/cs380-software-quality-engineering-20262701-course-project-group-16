@@ -2,6 +2,7 @@ package application;
 
 import domain.model.ActionRequest;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.RejectedExecutionException;
@@ -23,7 +24,7 @@ public final class BotWorker implements BotScheduler {
     private final Runnable shutdown;
     private final Consumer<Runnable> owner;
     private final LongSupplier nanoTime;
-    private final long budget;
+    private final OptionalLong budget;
     private Optional<AtomicBoolean> cancellation = Optional.empty();
     private Object generation = new Object();
     private volatile boolean closed;
@@ -31,7 +32,12 @@ public final class BotWorker implements BotScheduler {
     BotWorker(BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
             Consumer<Runnable> execute, Runnable shutdown, Consumer<Runnable> owner,
             LongSupplier nanoTime, long budget) {
-        requirePositiveDecisionBudget(budget);
+        this(computer, execute, shutdown, owner, nanoTime, positiveBudget(budget));
+    }
+
+    private BotWorker(BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
+            Consumer<Runnable> execute, Runnable shutdown, Consumer<Runnable> owner,
+            LongSupplier nanoTime, OptionalLong budget) {
         this.computer = computer;
         this.execute = execute;
         this.shutdown = shutdown;
@@ -40,20 +46,34 @@ public final class BotWorker implements BotScheduler {
         this.budget = budget;
     }
 
-    private static void requirePositiveDecisionBudget(long budget) {
+    private static OptionalLong positiveBudget(long budget) {
         if (budget <= 0) {
             throw new IllegalArgumentException("A positive decision budget is required.");
         }
+        return OptionalLong.of(budget);
     }
 
     public static BotWorker background(
             BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
             Consumer<Runnable> owner) {
+        return background(computer, owner, OptionalLong.of(DEFAULT_BUDGET));
+    }
+
+    /** Desktop calculations use interruption and generation cancellation without a deadline. */
+    public static BotWorker interruptible(
+            BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
+            Consumer<Runnable> owner) {
+        return background(computer, owner, OptionalLong.empty());
+    }
+
+    private static BotWorker background(
+            BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
+            Consumer<Runnable> owner, OptionalLong budget) {
         ThreadPoolExecutor pool = new ThreadPoolExecutor(WORKERS, WORKERS, 0,
                 TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY),
                 BotWorker::daemonThread, new ThreadPoolExecutor.DiscardOldestPolicy());
         return new BotWorker(computer, pool::execute, pool::shutdownNow, owner,
-                System::nanoTime, DEFAULT_BUDGET);
+                System::nanoTime, budget);
     }
 
     static Thread daemonThread(Runnable command) {
@@ -116,16 +136,22 @@ public final class BotWorker implements BotScheduler {
     }
 
     private boolean expired(long started) {
-        return nanoTime.getAsLong() - started >= budget;
+        return budget.isPresent() && nanoTime.getAsLong() - started >= budget.getAsLong();
     }
 
     private void deliver(Object expected, Runnable completion) {
-        owner.accept(() -> {
-            if (!closed && generation == expected) {
-                cancellation = Optional.empty();
-                completion.run();
+        try {
+            owner.accept(() -> {
+                if (!closed && generation == expected) {
+                    cancellation = Optional.empty();
+                    completion.run();
+                }
+            });
+        } catch (RejectedExecutionException stopped) {
+            if (!closed) {
+                throw stopped;
             }
-        });
+        }
     }
 
     @Override

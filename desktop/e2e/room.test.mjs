@@ -558,14 +558,26 @@ async function installSoloWagerFixture(app) {
       ? { type: 'HUMAN', name: account.name, accountId: account.id }
       : { type: 'BOT', name: 'Bot ' + (seat + 1) }),
   }));
+  const identity = { engineId: 'layout-engine', handId: 'layout-hand', revision: 1 };
+  const minQuote = { cost: '40', remaining: '360' };
+  const presets = [
+    { label: 'halfPot', target: '45', quote: { cost: '45', remaining: '355' } },
+    { label: 'threeQuarterPot', target: '57', quote: { cost: '57', remaining: '343' } },
+    { label: 'fullPot', target: '70', quote: { cost: '70', remaining: '330' } },
+    { label: 'ALL_IN', target: '400', quote: { cost: '400', remaining: '0' } },
+  ];
   const game = {
-    handId: 'layout-hand', handNumber: 1, revision: 1, phase: 'PREFLOP', actor: humanSeat,
+    ...identity, handNumber: 1, sequence: 1, mode: 'SOLO', capacity: 6,
+    phase: 'PREFLOP', actor: humanSeat,
     paid: false, pot: '30', smallBlind: '10', bigBlind: '20', players,
-    legal: { actions: ['FOLD', 'CALL', 'RAISE'], call: '20', min: '40', max: '400' },
+    legal: { actions: ['FOLD', 'CALL', 'RAISE'], call: '20', min: '40', max: '400',
+      minQuote, presets },
     privateOwner: account.id, visibility: { [players[humanSeat].id]: 'HIDDEN' },
+    seatOptions: { [players[humanSeat].id]: { canInspect: true } },
     board: [], folded: [], shown: {},
   };
   const holding = {
+    ...identity,
     cards: [{ rank: 'ACE', suit: 'HEARTS' }, { rank: 'KING', suit: 'SPADES' }],
     validForMillis: 1_800_000,
   };
@@ -588,7 +600,8 @@ async function installSoloWagerFixture(app) {
       if (!Object.hasOwn(replies, op)) throw new Error('Unexpected layout request: ' + op);
       return { ok: true, data: replies[op] };
     });
-  }, { profiles: [], register: account, start: game, inspect: holding, hide: game });
+  }, { profiles: [], openTable: {}, register: account, start: game, inspect: holding,
+    hide: game, state: { unchanged: true } });
 }
 
 async function boundsInViewport(locator, label, viewport) {

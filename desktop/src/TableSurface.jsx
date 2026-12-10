@@ -163,7 +163,7 @@ export function TableSurface({ game, lang, copy, ownerSeat }) {
               <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label>}
       </div>
-      {Array.from({ length: 6 }, (_, index) => {
+      {Array.from({ length: game.capacity }, (_, index) => {
         const player = game.players.find(p => p.seat === index);
         const id = player?.id;
         const folded = game.paid && game.folded.includes(id);

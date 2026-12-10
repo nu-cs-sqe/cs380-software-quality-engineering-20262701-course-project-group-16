@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  chipText, continuationNotice, FLOP_BOARD_SIZE, RIVER_BOARD_SIZE, seatedNames, TURN_BOARD_SIZE,
+  chipText, FLOP_BOARD_SIZE, RIVER_BOARD_SIZE, seatedNames, TURN_BOARD_SIZE,
 } from './table-state.mjs';
 import { useTableRequests } from './use-table-requests.mjs';
 import { localeCatalog } from './locales.mjs';
@@ -19,7 +19,6 @@ const RUNOUT_STREETS = [
   { phase: 'RIVER', boardSize: RIVER_BOARD_SIZE },
 ];
 const RUNOUT_STEP_DELAY_MS = 1200;
-const BOT_TURN_DELAY_MS = 680;
 const HANDOFF_CURTAIN_DELAY_MS = 750;
 
 function HandoffCurtain({ game, actor, copy, busy, error, reveal, viewTable }) {
@@ -61,7 +60,7 @@ function LastAction({ game, copy, lang }) {
 }
 
 function PaidControls({ game, copy, busy, execute, openOptions, showDetails }) {
-  const notice = continuationNotice(game);
+  const notice = game.continuationReason;
   return <>
 
     <button type="button" className="rr-primary" disabled={busy || !game.canNext}
@@ -76,7 +75,7 @@ function PaidControls({ game, copy, busy, execute, openOptions, showDetails }) {
   </>;
 }
 
-function TurnStrip({ game, actor, hole, copy, lang, busy, execute, conceal, openOptions, saveFailed, solo, showDetails }) {
+function TurnStrip({ game, actor, hole, copy, lang, request, busy, execute, conceal, openOptions, solo, showDetails }) {
   if (game.showActor) {
     const showing = game.players.find(player => player.id === game.showActor);
     return <section className="rr-actions"><div className="rr-turn-copy"><small>{copy.SHOWDOWN}</small>
@@ -94,10 +93,13 @@ function TurnStrip({ game, actor, hole, copy, lang, busy, execute, conceal, open
         <p>{game.result.pots.length > 1 ? copy.multiplePots : winners.length > 1 ? copy.split : copy.won}</p></div>
       <div className="rr-outcome-controls">{game.paid ?
         <PaidControls game={game} copy={copy} busy={busy} execute={execute}
-          openOptions={openOptions} showDetails={showDetails} /> : saveFailed ? <>
+          openOptions={openOptions} showDetails={showDetails} /> :
+        game.lifecycle === 'SETTLEMENT_FAILED' ? <>
         <small className="rr-error" role="alert">{copy.saveError}</small>
         <button type="button" className="rr-primary" disabled={busy}
-          onClick={() => execute('settle')}>{copy.retrySave}</button></> :
+          onClick={() => execute('retrySettlement')}>{copy.retrySave}</button></> :
+        game.lifecycle === 'SETTLEMENT_BLOCKED' ?
+        <small className="rr-error" role="alert">{copy.requestError}</small> :
         <small role="status">{copy.saving}</small>}</div>
     </section>;
   }
@@ -110,7 +112,7 @@ function TurnStrip({ game, actor, hole, copy, lang, busy, execute, conceal, open
     const locked = busy || (solo && game.privateOwner !== actor.accountId);
     return <BettingControls key={game.handId + ':' + game.revision}
       player={actor} hole={hole} solo={solo} busy={locked}
-      game={game} copy={copy} lang={lang} conceal={conceal}
+      game={game} copy={copy} lang={lang} request={request} conceal={conceal}
       submit={fields => execute('act', { id: actor.accountId, ...fields })} />;
   }
   return <section className="rr-actions rr-handoff" data-testid="handoff">
@@ -141,8 +143,12 @@ function Runout({ game, copy, lang, onFinish }) {
   const events = runoutEvents(game.events, boardSize);
   const frame = replayAt(events, events.length - 1);
   const visibility = Object.fromEntries(frame.dealt.map(id => [id, frame.visibility[id] || 'HIDDEN']));
+  const players = game.players.map(player => ({
+    ...player, stack: String(frame.stacks[player.id]), round: '0',
+  }));
   const publicGame = { ...game, board: game.board.slice(0, boardSize), phase, result: '',
-    shown: frame.shown, visibility, events, actor: -1 };
+    shown: frame.shown, visibility, categories: frame.categories, events, actor: -1,
+    paid: false, pot: String(frame.pot), players };
   return (
     <>
       <TableSurface game={publicGame} copy={copy} lang={lang} />
@@ -200,7 +206,7 @@ export default function Table({ lang, request, initialGame, onEnd }) {
   const [details, setDetails] = useState(false);
   const [soloAccount] = useState(() => {
     const humans = initialGame.players.filter(player => player.type === 'HUMAN');
-    return humans.length === 1 ? humans[0].accountId : '';
+    return initialGame.mode === 'SOLO' ? humans[0].accountId : '';
   });
   const [screen, setScreen] = useState(() =>
     !soloAccount && humanTurn(initialGame) ? 'curtain' : 'board');
@@ -215,28 +221,30 @@ export default function Table({ lang, request, initialGame, onEnd }) {
   }, [soloAccount]);
   const onRevealed = useCallback(() => setScreen('play'), []);
   const {
-    snapshot, hole, busy, failure, failedSaveHand, execute, refresh, dismissFailure,
-    concealLocally, concealAndLockOwnerIfRequired, attemptSettlement,
+    snapshot, hole, busy, failure, execute, refresh, dismissFailure,
+    concealLocally, concealAndLockOwnerIfRequired, sendBotMode,
   } = useTableRequests({
     initialGame, request, onEnd, soloAccount, onTurnChanged, onConcealed, onRevealed,
   });
 
   const game = useMemo(() => seatedNames(snapshot, lang), [snapshot, lang]);
-  const runout = game.runout && !game.paid && finishedRunout !== game.handId;
+  const runout = game.runout && finishedRunout !== game.handId;
   const solo = game.players.find(player => player.accountId && player.accountId === soloAccount);
   const actor = game.players.find(player => player.seat === game.actor);
   const copy = localeCatalog.get(lang).table;
   const error = failure && (copy.errors[failure] ?? copy.requestError);
 
+  const pausesBots = Boolean(options && options !== 'cards');
   useEffect(() => {
-    if (!runout && !busy) attemptSettlement(game);
-  }, [busy, attemptSettlement, game, runout]);
+    if (!initialGame.botsPaused) return;
+    void sendBotMode('resumeBots', initialGame.handId);
+  }, [initialGame, sendBotMode]);
 
   useEffect(() => {
-    if (actor?.type !== 'BOT' || busy || (options && options !== 'cards') || error || game.result) return;
-    const timer = setTimeout(() => execute('bot'), BOT_TURN_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [actor, busy, error, execute, game, options]);
+    if (!pausesBots) return;
+    void sendBotMode('pauseBots', game.handId);
+    return () => { void sendBotMode('resumeBots', game.handId); };
+  }, [game.handId, pausesBots, sendBotMode]);
 
   useEffect(() => {
     if (screen !== 'transition' || options) return;
@@ -250,7 +258,7 @@ export default function Table({ lang, request, initialGame, onEnd }) {
     setOptions(page);
   }
 
-  const settled = game.paid && Boolean(game.result);
+  const settled = !runout && game.paid && Boolean(game.result);
   const showDetails = settled && details;
   const sharedHumanTurn = !solo && actor?.type === 'HUMAN';
   const showCurtain = sharedHumanTurn && screen === 'curtain' && !options;
@@ -287,7 +295,14 @@ export default function Table({ lang, request, initialGame, onEnd }) {
           <div className="rr-alert" role="alert">
             {error}
             <button type="button" onClick={dismissFailure}>
-              {failure === 'bot' ? copy.retry : copy.dismiss}
+              {copy.dismiss}
+            </button>
+          </div>
+        )}
+        {game.lifecycle === 'BOT_FAILED' && !options && (
+          <div className="rr-alert" role="alert">{copy.errors.bot}
+            <button type="button" disabled={busy} onClick={() => execute('retryBot')}>
+              {copy.retry}
             </button>
           </div>
         )}
@@ -309,11 +324,10 @@ export default function Table({ lang, request, initialGame, onEnd }) {
                 </div>
               </section>
             ) : (
-              <TurnStrip game={game} actor={actor} hole={hole} copy={copy} lang={lang}
+              <TurnStrip game={game} actor={actor} hole={hole} copy={copy} lang={lang} request={request}
                 busy={busy} execute={execute} conceal={concealAndLockOwnerIfRequired}
                 openOptions={openOptions}
-                solo={solo} showDetails={() => setDetails(true)}
-                saveFailed={failedSaveHand === game.handId} />
+                solo={solo} showDetails={() => setDetails(true)} />
             )}
           </div>
         )}

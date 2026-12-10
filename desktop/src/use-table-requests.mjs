@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { handoffGate, needsSettlement, publicSnapshot, sameTurn } from './table-state.mjs';
+import { acceptsSnapshot, handoffGate, publicSnapshot, sameTurn } from './table-state.mjs';
 
 const PRIVATE_REQUESTS = new Set(['reveal', 'handoff', 'switchOwner']);
+const STATE_POLL_MS = 180;
 
 export function useTableRequests({
   initialGame, request, onEnd, soloAccount, onTurnChanged, onConcealed, onRevealed,
@@ -11,8 +12,6 @@ export function useTableRequests({
   const [privateHand, setPrivateHand] = useState();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState();
-  const [failedSaveHand, setFailedSaveHand] = useState('');
-  const lastAutoSave = useRef('');
   const latest = useRef(snapshot);
   const gate = useRef(handoffGate());
   const privatePending = useRef(false);
@@ -29,13 +28,17 @@ export function useTableRequests({
   }, []);
 
   const adopt = useCallback(response => {
-    if (!mounted.current) return;
+    if (!mounted.current || response.unchanged) return false;
+    if (!acceptsSnapshot(latest.current, response)) return false;
     if (!sameTurn(latest.current, response)) {
       clearPrivate();
       onTurnChanged(response, latest.current.handId !== response.handId);
+    } else if (latest.current.privateOwner && latest.current.privateOwner !== response.privateOwner) {
+      clearPrivate();
     }
     latest.current = publicSnapshot(response);
     setSnapshot(latest.current);
+    return true;
   }, [clearPrivate, onTurnChanged]);
 
   const concealLocally = useCallback(() => {
@@ -99,6 +102,26 @@ export function useTableRequests({
     }
   }, [adopt]);
 
+  useEffect(() => {
+    let stopped = false;
+    let timer;
+    async function poll() {
+      try {
+        if (!locked.current) {
+          const { engineId, sequence } = latest.current;
+          const response = await api.current.request('state', { engineId, sequence });
+          if (!stopped) adopt(response);
+        }
+      } catch {
+        // Explicit user commands report connection failures.
+      } finally {
+        if (!stopped) timer = setTimeout(poll, STATE_POLL_MS);
+      }
+    }
+    timer = setTimeout(poll, STATE_POLL_MS);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [adopt]);
+
   const showPrivateHand = useCallback((ticket, response, requestedAt) => {
     if (!sameTurn(ticket, response)) return false;
     // Count the time spent in transit against the display period.
@@ -107,8 +130,11 @@ export function useTableRequests({
       concealAndLockOwnerIfRequired();
       return false;
     }
-    adopt(response);
-    setPrivateHand({ cards: response.hole, ticket, expiresAt });
+    if (!adopt(response)) return false;
+    // An authorized reveal can replace the previous owner during snapshot adoption.
+    const visibleTicket = gate.current.begin(response);
+    privatePending.current = true;
+    setPrivateHand({ cards: response.hole, ticket: visibleTicket, expiresAt });
     onRevealed();
     return true;
   }, [adopt, concealAndLockOwnerIfRequired, onRevealed]);
@@ -144,7 +170,6 @@ export function useTableRequests({
 
     setBusy(true);
     setFailure(undefined);
-    if (op === 'settle') setFailedSaveHand('');
     try {
       await hiding.current;
       if (!mayUseRequest()) return false;
@@ -159,8 +184,7 @@ export function useTableRequests({
       clearPrivate();
       await refresh();
       if (mounted.current) {
-        if (op === 'settle') setFailedSaveHand(turn.handId);
-        else setFailure(op);
+        setFailure(op);
       }
       return false;
     } finally {
@@ -170,15 +194,17 @@ export function useTableRequests({
     }
   }, [applyResponse, clearPrivate, refresh]);
 
-  const attemptSettlement = useCallback(game => {
-    if (locked.current || !needsSettlement(game, lastAutoSave.current)) return;
-    lastAutoSave.current = game.handId;
-    void execute('settle');
-  }, [execute]);
+  const sendBotMode = useCallback(async (op, handId) => {
+    try {
+      adopt(await api.current.request(op, { handId }));
+    } catch {
+      if (mounted.current && latest.current.handId === handId) setFailure('state');
+    }
+  }, [adopt]);
 
   return {
-    snapshot, hole: privateHand?.cards ?? [], busy, failure, failedSaveHand,
-    concealLocally, concealAndLockOwnerIfRequired, execute, refresh, attemptSettlement,
+    snapshot, hole: privateHand?.cards ?? [], busy, failure,
+    concealLocally, concealAndLockOwnerIfRequired, execute, refresh, sendBotMode,
     dismissFailure: () => setFailure(undefined),
   };
 }

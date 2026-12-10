@@ -1,6 +1,7 @@
 package desktop;
 
 import application.AuthenticatedProfile;
+import application.BotScheduler;
 import application.ProfileService;
 import application.RecoveryOutcome;
 import application.RecoveryService;
@@ -18,6 +19,7 @@ import java.time.Instant;
 import java.util.function.Supplier;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadLocalRandom;
 import persistence.SqliteProfileRepository;
 
@@ -29,17 +31,18 @@ final class DesktopBridge {
     private final DesktopTable table;
     private final ProfileService profiles;
 
-    DesktopBridge(Path directory) {
-        this(directory, Instant::now);
-    }
-
-    DesktopBridge(Path directory, Supplier<Instant> now) {
+    DesktopBridge(Path directory, Supplier<Instant> now, BotScheduler scheduler,
+            Executor storage, Executor owner) {
         SqliteProfileRepository store = new SqliteProfileRepository(directory);
         profiles = new ProfileService(store);
         accounts = new DesktopAccounts(profiles, now);
         recovery = new DesktopRecovery(new RecoveryService(profiles, store,
                 Clock.systemDefaultZone(), ThreadLocalRandom.current().nextLong()));
-        table = new DesktopTable(profiles, store, accounts);
+        table = new DesktopTable(profiles, store, accounts, scheduler, storage, owner);
+    }
+
+    void close() {
+        table.stop();
     }
 
     String respond(String line) {
@@ -96,7 +99,9 @@ final class DesktopBridge {
             case "start":
                 return table.start(request);
             case "state":
-                return table.state();
+                return table.observe(request);
+            case "openTable":
+                return table.openTable();
             case "hide":
                 return table.hide();
             default:

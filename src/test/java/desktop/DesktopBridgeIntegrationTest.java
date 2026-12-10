@@ -1,36 +1,60 @@
 package desktop;
 
+import application.BotFailure;
+import application.BotScheduler;
+import application.BotTurn;
+import application.HandCompletion;
+import application.ProfileService;
+import application.TableAccountStore;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import domain.model.ActionRequest;
+import domain.model.ActionType;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import persistence.SqliteProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DesktopBridgeIntegrationTest {
     private static final Gson JSON = new Gson();
     @TempDir Path directory;
     private DesktopBridge bridge;
+    private final BotJobs botJobs = new BotJobs();
+    private final ArrayDeque<Runnable> payments = new ArrayDeque<>();
 
     @BeforeEach
     void connect() {
-        bridge = new DesktopBridge(directory);
+        bridge = new DesktopBridge(directory, Instant::now, botJobs, payments::add, Runnable::run);
     }
 
     @Test
@@ -102,7 +126,7 @@ class DesktopBridgeIntegrationTest {
     @Test
     void idleSeatExpiresAtThirtyMinutesAndOnlyItsOwnerCanResumeIt() {
         var time = new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.EPOCH);
-        bridge = new DesktopBridge(directory, time::get);
+        bridge = new DesktopBridge(directory, time::get, botJobs, payments::add, Runnable::run);
         String owner = register("Sage").get("id").getAsString();
         JsonObject game = ok("start", "seats", List.of(Map.of("id", owner, "buyIn", "400")));
         time.set(time.get().plusSeconds(1799));
@@ -135,8 +159,8 @@ class DesktopBridgeIntegrationTest {
         assertFalse(game.has("showActor"));
         assertEquals(5, game.getAsJsonObject("shown").size());
         assertFalse(game.getAsJsonObject("shown").has(folder));
-        JsonObject paid = turn(game, "settle");
-        rejectTurn(paid, "settle");
+        JsonObject paid = completeAutomaticPayment(game);
+        rejectTurn(paid, "retrySettlement");
         assertEquals(paid, ok("state"));
         for (var winner : paid.getAsJsonObject("result").getAsJsonArray("winners")) {
             assertEquals(5, paid.getAsJsonObject("winningCards")
@@ -221,7 +245,7 @@ class DesktopBridgeIntegrationTest {
             game = humanAction(game, "FOLD");
         }
         assertEquals(own, game.getAsJsonObject("shown").get(player));
-        game = turn(game, "settle");
+        game = completeAutomaticPayment(game);
         assertEquals(0, game.getAsJsonObject("result").getAsJsonObject("payouts")
                 .get(player).getAsInt());
         JsonArray events = turn(game, "history").getAsJsonArray("hands").get(0)
@@ -273,6 +297,62 @@ class DesktopBridgeIntegrationTest {
         assertEquals("CALL", game.getAsJsonObject("streetActions").get(bettor).getAsString());
     }
 
+    @Test
+    void wagerQuotesUseTheCommitmentAndAreBoundToTheCurrentRevision() {
+        JsonObject game = fullTable();
+        for (int call = 0; call < 4; call++) {
+            game = humanAction(game, "CALL");
+        }
+        JsonObject actor = actor(game);
+        assertEquals("SB", actor.get("role").getAsString());
+        assertEquals("10", actor.get("round").getAsString());
+
+        JsonObject legal = game.getAsJsonObject("legal");
+        assertEquals("10", legal.get("call").getAsString());
+        assertPreset(legal, 0, "halfPot", "80");
+        assertPreset(legal, 1, "threeQuarterPot", "110");
+        assertPreset(legal, 2, "fullPot", "140");
+        assertPreset(legal, 3, "ALL_IN", "400");
+        String engine = game.get("engineId").getAsString();
+        JsonObject quoted = turn(game, "wagerQuote", "engineId", engine, "target", "60");
+        assertEquals(parse("{\"cost\":\"50\",\"remaining\":\"340\"}"), quoted.get("quote"));
+        assertEquals(game.get("revision"), quoted.get("revision"));
+        rejectTurn(game, "wagerQuote", "engineId", engine, "target", "401");
+        rejectTurn(game, "wagerQuote", "engineId", "other", "target", "60");
+
+        humanAction(game, "CALL");
+        rejectTurn(game, "wagerQuote", "engineId", engine, "target", "60");
+    }
+
+    private static void assertPreset(JsonObject legal, int index, String label, String target) {
+        JsonObject preset = legal.getAsJsonArray("presets").get(index).getAsJsonObject();
+        assertEquals(label, preset.get("label").getAsString());
+        assertEquals(target, preset.get("target").getAsString());
+    }
+
+    @Test
+    void unchangedStateReadsDoNotRenewAuthenticationOrRevealCards() {
+        AtomicReference<Instant> time = new AtomicReference<>(Instant.EPOCH);
+        bridge = new DesktopBridge(directory, time::get, botJobs, payments::add, Runnable::run);
+        String id = register("Observer").get("id").getAsString();
+        JsonObject game = ok("start", "seats", List.of(Map.of("id", id, "buyIn", "400")));
+        JsonObject current = ok("state");
+        String engine = current.get("engineId").getAsString();
+        long sequence = current.get("sequence").getAsLong();
+
+        time.set(Instant.EPOCH.plusSeconds(1799));
+        assertEquals(parse("{\"unchanged\":true}"),
+                ok("state", "engineId", engine, "sequence", sequence));
+        time.set(Instant.EPOCH.plusSeconds(1800));
+        JsonObject expired = ok("state", "engineId", engine, "sequence", sequence);
+
+        assertEquals(game.get("revision"), expired.get("revision"));
+        assertFalse(expired.has("privateOwner"));
+        assertTrue(expired.getAsJsonArray("hole").isEmpty());
+        assertTrue(expired.get("sequence").getAsLong() > sequence);
+        rejectTurn(game, "inspect", "id", id);
+    }
+
     private JsonObject humanAction(JsonObject game, String action, Object... fields) {
         String id = actor(game).get("accountId").getAsString();
         List<Object> args = new ArrayList<>(List.of("id", id, "action", action));
@@ -292,8 +372,8 @@ class DesktopBridgeIntegrationTest {
         }
         assertEquals(-1, game.get("actor").getAsInt());
         assertTrue(game.getAsJsonObject("result").get("uncontested").getAsBoolean());
-        JsonObject paid = turn(game, "settle");
-        rejectTurn(game, "settle");
+        JsonObject paid = completeAutomaticPayment(game);
+        rejectTurn(game, "retrySettlement");
         JsonObject winner = paid.getAsJsonObject("result");
         String winnerId = winner.getAsJsonArray("winners").get(0).getAsString();
         assertEquals("20", winner.getAsJsonObject("payouts").get(winnerId).getAsString());
@@ -324,7 +404,76 @@ class DesktopBridgeIntegrationTest {
     }
 
     @Test
-    void botTakesOneDecisionAndOnlyPaidTablesCanClose() {
+    void acceptedHumanWagerStartsTheNextBotWithoutAnotherCommand() {
+        String id = register("Human").get("id").getAsString();
+        JsonObject game = ok("start", "seats", List.of(Map.of("id", id, "buyIn", "400")));
+        while (actor(game).get("type").getAsString().equals("BOT")) {
+            botJobs.runNext();
+            game = ok("state");
+        }
+        JsonObject acted = humanAction(game, "RAISE", "target", "40");
+        assertEquals("BOT_THINKING", acted.get("lifecycle").getAsString());
+
+        botJobs.chooseFold();
+        for (int turn = 0; turn < 5; turn++) {
+            botJobs.runNext();
+        }
+        assertTrue(botJobs.isIdle());
+
+        JsonObject finished = ok("state");
+        assertEquals(acted.get("revision").getAsLong() + 5, finished.get("revision").getAsLong());
+        assertTrue(finished.getAsJsonObject("result").get("uncontested").getAsBoolean());
+        assertTrue(finished.getAsJsonArray("hole").isEmpty());
+    }
+
+    @Test
+    void openingTableOptionsLetsAnInFlightBotFinishThenPausesItsSuccessor() {
+        String id = register("Human").get("id").getAsString();
+        JsonObject game = ok("start", "seats", List.of(Map.of("id", id, "buyIn", "400")));
+        while (actor(game).get("type").getAsString().equals("BOT")) {
+            botJobs.runNext();
+            game = ok("state");
+        }
+        JsonObject wagered = humanAction(game, "RAISE", "target", "40");
+        JsonObject paused = turn(wagered, "pauseBots");
+        assertTrue(paused.get("botsPaused").getAsBoolean());
+
+        botJobs.runNext();
+        assertTrue(botJobs.isIdle());
+        JsonObject stopped = ok("state");
+        assertEquals(wagered.get("revision").getAsLong() + 1, stopped.get("revision").getAsLong());
+        assertEquals("BOT", actor(stopped).get("type").getAsString());
+        assertFalse(turn(stopped, "resumeBots").get("botsPaused").getAsBoolean());
+        assertFalse(botJobs.isIdle());
+    }
+
+    @Test
+    void failedBotWaitsForAnExplicitRetryWithoutConsumingAnotherJob() {
+        String id = register("Observer").get("id").getAsString();
+        JsonObject game = ok("start", "seats", List.of(Map.of("id", id, "buyIn", "400")));
+        if (actor(game).get("type").getAsString().equals("HUMAN")) {
+            game = humanAction(game, "RAISE", "target", "40");
+        }
+        JsonObject thinking = game;
+
+        botJobs.failNext();
+        JsonObject failed = ok("state");
+        assertEquals("BOT_FAILED", failed.get("lifecycle").getAsString());
+        assertEquals("FAILED", failed.get("botFailure").getAsString());
+        assertEquals(thinking.get("revision"), failed.get("revision"));
+        assertEquals(thinking.get("events"), failed.get("events"));
+        assertEquals(failed, ok("state"));
+        assertTrue(botJobs.isIdle());
+
+        JsonObject retried = turn(failed, "retryBot");
+        assertEquals("BOT_THINKING", retried.get("lifecycle").getAsString());
+        botJobs.runNext();
+        JsonObject resumed = ok("state");
+        assertEquals(failed.get("revision").getAsLong() + 1, resumed.get("revision").getAsLong());
+    }
+
+    @Test
+    void botActionsPublishOnlyPublicStateAndOnlyPaidTablesCanClose() {
         String id = register("Human").get("id").getAsString();
         reject("start", "seats", List.of(Map.of("id", id, "buyIn", "399")));
         reject("start", "seats", List.of(Map.of("id", id, "buyIn", "400.5")));
@@ -333,12 +482,12 @@ class DesktopBridgeIntegrationTest {
         while (!game.get("result").isJsonObject()) {
             JsonObject seat = actor(game);
             if (seat.get("type").getAsString().equals("HUMAN")) {
-                rejectTurn(game, "bot");
                 game = turn(game, "act", "id", id, "action", "FOLD");
             } else {
                 rejectTurn(game, "reveal", "id", id);
                 rejectTurn(game, "act", "id", id, "action", "CALL");
-                JsonObject next = turn(game, "bot");
+                botJobs.runNext();
+                JsonObject next = ok("state");
                 assertTrue(next.getAsJsonArray("hole").isEmpty());
                 assertEquals(seat.get("id"), next.getAsJsonObject("lastAction").get("playerId"));
                 if (next.get("phase").equals(game.get("phase"))) {
@@ -352,9 +501,10 @@ class DesktopBridgeIntegrationTest {
             }
         }
         assertTrue(bots > 0);
-        JsonObject paid = turn(game, "settle");
+        JsonObject paid = completeAutomaticPayment(game);
         JsonObject departed = turn(paid, "quit", "id", id);
         assertFalse(departed.get("canNext").getAsBoolean());
+        assertEquals("noHumans", departed.get("continuationReason").getAsString());
         assertEquals("0", departed.getAsJsonObject("funds").getAsJsonObject(id)
                 .get("tableChips").getAsString());
         rejectTurn(departed, "next");
@@ -435,6 +585,16 @@ class DesktopBridgeIntegrationTest {
                 .get("tableChips").getAsString());
         assertEquals("10", game.get("smallBlind").getAsString());
         assertEquals("20", game.get("bigBlind").getAsString());
+        while (actor(game).get("type").getAsString().equals("BOT")) {
+            botJobs.runNext();
+            game = ok("state");
+        }
+        String engine = game.get("engineId").getAsString();
+        JsonObject exact = turn(game, "wagerQuote", "engineId", engine,
+                "target", "9007199254740993");
+        JsonObject quote = exact.getAsJsonObject("quote");
+        assertEquals("0", quote.get("remaining").getAsString());
+        assertEquals(actor(game).get("stack"), quote.get("cost"));
     }
 
     @Test
@@ -443,12 +603,172 @@ class DesktopBridgeIntegrationTest {
         StringWriter sink = new StringWriter();
         try (var reader = new BufferedReader(new StringReader(input));
                 var writer = new BufferedWriter(sink)) {
-            DesktopMain.serve(bridge, reader, writer);
+            serve(bridge, reader, writer);
         }
         String[] replies = sink.toString().split("\\R");
         assertEquals(2, replies.length);
         assertFalse(parse(replies[0]).get("ok").getAsBoolean());
         assertTrue(parse(replies[1]).getAsJsonArray("data").isEmpty());
+    }
+
+    @Test
+    void failedAutomaticPaymentStaysFrozenUntilAnExplicitRetry() throws SQLException {
+        JsonObject game = fullTable();
+        for (int fold = 0; fold < 5; fold++) {
+            game = humanAction(game, "FOLD");
+        }
+        assertEquals("SETTLEMENT_PENDING", game.get("lifecycle").getAsString());
+        assertEquals(1, payments.size());
+
+        executeSql("CREATE TRIGGER reject_hand BEFORE INSERT ON settled_hands "
+                + "BEGIN SELECT RAISE(ABORT, 'test save failure'); END");
+        payments.removeFirst().run();
+        JsonObject failed = ok("state");
+        assertEquals("SETTLEMENT_FAILED", failed.get("lifecycle").getAsString());
+        assertFalse(failed.get("paid").getAsBoolean());
+        assertTrue(turn(failed, "history").getAsJsonArray("hands").isEmpty());
+        assertEquals(failed, ok("state"));
+        assertTrue(payments.isEmpty());
+        rejectTurn(failed, "next");
+
+        executeSql("DROP TRIGGER reject_hand");
+        JsonObject retry = turn(failed, "retrySettlement");
+        rejectTurn(retry, "retrySettlement");
+        JsonObject paid = completeAutomaticPayment(retry);
+        rejectTurn(paid, "retrySettlement");
+        JsonObject result = paid.getAsJsonObject("result");
+        String winner = result.getAsJsonArray("winners").get(0).getAsString();
+        assertEquals("20", result.getAsJsonObject("payouts").get(winner).getAsString());
+        assertEquals("10", result.getAsJsonObject("refunds").get(winner).getAsString());
+        assertEquals(1, turn(paid, "history").getAsJsonArray("hands").size());
+        for (JsonElement seat : paid.getAsJsonArray("players")) {
+            String id = seat.getAsJsonObject().get("accountId").getAsString();
+            JsonObject overview = ok("overview", "id", id);
+            assertEquals(1, overview.getAsJsonArray("history").size());
+            assertEquals(1, overview.getAsJsonObject("metrics").get("handsPlayed").getAsInt());
+        }
+    }
+
+    private void executeSql(String sql) throws SQLException {
+        String database = "jdbc:sqlite:" + directory.resolve("profiles.db");
+        try (Connection connection = DriverManager.getConnection(database);
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate(sql);
+        }
+    }
+
+    @Test
+    void retryAfterAnAmbiguousSqliteCommitPublishesTheOriginalPaymentOnce()
+            throws IOException, GeneralSecurityException {
+        SqliteProfileRepository database = new SqliteProfileRepository(directory);
+        ProfileService profiles = new ProfileService(database);
+        DesktopAccounts accounts = new DesktopAccounts(profiles, Instant::now);
+        AmbiguousSaveStore ambiguous = new AmbiguousSaveStore(database);
+        ArrayDeque<Runnable> completions = new ArrayDeque<>();
+        DesktopTable table = new DesktopTable(profiles, ambiguous, accounts,
+                botJobs, payments::add, completions::add);
+        List<Map<String, String>> seats = new ArrayList<>();
+        for (int seat = 0; seat < 6; seat++) {
+            DesktopRequest signup = request(Map.of("name", "Seat " + seat, "password", "secret9"));
+            String id = (String) accounts.register(signup).get("id");
+            seats.add(Map.of("id", id, "buyIn", "400"));
+        }
+        DesktopRequest opening = request(Map.of("seats", seats));
+        Map<String, Object> started = table.start(opening);
+        JsonObject game = JSON.toJsonTree(started).getAsJsonObject();
+        for (int fold = 0; fold < 5; fold++) {
+            String id = actor(game).get("accountId").getAsString();
+            DesktopRequest reveal = currentRequest(game, Map.of("id", id));
+            table.handle("reveal", reveal);
+            DesktopRequest action = currentRequest(game, Map.of("id", id, "action", "FOLD"));
+            Map<String, Object> accepted = table.handle("act", action);
+            game = JSON.toJsonTree(accepted).getAsJsonObject();
+        }
+        assertEquals("SETTLEMENT_PENDING", game.get("lifecycle").getAsString());
+
+        payments.removeFirst().run();
+        assertFalse((Boolean) table.state().get("paid"));
+        completions.removeFirst().run();
+        JsonObject failed = JSON.toJsonTree(table.state()).getAsJsonObject();
+        assertEquals("SETTLEMENT_FAILED", failed.get("lifecycle").getAsString());
+        Set<String> ids = ambiguous.attempts.get(0).getAccounts().keySet();
+        Map<String, Long> committedBalances = database.getBalances(ids);
+
+        table.handle("retrySettlement", currentRequest(failed, Map.of()));
+        payments.removeFirst().run();
+        completions.removeFirst().run();
+
+        assertEquals(2, ambiguous.attempts.size());
+        assertSame(ambiguous.attempts.get(0), ambiguous.attempts.get(1));
+        JsonObject paid = JSON.toJsonTree(table.state()).getAsJsonObject();
+        assertEquals("PAID", paid.get("lifecycle").getAsString());
+        long awards = paid.getAsJsonArray("events").asList().stream()
+                .filter(event -> event.getAsJsonObject().get("kind").getAsString().equals("AWARD"))
+                .count();
+        assertEquals(1, awards);
+        assertEquals(committedBalances, database.getBalances(ids));
+        for (String id : ids) {
+            Map<String, Object> overview = accounts.overview(accounts.require(id));
+            JsonObject saved = JSON.toJsonTree(overview).getAsJsonObject();
+            assertEquals(1, saved.getAsJsonArray("history").size());
+            assertEquals(1, saved.getAsJsonObject("metrics").get("handsPlayed").getAsInt());
+        }
+    }
+
+    private static DesktopRequest currentRequest(JsonObject game, Map<String, ?> fields) {
+        JsonObject command = JSON.toJsonTree(fields).getAsJsonObject();
+        command.add("handId", game.get("handId"));
+        command.add("revision", game.get("revision"));
+        return new DesktopRequest(command);
+    }
+
+    private static DesktopRequest request(Map<String, ?> fields) {
+        return new DesktopRequest(JSON.toJsonTree(fields));
+    }
+
+    private static final class AmbiguousSaveStore implements TableAccountStore {
+        private final SqliteProfileRepository database;
+        private final List<HandCompletion> attempts = new ArrayList<>();
+
+        AmbiguousSaveStore(SqliteProfileRepository database) {
+            this.database = database;
+        }
+
+        @Override
+        public Map<String, Long> getBalances(Set<String> ids) throws IOException {
+            return database.getBalances(ids);
+        }
+
+        @Override
+        public void save(HandCompletion hand) throws IOException {
+            attempts.add(hand);
+            database.save(hand);
+            if (attempts.size() == 1) {
+                throw new IOException("Commit succeeded but its acknowledgement was lost.");
+            }
+        }
+    }
+
+    @Test
+    void stdioDispatchesCommandsOnOneOwnerSeparateFromTheInputThread() throws IOException {
+        List<Thread> commandThreads = new ArrayList<>();
+        DesktopBridge desktop = new DesktopBridge(directory, () -> {
+            commandThreads.add(Thread.currentThread());
+            return Instant.EPOCH;
+        }, botJobs, payments::add, Runnable::run);
+        String register = "{\"op\":\"register\",\"name\":\"Owner\",\"password\":\"poker123\"}\n";
+        StringWriter sink = new StringWriter();
+
+        try (BufferedReader reader = new BufferedReader(new StringReader(register + register));
+                BufferedWriter writer = new BufferedWriter(sink)) {
+            serve(desktop, reader, writer);
+        }
+
+        assertEquals(2, commandThreads.size());
+        assertEquals(commandThreads.get(0), commandThreads.get(1));
+        assertNotEquals(Thread.currentThread(), commandThreads.get(0));
+        assertTrue(sink.toString().lines().map(DesktopBridgeIntegrationTest::parse)
+                .allMatch(reply -> reply.get("ok").getAsBoolean()));
     }
 
     @Test
@@ -549,7 +869,7 @@ class DesktopBridgeIntegrationTest {
         assertTrue(game.getAsJsonObject("runout").getAsJsonObject("shown").has(closingSeat));
         assertEquals(4, game.getAsJsonObject("shown").size());
         assertFalse(game.has("showActor"));
-        game = turn(game, "settle");
+        game = completeAutomaticPayment(game);
         assertEquals(0, game.getAsJsonObject("result").getAsJsonObject("payouts")
                 .get(folded).getAsInt());
         JsonArray events = turn(game, "history").getAsJsonArray("hands").get(0)
@@ -588,7 +908,7 @@ class DesktopBridgeIntegrationTest {
         }
         assertEquals(first, game.get("showActor").getAsString());
         assertFalse(game.get("result").isJsonObject());
-        rejectTurn(game, "settle");
+        rejectTurn(game, "retrySettlement");
         int mucked = 0;
         while (game.has("showActor")) {
             String player = game.get("showActor").getAsString();
@@ -603,7 +923,7 @@ class DesktopBridgeIntegrationTest {
         assertEquals(5, mucked);
         assertTrue(game.getAsJsonObject("shown").isEmpty());
         assertTrue(game.getAsJsonObject("result").get("uncontested").getAsBoolean());
-        game = turn(game, "settle");
+        game = completeAutomaticPayment(game);
         assertTrue(game.getAsJsonObject("shown").isEmpty());
         JsonObject next = turn(game, "next");
         assertEquals(1, turn(next, "history").getAsJsonArray("hands").size());
@@ -679,5 +999,77 @@ class DesktopBridgeIntegrationTest {
 
     private static JsonObject parse(String json) {
         return JsonParser.parseString(json).getAsJsonObject();
+    }
+
+    private JsonObject completeAutomaticPayment(JsonObject game) {
+        assertEquals("SETTLEMENT_PENDING", game.get("lifecycle").getAsString());
+        assertFalse(game.get("paid").getAsBoolean());
+        payments.removeFirst().run();
+        assertTrue(payments.isEmpty());
+
+        JsonObject paid = ok("state");
+        assertEquals("PAID", paid.get("lifecycle").getAsString());
+        assertTrue(paid.get("paid").getAsBoolean());
+        return paid;
+    }
+
+    private static void serve(DesktopBridge desktop, BufferedReader reader, BufferedWriter writer)
+            throws IOException {
+        ExecutorService owner = Executors.newSingleThreadExecutor();
+        try {
+            DesktopMain.serve(desktop, reader, writer, owner);
+        } finally {
+            owner.shutdownNow();
+        }
+    }
+
+    private static final class BotJobs implements BotScheduler {
+        private final ArrayDeque<Runnable> jobs = new ArrayDeque<>();
+        private Optional<ActionType> scriptedAction = Optional.empty();
+        private boolean failing;
+
+        @Override
+        public void start(BotTurn turn, Consumer<ActionRequest> accepted,
+                Consumer<BotFailure> failed) {
+            ActionType passive = turn.getLegalActions().getActions().contains(ActionType.CHECK)
+                    ? ActionType.CHECK : ActionType.CALL;
+            String id = turn.getView().getViewerId();
+            jobs.add(() -> {
+                if (failing) {
+                    failing = false;
+                    failed.accept(BotFailure.FAILED);
+                } else {
+                    ActionType choice = scriptedAction.orElse(passive);
+                    accepted.accept(new ActionRequest(id, choice));
+                }
+            });
+        }
+
+        void chooseFold() {
+            scriptedAction = Optional.of(ActionType.FOLD);
+        }
+
+        void runNext() {
+            jobs.removeFirst().run();
+        }
+
+        void failNext() {
+            failing = true;
+            runNext();
+        }
+
+        boolean isIdle() {
+            return jobs.isEmpty();
+        }
+
+        @Override
+        public void cancel() {
+            jobs.clear();
+        }
+
+        @Override
+        public void close() {
+            cancel();
+        }
     }
 }

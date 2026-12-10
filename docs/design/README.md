@@ -11,16 +11,25 @@ The renderer displays Java projections, translates content, and formats exact
 chip strings and timestamps. Electron also enforces native focus for private
 operations. See [desktop localization](localization.md).
 
-The renderer schedules requests for bot turns and automatic settlement, and
-offers retry controls. Instructor confirmation is pending on whether those
-triggers satisfy the course's Java-controller boundary and whether per-hand
-wins in the funded table satisfy the win-condition criterion.
+Java progresses bot turns and settles eligible hands on a single owner
+executor. Bot calculation and settlement writes return their outcomes to
+that executor. The desktop worker uses 512 trials and cooperative
+cancellation, preserving its interruption-only computation policy.
+Java waits for required disclosure before preparing payment. A failed bot job
+or settlement save waits for the player's explicit retry. Closing the child
+cancels bot work and lets an in-flight settlement finish.
+
+The renderer polls Java for public state. Snapshot sequence orders status
+changes separately from the hand revision used to validate actions. Private
+cards are delivered only in authorized reveal and inspect replies. Table
+options that previously paused bots send pause and resume intentions. A pause
+allows the current calculation to finish and delays starting its successor.
+As the renderer animates the public runout, Java can write and publish
+settlement independently.
 
 The sections below preserve the design history, including Swing checkpoints.
-The retained worker/controller, asynchronous settlement, and legacy modes
-continue to have Java regression tests. The Electron bot path calls
-`BotComputer` in the Java child process with 512 trials and an interruption
-check. It has a different execution path from the historical one-second worker.
+Instructor confirmation remains pending on the React View boundary and
+whether per-hand wins in the funded table satisfy the course criterion.
 
 ## Hand settlement and continuation
 

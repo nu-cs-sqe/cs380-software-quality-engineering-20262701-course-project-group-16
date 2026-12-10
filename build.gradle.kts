@@ -44,7 +44,6 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
-    systemProperty("java.awt.headless", "true")
 }
 
 application {
