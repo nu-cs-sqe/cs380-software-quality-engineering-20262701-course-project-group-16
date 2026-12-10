@@ -5,6 +5,22 @@ status. Tables map case IDs to JUnit methods (parameterized methods may cover
 several IDs). Enums are excluded under the course rule; view models also have
 privacy and immutability cases.
 
+## Funded-table-only migration
+
+Set-based physical seat selection replaces the former count-only opening APIs.
+The setup and initializer suites keep boundary coverage for empty and oversized
+rosters, invalid physical seats, and failed starts before dealing.
+
+| Historical cases | Current regression evidence |
+| --- | --- |
+| PM-C01–08 and W8-E01 save and retry | `FundedLifecycleIntegrationTest` exercises the funded table against SQLite, preserving case IDs, exact statistics, bot observations, failed writes and owner-thread publication. The no-store settlement case ended with the unfunded mode. |
+| LS-C01 and LS-C06 | `LifetimeStatisticsTest` verifies authenticated lifetime reads and the funded roster's six/seven account boundary. |
+| LS-C02–05 | `SqliteTableIntegrationTest` and `SqliteHandSettlementTest` cover one receipt per hand, exact lifetime totals, missing accounts, invalid or stale settlements, unchanged uninvolved accounts and rollback. The statistics-only write API has retired. |
+| PS-29 and DEP-03/05 | `QuitIntegrationTest` covers immediate fold, all-in eligibility, paid fund release, fresh bot identities in vacated seats and refusal to deal without a human. The previous-hand stack stays in the account. The renderer still displays a departure during the current hand. |
+| Fixed-stack terminal policy | `CompletedStatisticsIntegrationTest` and `QuitIntegrationTest` retain hand payout, chip conservation, all-in departures, departed-account funding and next-hand checks. Overall match-winner expectations have retired. |
+
+The dated tables below preserve the earlier contracts and TDD evidence.
+
 ## Reference contract update — November 15
 
 Required application-owned references and collection elements are non-null caller

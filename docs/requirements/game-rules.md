@@ -7,9 +7,9 @@ All chips are virtual and have no cash value.
 
 ## Funded account tables
 
-The React/Electron application uses funded account tables with persistent chip
-changes from each settled hand. The Java engine controls dealing, actions,
-settlement, and persistence.
+The funded account table is the sole supported game mode. The React/Electron
+view displays the table. Java controls dealing, actions, settlement, and
+persistence.
 
 - Each human signs in to a local account. Storage supplies the initial 2,000
   virtual chips. Players choose a buy-in of at least 400, up to their saved
@@ -37,9 +37,9 @@ settlement, and persistence.
   Only uncalled excess is refunded. Departures cannot block settlement.
 - Play continues while the table can fund the next hand. End the table between
   settled hands to release reservations. Closing discards the unfinished hand.
-  The engine determines winners and distributed chips for every completed hand.
-  Whether those per-hand wins satisfy the course rubric’s win-condition criterion
-  for this funded-table format awaits instructor confirmation.
+  Java determines the winner or tied winners and pays each pot for every
+  completed hand. The instructor confirmed that per-hand winners and payouts
+  satisfy the course win-condition requirement.
 
 ## Deal and betting order
 
@@ -101,19 +101,17 @@ commitments. A refund alone is not a contested showdown win.
 
 Accepted voluntary actions feed pending statistics once. Blinds, queries and
 rejected actions do not create voluntary observations. Settlement completes each
-player's hand statistics once; the Statistics tab shows accumulated match totals.
-Next hand keeps those totals, while starting a new match resets them. Closing
-the game discards the match. Backend profile-bound matches additionally retain
-completed lifetime counters and completed-hand IDs locally, separately from
-match totals; new matches do not reset lifetime data. Save failures leave hand
-settlement retryable without paying chips or incrementing statistics twice.
+player's hand statistics once. The Statistics tab shows totals for the current
+table, carried across hands and reset when opening a new table. Local accounts
+retain completed lifetime counters and completed-hand IDs across sessions.
+Save failures leave hand settlement retryable without paying chips or
+incrementing statistics twice.
 During the save the table stays responsive. The engine freezes changes to the
 hand and seated balances until payment is published. The payout appears after
 the save succeeds and the View finishes any public runout animation. If saving
 fails, fix the storage problem and choose **Retry save**.
-No unfinished hand is serialized. The existing desktop Statistics tab still
-shows match totals; Profiles displays the selected signed-in account's completed
-lifetime statistics. Accounts reopen on this device after password verification.
+No unfinished hand is serialized. Profiles displays the signed-in account's
+completed lifetime statistics. Accounts reopen on this device after password verification.
 
 ## River Room showdown and public hand history
 

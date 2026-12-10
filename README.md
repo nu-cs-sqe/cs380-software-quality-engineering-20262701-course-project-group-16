@@ -114,7 +114,10 @@ starts `desktop.DesktopMain`, which reads and writes line-delimited JSON.
 Use the desktop npm commands above for the graphical application.
 
 The lobby uses explicit seats and chosen buy-ins. The Java controller validates
-the roster and starts the funded table through `SetupSession.startSeatedTable`.
+the roster and opens the game through `SetupSession.startSeatedTable`. The
+funded account table is the sole supported mode. Each completed hand
+determines its winners and pays its pots, as accepted by the instructor for
+the course win condition.
 `SetupView` and the bridge provide public snapshots and authorized private data.
 
 ## Local account backend
