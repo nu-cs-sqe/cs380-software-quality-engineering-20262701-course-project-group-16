@@ -1,7 +1,8 @@
 package application;
 
 import domain.model.PlayStats;
-import java.util.*;
+import java.util.List;
+import java.util.OptionalDouble;
 
 /** Immutable completed-hand totals; rates follow METRICS order and reveal no cards. */
 public final class StatisticsView {

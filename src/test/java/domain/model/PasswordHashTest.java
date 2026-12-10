@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import java.util.Base64;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -11,7 +10,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 class PasswordHashTest {
     private static final String SALT = encoded(16);
     private static final String HASH = encoded(32);

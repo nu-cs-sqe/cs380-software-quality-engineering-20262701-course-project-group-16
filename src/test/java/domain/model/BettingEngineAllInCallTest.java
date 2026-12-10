@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import java.util.Set;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -11,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class BettingEngineAllInCallTest {
     private final BettingEngine engine = new BettingEngine();
 
-    @Tag("integration")
     @ParameterizedTest(name = "{0}: seat {1}, stack {2}, adds {3}, remains {4}")
     @CsvSource({
         "BE-AIC01, 3,  1,  1, 0,  1, ALL_IN, true,   31",
@@ -94,7 +92,6 @@ class BettingEngineAllInCallTest {
         assertEquals(6000, before.getTotalChips());
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "BE-AIC09-{0}: reject an out-of-turn short/exact all-in caller")
     @ValueSource(longs = {19, 20})
     void anAllInCallStillRequiresTheCorrectTurn(long available) {
@@ -117,7 +114,6 @@ class BettingEngineAllInCallTest {
         assertEquals(6000, before.getTotalChips());
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-AIC10-{0}: a player who became all-in cannot act again")
     @ValueSource(longs = {19, 20})
     void anAllInPlayerCannotSubmitAnotherAction(long available) {

@@ -6,12 +6,10 @@ import application.GameInitializer;
 import domain.model.*;
 import java.util.*;
 import java.util.stream.Collectors;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static bot.learning.LearningFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class OpponentLearningIntegrationTest {
     @Test
     void olC01RealEngineRejectionProducesNoObservationAndAcceptedCallLearnsOnce() {

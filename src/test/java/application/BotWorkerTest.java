@@ -10,11 +10,9 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class BotWorkerTest {
     @Test
     void bw01ComputesAndDispatchesInSeparateControlledSteps() {
@@ -149,6 +147,9 @@ class BotWorkerTest {
         assertThrows(IllegalStateException.class, harness::start);
         harness.worker.cancel();
         assertEquals(1, harness.stops.get());
+        for (long budget : new long[] {-1, 0}) {
+            assertThrows(IllegalArgumentException.class, () -> new Harness(budget));
+        }
         Harness one = new Harness(1);
         one.start();
         one.runJob();
@@ -195,7 +196,7 @@ class BotWorkerTest {
     }
 
     private static BotTurn turn() {
-        return BotFixtures.turn(1);
+        return BotFixtures.started(1).getBotTurn(1).orElseThrow();
     }
 
     private static ActionRequest action(BotTurn turn) {

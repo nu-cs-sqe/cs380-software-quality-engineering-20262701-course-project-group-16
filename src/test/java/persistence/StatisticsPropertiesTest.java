@@ -3,11 +3,9 @@ package persistence;
 import domain.model.CompletedStatistics;
 import java.util.Properties;
 import java.util.Set;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 class StatisticsPropertiesTest {
     @Test
     void spC01DuplicateNonparticipantIdsAreRejectedEvenWhenAllCountersAreZero() {

@@ -1,7 +1,10 @@
 package application;
 
-import domain.model.*;
-import java.util.*;
+import domain.model.GameState;
+import domain.model.Player;
+import domain.model.PlayerType;
+import java.util.List;
+import java.util.OptionalInt;
 import java.util.function.Predicate;
 
 /** Tracks who holds the shared screen and whether that player has revealed their cards. */

@@ -2,12 +2,10 @@ package bot.learning;
 
 import domain.model.BettingStreet;
 import domain.model.ResolvedActionType;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static bot.learning.LearningFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 class AggressionEstimateTest {
     @Test
     void ae01UnseenStreetHasOnlyThePrior() {
@@ -21,35 +19,29 @@ class AggressionEstimateTest {
 
     @Test
     void ae02CountsOnlyDecisionsWithAnAggressiveChoiceOnThatStreet() {
-        OpponentBeliefs beliefs = new OpponentBeliefs();
-        beliefs = beliefs.withDecision(
-                decision(1, "p1", BettingStreet.FLOP, ResolvedActionType.BET, NONE,
+        OpponentModel model = new OpponentModel("match", "hero", java.util.Set.of("p1"));
+        model.observe(decision(1, "p1", BettingStreet.FLOP, ResolvedActionType.BET, NONE,
                 ResolvedActionType.BET, ResolvedActionType.CHECK));
-        beliefs = beliefs.withDecision(
-                decision(2, "p1", BettingStreet.FLOP, ResolvedActionType.CHECK, NONE,
+        model.observe(decision(2, "p1", BettingStreet.FLOP, ResolvedActionType.CHECK, NONE,
                 ResolvedActionType.BET, ResolvedActionType.CHECK));
-        beliefs = beliefs.withDecision(
-                decision(3, "p1", BettingStreet.FLOP, ResolvedActionType.RAISE, NONE,
+        model.observe(decision(3, "p1", BettingStreet.FLOP, ResolvedActionType.RAISE, NONE,
                 ResolvedActionType.RAISE, ResolvedActionType.CALL, ResolvedActionType.FOLD));
-        beliefs = beliefs.withDecision(
-                decision(4, "p1", BettingStreet.FLOP, ResolvedActionType.CALL, NONE,
+        model.observe(decision(4, "p1", BettingStreet.FLOP, ResolvedActionType.CALL, NONE,
                 ResolvedActionType.CALL, ResolvedActionType.FOLD));
-        beliefs = beliefs.withDecision(
-                decision(5, "p1", BettingStreet.TURN, ResolvedActionType.BET, NONE,
+        model.observe(decision(5, "p1", BettingStreet.TURN, ResolvedActionType.BET, NONE,
                 ResolvedActionType.BET, ResolvedActionType.CHECK));
-        OpponentBeliefs before = beliefs;
+        OpponentBeliefs before = model.snapshot("p1");
         TendencyEstimate flop = before.getAggressionEstimate(BettingStreet.FLOP);
         assertEquals(2, flop.getSuccesses());
         assertEquals(3, flop.getOpportunities());
         assertEquals(0.6, flop.getProbability());
         assertEquals(1, before.getAggressionEstimate(BettingStreet.TURN).getSuccesses());
         assertEquals(0, before.getAggressionEstimate(BettingStreet.RIVER).getOpportunities());
-        beliefs = beliefs.withDecision(
-                decision(6, "p1", BettingStreet.FLOP, ResolvedActionType.FOLD, NONE,
+        model.observe(decision(6, "p1", BettingStreet.FLOP, ResolvedActionType.FOLD, NONE,
                 ResolvedActionType.RAISE, ResolvedActionType.CALL, ResolvedActionType.FOLD));
         assertEquals(3, flop.getOpportunities());
         assertEquals(3, before.getAggressionEstimate(BettingStreet.FLOP).getOpportunities());
-        assertEquals(4, beliefs.getAggressionEstimate(BettingStreet.FLOP)
+        assertEquals(4, model.snapshot("p1").getAggressionEstimate(BettingStreet.FLOP)
                 .getOpportunities());
     }
 }

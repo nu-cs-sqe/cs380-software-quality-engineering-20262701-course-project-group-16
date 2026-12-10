@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,7 +10,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import static domain.model.PokerTestCards.cards;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@Tag("unit")
 class PokerHandRankingTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("comparisons")

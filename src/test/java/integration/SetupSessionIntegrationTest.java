@@ -1,6 +1,5 @@
 package integration;
 
-import org.junit.jupiter.api.Tag;
 import static application.FundedTableFixture.dealtHand;
 
 import application.FundedTableFixture;
@@ -20,7 +19,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SetupSessionIntegrationTest {
-    @Tag("integration")
     @Test
     void noMatchHasNoDisplayAndHidingIsSafe() {
         SetupSession session = new SetupSession();
@@ -29,19 +27,16 @@ class SetupSessionIntegrationTest {
         assertTrue(session.getView().isEmpty());
     }
 
-    @Tag("unit")
     @Test
     void cannotRevealBeforeStarting() {
         assertThrows(IllegalStateException.class, new SetupSession()::revealCards);
     }
 
-    @Tag("unit")
     @Test
     void cannotSelectBeforeStarting() {
         assertThrows(IllegalStateException.class, () -> new SetupSession().selectViewer("any"));
     }
 
-    @Tag("integration")
     @ParameterizedTest
     @CsvSource({"1, 0", "6, 3"})
     void startsAtHumanCountBoundariesWithHiddenCards(int humans, int firstViewer) {
@@ -59,7 +54,6 @@ class SetupSessionIntegrationTest {
                 .mapToLong(player -> player.getChipStack()).sum() + view.getPot());
     }
 
-    @Tag("integration")
     @ParameterizedTest
     @ValueSource(ints = {0, 7})
     void invalidInitialStartDoesNotCreateAMatch(int humans) {
@@ -69,7 +63,6 @@ class SetupSessionIntegrationTest {
         assertTrue(session.getView().isEmpty());
     }
 
-    @Tag("integration")
     @ParameterizedTest
     @ValueSource(ints = {Integer.MIN_VALUE, -1, 6, Integer.MAX_VALUE})
     void failedRestartKeepsMatchButHidesCards(int invalidSeat) {
@@ -88,7 +81,6 @@ class SetupSessionIntegrationTest {
         assertTrue(after.getHoleCards().isEmpty());
     }
 
-    @Tag("integration")
     @Test
     void revealShowsOnlySelectedHumanCardsAndHideClearsThem() {
         SetupSession session = session();
@@ -112,7 +104,6 @@ class SetupSessionIntegrationTest {
         assertEquals(2, revealed.getHoleCards().size());
     }
 
-    @Tag("integration")
     @ParameterizedTest
     @ValueSource(ints = {0, 1})
     void everyViewerSelectionRequiresANewReveal(int seat) {
@@ -124,7 +115,6 @@ class SetupSessionIntegrationTest {
         assertTrue(view(session).getHoleCards().isEmpty());
     }
 
-    @Tag("integration")
     @ParameterizedTest
     @ValueSource(strings = {"blank", "missing", "bot"})
     void rejectsInvalidViewerAndHidesPreviousCards(String value) {
@@ -140,7 +130,6 @@ class SetupSessionIntegrationTest {
         assertTrue(view(session).getHoleCards().isEmpty());
     }
 
-    @Tag("integration")
     @Test
     void newMatchResetsViewerAndHidesOldCards() {
         SetupSession session = session();

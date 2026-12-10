@@ -55,11 +55,3 @@ uses 40-chip raise/call followed by departures; the remaining player receives
 `aPlayerWhoHasNotInvestedCanWinAfterAllContributorsLeave` awards the same
 110-chip pot to a zero-investment survivor. Both implemented/GREEN.
 Account-table replacement/cash-out boundaries are in [AccountTable](AccountTable.md).
-
-## Departure while facing an all-in
-
-| Case | Inputs | Expected observation and test |
-| --- | --- | --- |
-| DEP-AI-01 | The blind is all-in for 20, the last active caller has already matched 20 and the raiser at 100 leaves. | No action is owed. The next street opens with the committed chips intact. See `matchedCallerAdvancesWhenTheHigherRaiserLeavesAnAllInOpponent` in [DepartureBettingTest](../../src/test/java/domain/model/DepartureBettingTest.java). |
-| DEP-AI-02 | The small blind has put in 10, the live all-in is 20 and the raiser at 100 leaves. | The small blind may call 10 without raising. See `loneSmallBlindCallsOnlyTheLiveAllInAfterTheHigherRaiserLeaves` in [DepartureBettingTest](../../src/test/java/domain/model/DepartureBettingTest.java). |
-| DEP-AUTH-01 | After payment, the departing account signs in again while the remaining accounts are idle. Then a remaining player signs in. | Both the snapshot and direct command deny a new hand at the first boundary and allow it at the second. See `aDepartedAccountCannotAuthorizeTheNextHandForIdleRemainingSeats` in [DesktopBridgeIntegrationTest](../../src/test/java/desktop/DesktopBridgeIntegrationTest.java). |

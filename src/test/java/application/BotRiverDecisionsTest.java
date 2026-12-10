@@ -23,8 +23,7 @@ import domain.model.PlayerType;
 import domain.model.Rank;
 import domain.model.RiverOutcomeEvaluator.Outcome;
 import domain.model.RoundState;
-import domain.model.HandPositions;
-import domain.model.PolicyLegalFixtures;
+import domain.model.SeatOrder;
 import domain.model.Suit;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +34,6 @@ import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -55,7 +53,6 @@ class BotRiverDecisionsTest {
     private static final List<Card> LOW_HOLES = List.of(new Card(Rank.TWO, Suit.CLUBS),
             new Card(Rank.THREE, Suit.CLUBS));
 
-    @Tag("integration")
     @ParameterizedTest
     @CsvSource({
         "2,0,150,CHECK,0",
@@ -80,7 +77,6 @@ class BotRiverDecisionsTest {
         }
     }
 
-    @Tag("integration")
     @Test
     void anUncertainRiverStillUsesSimulationAndRandomizedFoldCallWeights() {
         BotTurn turn = capture(2, 20, 300, BEATABLE, LOW_HOLES);
@@ -90,7 +86,6 @@ class BotRiverDecisionsTest {
         assertEquals(2, estimates.get());
     }
 
-    @Tag("integration")
     @Test
     void deadlineCanExpireAfterTheBoardProofBeforeTheActionIsReturned() {
         List<Card> board = BotRiverIntegrationTest.BOARD;
@@ -104,24 +99,19 @@ class BotRiverDecisionsTest {
                 () -> bot.decide(turn, () -> checks.incrementAndGet() > checksThroughProof));
     }
 
-    @Tag("unit")
     @ParameterizedTest
     @CsvSource({"19,0,FOLD", "20,0,CALL", "21,0,CALL", "19,1,CALL", "0,20,CALL"})
     void knownLossUsesOnlyItsSoleEligiblePayoutAndIncrementalRefund(long sole, long refund,
             ActionType expected) {
-        GameState river = riverState(2, 20, 300, BEATABLE, LOW_HOLES);
+        BotTurn captured = capture(2, 20, 300, BEATABLE, LOW_HOLES);
         List<EquityPot> pots = new ArrayList<>(List.of(
                 new EquityPot("contested", 35, Set.of(HERO, OPPONENT)),
                 new EquityPot("opponent-only", 4, Set.of(OPPONENT))));
         if (sole > 0) {
             pots.add(new EquityPot("hero-only", sole, Set.of(HERO)));
         }
-        EquityRequest scenario = new EquityRequest(HERO, LOW_HOLES, BEATABLE,
-                List.of(OPPONENT), pots, 1);
-        BotTurn.Decision decision = new BotTurn.Decision("match", 1, river.viewFor(HERO),
-                PolicyLegalFixtures.passive(20));
-        BotTurn turn = new BotTurn(decision, new BotCallProjection(scenario, refund),
-                Map.of(), BotPersonality.BALANCED);
+        EquityRequest scenario = EquityRequest.fromView(captured.getView(), pots, 1);
+        BotTurn turn = replaceScenario(captured, scenario, refund, captured.getPersonality());
         assertEquals(expected,
                 new BotRiverDecision(turn).actionForKnownOutcome(Outcome.GUARANTEED_LOSS));
     }
@@ -157,19 +147,8 @@ class BotRiverDecisionsTest {
 
     private static BotTurn capture(int players, long bet, long stack, List<Card> board,
             List<Card> holes) {
-        GameState river = riverState(players, bet, stack, board, holes);
-        return new BotTurnCapture(BotTable.start(river), 1)
-                .capture(river, new BettingEngine().getLegalActions(river), 1);
-    }
-
-    private static GameState riverState(int players, long bet, long stack, List<Card> board,
-            List<Card> holes) {
-        List<Card> deck = new ArrayList<>();
-        for (Suit suit : Suit.values()) {
-            for (Rank rank : Rank.values()) {
-                deck.add(new Card(rank, suit));
-            }
-        }
+        Deck fullDeck = new Deck();
+        List<Card> deck = new ArrayList<>(fullDeck.deal(fullDeck.remainingCards()));
         deck.removeAll(board);
         deck.removeAll(holes);
         List<PlayerState> seats = new ArrayList<>();
@@ -182,13 +161,17 @@ class BotRiverDecisionsTest {
                 .map(seat -> seat.getPlayer().getId())
                 .filter(id -> bet == 0 || !id.equals(OPPONENT)).collect(Collectors.toSet());
         GameConfig config = new GameConfig().withTableTotal(total);
-        HandPositions positions = players == 2 ? new HandPositions(1, 1, 0)
-                : new HandPositions(players - 1, 0, 1);
-        HandContext hand = new HandContext(config, "river-boundary", positions);
-        BettingProgress bets = new BettingProgress(bet, Math.max(bet, config.getBigBlind()),
-                pending, pending);
-        return new GameState(hand, seats, new BoardState(board, List.of()),
-                new RoundState(GamePhase.RIVER, Optional.of(HERO), bets), new BettingHistory());
+        GameState river = new GameState(
+                new HandContext(config, "river-boundary",
+                        new SeatOrder(seats).positionsFor(players - 1)),
+                seats,
+                new BoardState(board, List.of()),
+                new RoundState(GamePhase.RIVER, Optional.of(HERO),
+                        new BettingProgress(bet, Math.max(bet, config.getBigBlind()),
+                                pending, pending)),
+                new BettingHistory());
+        return new BotTurnCapture(BotTable.start(river), 1)
+                .capture(river, new BettingEngine().getLegalActions(river), 1);
     }
 
     private static PlayerState riverSeat(int index, int players, long bet, long stack,

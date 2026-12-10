@@ -1,6 +1,8 @@
 package application;
 
-import java.time.*;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
 
 /** One account's completed challenge, dated in the recovery service's time zone. */
 public final class RecoveryClaim {

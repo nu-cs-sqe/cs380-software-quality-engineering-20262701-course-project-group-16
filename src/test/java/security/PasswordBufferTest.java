@@ -6,11 +6,9 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.crypto.spec.PBEKeySpec;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 class PasswordBufferTest {
     @Test
     void pbC01HashClearsItsSpecificationAndDerivedBuffer() throws GeneralSecurityException {

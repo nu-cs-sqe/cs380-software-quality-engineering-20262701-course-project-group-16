@@ -1,8 +1,6 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import static application.FundedTableFixture.dealtHand;
-import static domain.model.FoundationFixtures.opening;
 
 import application.GameInitializer;
 import java.util.ArrayList;
@@ -20,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class BettingEngineFoldCheckTest {
     private final BettingEngine engine = new BettingEngine();
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-FOLD01: fold without spending chips or changing the input")
     void foldRetainsCardsAndChipsAndRemovesDecisionRights() {
@@ -65,7 +62,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-FOLD02: blind seat {0} retains its committed chips")
     @ValueSource(ints = {1, 2})
     void foldingFromABlindDoesNotRefundItsContribution(int seat) {
@@ -88,7 +84,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-CHECK01: the big blind checks at zero cost and closes pending decisions")
     void bigBlindChecksWithoutAddingChipsOrDealingTheFlop() {
@@ -118,7 +113,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-CHECK02: checking while owing {0} chips is invalid")
     @ValueSource(longs = {1, 10, 20})
     void checkIsRejectedWhenAnyChipsAreOwed(long owed) {
@@ -133,7 +127,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-CALL04: a player owing zero must check rather than call")
     void zeroCostCallIsRejectedWithoutChangingTheState() {
@@ -145,7 +138,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "BE-ORDER02: reject an out-of-turn {0}")
     @EnumSource(value = ActionType.class, names = {"FOLD", "CHECK"})
     void foldAndCheckMustComeFromTheCurrentActor(ActionType type) {
@@ -157,7 +149,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "BE-ORDER03: an unknown player cannot submit {0}")
     @EnumSource(value = ActionType.class, names = {"FOLD", "CHECK"})
     void anUnknownPlayerCannotAct(ActionType type) {
@@ -170,7 +161,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-TURN01: skip folded and all-in seats and wrap from seat 5 to seat 0")
     void nextActorSkipsFoldedAndAllInSeats() {
@@ -194,7 +184,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-TURN02: retain eliminated seat numbers while skipping them")
     void nextActorSkipsAnEliminatedSeat() {
@@ -214,7 +203,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(6000, after.getTotalChips());
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-TURN03: the last opponent folds; stop decisions without awarding the pot")
     void lastFoldLeavesOneParticipantAndNoFurtherActor() {
@@ -246,7 +234,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-TURN04: an all-in opponent remains live, so an unmatched caller still acts")
     void anAllInOpponentDoesNotMakeTheRemainingActivePlayerAnUncontestedWinner() {
@@ -277,7 +264,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(6000, afterCall.getTotalChips());
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-CLOSED01: reject {0} after all decisions finish")
     @EnumSource(value = ActionType.class, names = {"FOLD", "CHECK", "CALL"})
     void noActionIsAcceptedAfterTheRoundHasNoActor(ActionType type) {
@@ -289,7 +275,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(closed));
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-LIMIT01: raised-round response {0}")
     @EnumSource(value = ActionType.class, names = {"FOLD", "CHECK", "CALL"})
     void raisedRoundsAcceptLegalResponsesAndRejectUnpaidChecks(ActionType type) {
@@ -311,7 +296,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-LIMIT02: preflop wager kind {0}")
     @EnumSource(value = ActionType.class, names = {"BET", "RAISE"})
     void preflopUsesRaiseRatherThanBet(ActionType type) {
@@ -329,7 +313,6 @@ class BettingEngineFoldCheckTest {
         assertEquals(original, snapshot(before));
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-SEQUENCE01: real dealing plus call/fold/check preserves the big blind option")
     void controlledPreflopSequenceEndsAtPot100WithFiveLiveHands() {
@@ -386,6 +369,16 @@ class BettingEngineFoldCheckTest {
             state = act(state, caller, ActionType.CALL).getState();
         }
         return seat == 2 ? act(state, 1, ActionType.CALL).getState() : state;
+    }
+
+    private static FoundationFixtures.Fixture opening() {
+        FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();
+        fixture.deal();
+        fixture.player(1, 990, PlayerStatus.ACTIVE, 10, 10);
+        fixture.player(2, 980, PlayerStatus.ACTIVE, 20, 20);
+        fixture.betting = new BettingProgress(20, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
+        return fixture;
     }
 
     private static void eliminate(FoundationFixtures.Fixture fixture, int seat) {

@@ -17,9 +17,8 @@ call scenario. The policy does not read GameState or produce accepted actions.
 | BP09 | distribution | Controlled passive/aggressive opponents; prior; unseen street | Confidence-weighted adaptation; prior and other streets do not fabricate evidence | Implemented, GREEN |
 | BP10 | distribution/sample | 10,000 draws, fixed duplicated seed | Reproducible mixed actions; frequencies near published probabilities | Implemented, GREEN |
 
-In BotPolicyTest, BP02/BP05 check action acceptance against the betting engine.
-BP09/BP18 check how a trained opponent model affects a decision. The focused
-policy cases use explicit legal options and immutable inputs. No win-rate
+Tests map to BotPolicyTest. Real engine action acceptance in BP02/BP05 is integration
+evidence; other cases test pure policy behavior on immutable values. No win-rate
 or live-learning claim. BotPersonality is an enum and uses the rubric exemption.
 
 ## Later integration and quality regressions

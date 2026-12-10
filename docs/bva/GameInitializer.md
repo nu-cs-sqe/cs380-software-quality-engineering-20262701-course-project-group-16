@@ -19,8 +19,10 @@ the same table setup and dealer with controlled stacks, blinds and random source
 | INIT-V04 | Constructor, prepareTable, deal | 6 humans, dealer 3 | Two-round deal, SB 4, BB 5, actor 0 | Yes - same parameterized test (passing) |
 | INIT-V05 | Constructor, prepareTable, deal | 2 humans, dealer 4 | Two-round deal, SB 5, BB 0, actor 1 | Yes - same parameterized test (passing) |
 | INIT-V06 | Constructor, prepareTable, deal | 2 humans, dealer 5 | Two-round deal, SB 0, BB 1, actor 2 | Yes - same parameterized test (passing) |
-| INIT-I02 | prepareTable | Empty human-seat set (0) | Reject before randomness is consumed | GameInitializerIntegrationTest.rejectsInvalidHumanCountBeforeUsingRandomness |
-| INIT-I03 | prepareTable | Seven human seats (maximum is six) | Reject before randomness is consumed | Same parameterized test |
+| INIT-I01 | prepareTable and deal | Integer.MIN_VALUE humans | IllegalArgumentException before randomness is consumed | Yes - `rejectsInvalidHumanCountBeforeUsingRandomness` (passing) |
+| INIT-I02 | prepareTable and deal | 0 humans (below minimum) | Same rejection | Yes - same parameterized test (passing) |
+| INIT-I03 | prepareTable and deal | 7 humans (above maximum) | Same rejection | Yes - same parameterized test (passing) |
+| INIT-I04 | prepareTable and deal | Integer.MAX_VALUE humans | Same rejection | Yes - same parameterized test (passing) |
 | INIT-S01 | Constructor, prepareTable, deal | Starting stack 2, blinds 1/2, dealer 0 | BB has two cards, zero chips and ALL_IN status; excluded from pending actors; pot 3, total 12 | Yes - `dealsToAnAllInBlindWithoutChangingItsStatus` (passing) |
 | INIT-S02 | prepareTable and deal | Start one-human match, reject seven humans, then start six-human match on same initializer | Fresh full deck and identities per match; correct continuing shuffle sequence; previous state unchanged | Yes - `repeatedStartsUseFreshDecksAndPreserveEarlierMatches` (passing) |
 
@@ -53,5 +55,3 @@ errors or skips, using Gradle 9.7.1 on JDK 17 with JDK 11 compilation/tests.
 
 The coordinator is ready for a future Swing caller. No UI, betting execution
 or bot actions are implemented in this checkpoint.
-
-The former count-based cases INIT-I01 and INIT-I04 selected the same empty and seven-seat fixtures as INIT-I02 and INIT-I03. The funded API receives a seat set. The two current rows exercise the actual inputs at that boundary.

@@ -14,7 +14,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.UnaryOperator;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,7 +21,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import persistence.SqliteProfileRepository;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class FundedLifecycleIntegrationTest {
     private static final char[] PASSWORD = "PokerPlayer123".toCharArray();
     @TempDir Path directory;

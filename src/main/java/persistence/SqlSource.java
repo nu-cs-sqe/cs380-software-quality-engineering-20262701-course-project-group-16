@@ -16,11 +16,7 @@ final class SqlSource {
         URL url = Optional.ofNullable(SqlSource.class.getResource(path))
                 .orElseThrow(() -> new IllegalStateException("Missing SQL resource: " + path));
 
-        return readStatement(path, url);
-    }
-
-    static String readStatement(String path, URL resource) {
-        try (InputStream stream = resource.openStream()) {
+        try (InputStream stream = url.openStream()) {
             String statement = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             if (statement.isBlank()) {
                 throw new IllegalStateException("Empty SQL resource: " + path);

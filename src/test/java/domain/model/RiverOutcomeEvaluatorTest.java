@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import domain.model.RiverOutcomeEvaluator.Outcome;
 import java.util.List;
 import java.util.concurrent.CancellationException;
@@ -20,7 +19,6 @@ class RiverOutcomeEvaluatorTest {
             new Card(Rank.SIX, Suit.HEARTS));
     private final RiverOutcomeEvaluator outcomes = new RiverOutcomeEvaluator();
 
-    @Tag("integration")
     @Test
     void royalFlushAndMaximalBoardQuadsLockTheBoard() {
         List<Card> quads = List.of(new Card(Rank.KING, Suit.CLUBS),
@@ -30,7 +28,6 @@ class RiverOutcomeEvaluatorTest {
         assertEquals(Outcome.BOARD_LOCKED_TIE, outcomes.evaluate(quads, LOW_HOLES, () -> false));
     }
 
-    @Tag("integration")
     @Test
     void aBroadwayWithThreeSpadesAndALowerStraightFlushCanBeBeaten() {
         List<Card> broadway = List.of(new Card(Rank.ACE, Suit.SPADES),
@@ -44,7 +41,6 @@ class RiverOutcomeEvaluatorTest {
                 outcomes.evaluate(lowerStraightFlush, LOW_HOLES, () -> false));
     }
 
-    @Tag("integration")
     @Test
     void privateRoyalsGuaranteeAWinWhileOtherNutsCanTie() {
         List<Card> board = List.of(new Card(Rank.ACE, Suit.SPADES),
@@ -61,7 +57,6 @@ class RiverOutcomeEvaluatorTest {
                 outcomes.evaluate(unsuitedBoard, nuts, () -> false));
     }
 
-    @Tag("unit")
     @ParameterizedTest
     @CsvSource({"100,99,99,GUARANTEED_WIN", "100,100,100,GUARANTEED_TIE",
         "100,99,100,GUARANTEED_NON_LOSS", "100,101,101,GUARANTEED_LOSS",
@@ -71,7 +66,6 @@ class RiverOutcomeEvaluatorTest {
                 IntStream.of(min, max).summaryStatistics()));
     }
 
-    @Tag("integration")
     @Test
     void rejectsWrongCardCountsAndADuplicateAcrossBoardAndHolding() {
         assertThrows(IllegalArgumentException.class,
@@ -82,7 +76,6 @@ class RiverOutcomeEvaluatorTest {
                 List.of(ROYAL.get(0), LOW_HOLES.get(0)), () -> false));
     }
 
-    @Tag("integration")
     @Test
     void cancellationStopsAnEnumerationAlreadyInProgress() {
         AtomicInteger groups = new AtomicInteger();
@@ -91,7 +84,6 @@ class RiverOutcomeEvaluatorTest {
         assertEquals(3, groups.get());
     }
 
-    @Tag("unit")
     @Test
     void sevenDistinctCardsMustStillBeSplitIntoFiveBoardCardsAndTwoHoleCards() {
         Card extra = new Card(Rank.KING, Suit.DIAMONDS);
@@ -103,7 +95,6 @@ class RiverOutcomeEvaluatorTest {
                 LOW_HOLES.subList(0, 1), () -> false));
     }
 
-    @Tag("integration")
     @Test
     void interruptionCancelsEvenWhenTheSuppliedFlagIsClear() {
         Thread.currentThread().interrupt();

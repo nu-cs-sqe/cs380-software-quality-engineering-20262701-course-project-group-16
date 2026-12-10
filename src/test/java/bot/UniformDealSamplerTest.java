@@ -2,13 +2,11 @@ package bot;
 
 import domain.model.*;
 import java.util.*;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 class UniformDealSamplerTest {
     @ParameterizedTest
     @ValueSource(ints = {0, 3, 4, 5})

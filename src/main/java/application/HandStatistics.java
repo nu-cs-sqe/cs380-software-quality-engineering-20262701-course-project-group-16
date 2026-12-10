@@ -1,7 +1,11 @@
 package application;
 
-import domain.model.*;
-import java.util.*;
+import domain.model.AcceptedAction;
+import domain.model.GameState;
+import domain.model.PlayStats;
+import domain.model.PlayerState;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /** Adapts accepted engine observations to pending per-player statistics. */

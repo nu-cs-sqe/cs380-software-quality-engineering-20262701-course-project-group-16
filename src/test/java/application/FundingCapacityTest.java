@@ -1,38 +1,31 @@
 package application;
 
+import static application.FundedTableFixture.dealtHand;
+
+import java.util.Set;
 import domain.model.GameConfig;
-import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.Player;
 import domain.model.PlayerType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FundingCapacityTest {
-    @Tag("unit")
     @Test
     void rawFundingTotalsRejectOverflowWithoutWrapping() {
         List<Player> exact = roster(Long.MAX_VALUE - 5000);
         assertEquals(Long.MAX_VALUE, TableRoster.totalChips(exact).orElseThrow());
         List<Player> overflow = roster(Long.MAX_VALUE - 4999);
         assertTrue(TableRoster.totalChips(overflow).isEmpty());
-    }
-
-    @Tag("integration")
-    @Test
-    void overflowLeavesNoFundingCapacity() {
-        List<Player> overflow = roster(Long.MAX_VALUE - 4999);
         FundingCapacity capacity = new TableBalances(Map.of("p0", "account"),
                 Map.of("account", Long.MAX_VALUE), Map.of()).capacity(overflow);
         assertFalse(capacity.acceptsRoster());
         assertEquals(0, capacity.maximumAddition("p0"));
     }
 
-    @Tag("integration")
     @Test
     void anUnfundedAccountCannotBuyAnUnpayablePotentialWin() {
         List<Player> roster = roster(0);
@@ -42,10 +35,26 @@ class FundingCapacityTest {
         assertEquals(0, capacity.maximumAddition("p0"));
     }
 
-    @Tag("unit")
+    @Test
+    void suppliedFundingLimitsCannotExceedAvailableFunds() {
+        assertThrows(IllegalArgumentException.class, () -> new TableFunds(10000, 1000, 0, -1));
+        assertThrows(IllegalArgumentException.class, () -> new TableFunds(10000, 1000, 0, 9001));
+        TableFunds limited = new TableFunds(10000, 1000, 0, 2000);
+        assertEquals(2000, limited.getMaximumTopUp());
+        assertEquals(1, limited.getMinimumTopUp());
+        assertEquals(0, new TableFunds(500, 0, 0, 399).getMaximumTopUp());
+    }
+
+    @Test
+    void reservedChipsAboveTheBalanceAreRejectedBeforeTheFundingLimit() {
+        IllegalArgumentException rejected = assertThrows(IllegalArgumentException.class,
+                () -> new TableFunds(1000, 1001, 0, 0));
+        assertEquals("Table chips must fit within the account balance.", rejected.getMessage());
+    }
+
     @Test
     void openingRosterAcceptsTheExactChipLimitButRejectsOverflow() {
-        GameState opening = FundedTableFixture.sixSeatOpening(GamePhase.SETUP);
+        GameState opening = dealtHand(BotFixtures.initializer(), Set.of(0));
         String player = opening.getPlayers().get(0).getId();
         Map<String, String> accounts = Map.of(player, "account");
         long botChips = (GameConfig.SEAT_COUNT - 1) * BuyInLimits.DEFAULT;
@@ -57,7 +66,6 @@ class FundingCapacityTest {
                 () -> TableRoster.opening(opening, accounts, Map.of("account", exact + 1)));
     }
 
-    @Tag("integration")
     @Test
     void anotherAccountsOutsideFundsCanPreventFurtherDeposits() {
         List<Player> players = new ArrayList<>(roster(1000));

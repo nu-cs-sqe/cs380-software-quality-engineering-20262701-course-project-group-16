@@ -1,7 +1,5 @@
 # MatchStatistics BVA
 
-The historical profile-match suite named below became [FundedLifecycleIntegrationTest](../../src/test/java/application/FundedLifecycleIntegrationTest.java). Its PM cases now use the funded-table lifecycle. The [migration table](README.md#funded-table-only-migration) identifies corresponding lifetime and receipt checks.
-
 Immutable match totals. start creates fresh per-player collectors; complete
 replays accepted actions and paid outcomes into a completed single-hand delta.
 addHand combines that delta with prior match totals through CompletedStatistics,

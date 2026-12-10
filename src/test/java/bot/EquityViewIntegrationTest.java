@@ -6,11 +6,9 @@ import application.GameInitializer;
 import domain.model.*;
 import java.util.*;
 import java.util.stream.Collectors;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class EquityViewIntegrationTest {
     @Test
     void evC01BuildsFromOwnCardsAndPublicSeatOrder() {

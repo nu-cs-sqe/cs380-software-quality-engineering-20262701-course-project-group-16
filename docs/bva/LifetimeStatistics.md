@@ -1,7 +1,5 @@
 # Persistent lifetime statistics BVA
 
-The historical profile-match suite named below became [FundedLifecycleIntegrationTest](../../src/test/java/application/FundedLifecycleIntegrationTest.java). Its PM cases now use the funded-table lifecycle. The [migration table](README.md#funded-table-only-migration) identifies corresponding lifetime and receipt checks.
-
 | ID | Methods | System/input state | Expected output | Implemented? |
 | --- | --- | --- | --- | --- |
 | LS-C01 | login; getLifetimeStatistics | Valid/wrong password, foreign handle, missing record | Authoritative authenticated access only | Yes - locally passing |

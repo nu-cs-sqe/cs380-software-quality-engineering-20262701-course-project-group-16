@@ -1,9 +1,11 @@
 package application;
 
-import bot.*;
+import bot.EquityPot;
+import bot.EquityRequest;
 import bot.policy.CallValue;
 import domain.model.*;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Equity inputs and the newly committed chips refunded after a hypothetical call. */
 final class BotCallProjection {

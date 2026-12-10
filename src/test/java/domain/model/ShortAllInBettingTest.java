@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -9,7 +8,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class ShortAllInBettingTest {
     private final BettingEngine engine = new BettingEngine();
 

@@ -67,21 +67,21 @@ npm run prepare:engine
 npm run test:desktop
 ```
 
-CI runs the Java build, installed-engine smoke test, PIT, Node tests, React build
-and Electron walkthroughs. The walkthroughs use disposable accounts on a macOS runner. [CI workflow](.github/workflows/ci.yml)
+CI runs the Java build, installed-engine smoke test, PIT, desktop unit tests and
+React build. The Electron walkthroughs use disposable accounts and a foreground
+desktop. [CI workflow](.github/workflows/ci.yml)
 
 ## Course evidence and exceptions
 
 - **Coverage.** The rubric targets 100% cyclomatic coverage with View, Main and
-  enum exemptions. JaCoCo now includes the Java desktop controllers and SQL
-  reader. Its complexity counters alone cannot establish independent basis paths. [Quality report](docs/quality.md)
+  enum exemptions. JaCoCo reports the configured Java scope. Independent
+  basis-path evidence is recorded separately. [Quality report](docs/quality.md)
 - **Mutation testing.** PIT uses its DEFAULTS operators. The report gives raw
-  results by outcome. Earlier survivor reviews, including the constant-hash
-  case, remain linked at their original revision. [Quality report](docs/quality.md)
+  results and survivor dispositions, including the pending grading decision on
+  a constant hash. [Quality report](docs/quality.md)
 - **Static analysis.** Checkstyle and SpotBugs run on production and test code.
   Reviewed SpotBugs exceptions identify the class, member and finding.
   [Exclusions](config/spotbugs/exclude.xml)
-- [Grading rubric and evidence](docs/quality.md#grading-rubric-evidence) · [TDD and BDD records](docs/tdd/README.md)
 - [Boundary value analysis](docs/bva/README.md) · [Weekly reports](docs/weekly-reports.md) · [Project board](https://github.com/orgs/nu-cs-sqe/projects/128)
 
 **Contributors** · Kevin Wang (Member A) and Estella Xie (Member B)

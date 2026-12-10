@@ -1,6 +1,5 @@
 package integration;
 
-import org.junit.jupiter.api.Tag;
 import static application.FundedTableFixture.dealtHand;
 
 import java.util.Set;
@@ -24,7 +23,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class CheckThroughHandIntegrationTest {
     private final BettingEngine engine = new BettingEngine();
 

@@ -16,14 +16,12 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class SqliteProfileRepositoryTest {
     private static final String READ_SCHEMA_VERSION = SqlSource.read("profiles/read-version");
     private static final String SALT = "AAECAwQFBgcICQoLDA0ODw==";

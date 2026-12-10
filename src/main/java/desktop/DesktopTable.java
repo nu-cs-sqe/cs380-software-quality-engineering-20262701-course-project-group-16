@@ -96,18 +96,14 @@ final class DesktopTable {
         before = Map.copyOf(stacks);
     }
 
-    private boolean hasSignedInRemainingPlayer() {
-        return session.getProfileIds().entrySet().stream()
-                .filter(seat -> !session.hasDeparted(seat.getKey()))
-                .map(Map.Entry::getValue)
-                .anyMatch(accounts::active);
+    private boolean hasSignedInSeat() {
+        return session.getProfileIds().values().stream().anyMatch(accounts::active);
     }
 
     Map<String, Object> state() {
         requireOpen();
         Optional<String> activeOwner = owner.filter(accounts::active);
-        boolean dealAuthorized = session.getSettlement().isPresent()
-                && hasSignedInRemainingPlayer();
+        boolean dealAuthorized = session.getSettlement().isPresent() && hasSignedInSeat();
         if (!projectedOwner.equals(activeOwner) || projectedDealAuthorization != dealAuthorized) {
             projectedDealAuthorization = dealAuthorized;
             projectedOwner = activeOwner;
@@ -319,7 +315,7 @@ final class DesktopTable {
     }
 
     private void startNextHand() {
-        if (!hasSignedInRemainingPlayer()) {
+        if (!hasSignedInSeat()) {
             throw new IllegalStateException("Sign in to deal the next hand.");
         }
         Map<String, Object> previous = publicHistory();

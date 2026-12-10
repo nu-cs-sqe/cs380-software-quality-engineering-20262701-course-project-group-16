@@ -1,7 +1,6 @@
 package domain.model;
 
 import domain.model.StatsAction.Outcome;
-import org.junit.jupiter.api.Tag;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -10,40 +9,17 @@ import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@Tag("unit")
 class StatsActionTest {
-
-    @ParameterizedTest(name = "{0}: rejects invalid chip amounts or streets")
-    @MethodSource("invalidResolvedActions")
-    void rejectsInvalidResolvedActions(String id, BettingStreet street, ResolvedActionType type,
-            long chips) {
-        assertThrows(IllegalArgumentException.class, () -> new ResolvedAction(street, type, chips),
-                id);
-    }
-
-    static Stream<Arguments> invalidResolvedActions() {
-        return Stream.of(
-                Arguments.of("SA-I04", BettingStreet.PREFLOP, ResolvedActionType.CALL,
-                        Long.MIN_VALUE),
-                Arguments.of("SA-I05", BettingStreet.PREFLOP, ResolvedActionType.CALL, -1L),
-                Arguments.of("SA-I06", BettingStreet.PREFLOP, ResolvedActionType.CHECK, 1L),
-                Arguments.of("SA-I07", BettingStreet.PREFLOP, ResolvedActionType.FOLD, 1L),
-                Arguments.of("SA-I08", BettingStreet.PREFLOP, ResolvedActionType.CALL, 0L),
-                Arguments.of("SA-I09", BettingStreet.FLOP, ResolvedActionType.BET, 0L),
-                Arguments.of("SA-I10", BettingStreet.PREFLOP, ResolvedActionType.RAISE, 0L),
-                Arguments.of("SA-I11", BettingStreet.PREFLOP, ResolvedActionType.FORCED_POST, 0L),
-                Arguments.of("SA-I12", BettingStreet.PREFLOP, ResolvedActionType.BET, 1L),
-                Arguments.of("SA-I13", BettingStreet.FLOP, ResolvedActionType.FORCED_POST, 1L));
-    }
 
     @ParameterizedTest(name = "{0}: rejects inconsistent resolved actions")
     @MethodSource("invalidActions")
     void rejectsInvalidActions(String id, BettingStreet street, ResolvedActionType type,
             long chips, StatsContext context) {
-        ResolvedAction action = new ResolvedAction(street, type, chips);
         for (Outcome outcome : Outcome.values()) {
-            assertThrows(IllegalArgumentException.class,
-                    () -> new StatsAction(outcome, action, context), id + " " + outcome);
+            assertThrows(IllegalArgumentException.class, () -> {
+                ResolvedAction action = new ResolvedAction(street, type, chips);
+                new StatsAction(outcome, action, context);
+            }, id + " " + outcome);
         }
     }
 
@@ -54,6 +30,16 @@ class StatsActionTest {
         StatsContext cBet = context(PreflopRaiseType.NONE, false, true, false);
         StatsContext faced = context(PreflopRaiseType.NONE, false, false, true);
         return Stream.of(
+                Arguments.of("SA-I04", BettingStreet.PREFLOP, ResolvedActionType.CALL, Long.MIN_VALUE, none),
+                Arguments.of("SA-I05", BettingStreet.PREFLOP, ResolvedActionType.CALL, -1L, none),
+                Arguments.of("SA-I06", BettingStreet.PREFLOP, ResolvedActionType.CHECK, 1L, none),
+                Arguments.of("SA-I07", BettingStreet.PREFLOP, ResolvedActionType.FOLD, 1L, none),
+                Arguments.of("SA-I08", BettingStreet.PREFLOP, ResolvedActionType.CALL, 0L, none),
+                Arguments.of("SA-I09", BettingStreet.FLOP, ResolvedActionType.BET, 0L, none),
+                Arguments.of("SA-I10", BettingStreet.PREFLOP, ResolvedActionType.RAISE, 0L, open),
+                Arguments.of("SA-I11", BettingStreet.PREFLOP, ResolvedActionType.FORCED_POST, 0L, none),
+                Arguments.of("SA-I12", BettingStreet.PREFLOP, ResolvedActionType.BET, 1L, none),
+                Arguments.of("SA-I13", BettingStreet.FLOP, ResolvedActionType.FORCED_POST, 1L, none),
                 Arguments.of("SA-I14", BettingStreet.PREFLOP, ResolvedActionType.RAISE, 1L, none),
                 Arguments.of("SA-I15", BettingStreet.PREFLOP, ResolvedActionType.CALL, 1L, open),
                 Arguments.of("SA-I16", BettingStreet.FLOP, ResolvedActionType.RAISE, 1L, open),

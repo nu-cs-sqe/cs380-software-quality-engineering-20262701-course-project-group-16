@@ -100,13 +100,16 @@ final class BettingRound {
 
     private BettingProgress progressWithoutRaiseOpponent(List<PlayerState> players,
             List<PlayerState> opponents, Map<String, Long> decisions) {
-        long requiredBet = BettingProgress.wagerToMatch(players);
-        boolean contested = players.stream().filter(PlayerState::isParticipating).count() > 1;
+        long highestContribution = players.stream().mapToLong(PlayerState::getRoundContribution)
+                .max().orElseThrow();
+        // Folded chips count toward the recorded wager. Only live bets can require a response.
+        long liveBet = players.stream().filter(PlayerState::isParticipating)
+                .mapToLong(PlayerState::getRoundContribution).max().orElse(0);
         Set<String> pending = opponents.stream()
-                .filter(player -> contested && player.getRoundContribution() < requiredBet)
+                .filter(player -> player.getRoundContribution() < liveBet)
                 .map(PlayerState::getPlayerId)
                 .collect(Collectors.toSet());
-        return new BettingProgress(requiredBet, lastFullRaiseSize, pending,
+        return new BettingProgress(highestContribution, lastFullRaiseSize, pending,
                 Set.of(), decisions);
     }
 }

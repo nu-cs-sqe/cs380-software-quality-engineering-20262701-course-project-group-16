@@ -2,23 +2,26 @@ package application;
 
 import bot.*;
 import bot.policy.*;
-import domain.model.*;
-import java.util.*;
+import domain.model.ActionRequest;
+import domain.model.ActionType;
+import java.util.Optional;
+import java.util.Random;
 import java.util.concurrent.CancellationException;
 import java.util.function.*;
 
 /** Calculates one bot action on a worker from the captured turn. */
 public final class BotComputer {
     public static final int DEFAULT_LIVE_EQUITY_TRIALS = 512;
-    private final EquityCalculation estimator;
+    private final BiFunction<EquityRequest, BooleanSupplier, EquityEstimate> estimate;
     private final DoubleSupplier random;
 
     public BotComputer() {
         this(new MonteCarloEquityEstimator()::estimate, new Random()::nextDouble);
     }
 
-    BotComputer(EquityCalculation estimator, DoubleSupplier random) {
-        this.estimator = estimator;
+    BotComputer(BiFunction<EquityRequest, BooleanSupplier, EquityEstimate> estimate,
+            DoubleSupplier random) {
+        this.estimate = estimate;
         this.random = random;
     }
 
@@ -31,7 +34,7 @@ public final class BotComputer {
     }
 
     private ActionRequest sampledAction(BotTurn turn, BooleanSupplier cancelled) {
-        EquityEstimate equity = estimator.estimate(turn.getScenario(), cancelled);
+        EquityEstimate equity = estimate.apply(turn.getScenario(), cancelled);
         requireRunning(cancelled);
         CallValue call = turn.call().valueAt(equity.getEquity());
         PolicyRequest request = new PolicyRequest(turn.getView(), turn.getLegalActions(),
@@ -44,10 +47,5 @@ public final class BotComputer {
         if (cancelled.getAsBoolean()) {
             throw new CancellationException("The bot calculation was cancelled.");
         }
-    }
-
-    @FunctionalInterface
-    interface EquityCalculation {
-        EquityEstimate estimate(EquityRequest request, BooleanSupplier cancelled);
     }
 }

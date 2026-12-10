@@ -14,13 +14,13 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import org.junit.jupiter.api.Tag;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import persistence.SqliteProfileRepository;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class RecoveryIntegrationTest {
     private static final String PASSWORD = "PokerPlayer123";
     private static final ZoneId LOCAL = ZoneId.of("America/New_York");
@@ -109,6 +109,40 @@ class RecoveryIntegrationTest {
         assertThrows(IllegalArgumentException.class, () -> repository.grantRecovery(
                 new RecoveryClaim(account.getProfile().getProfileId(), " ",
                         BEFORE_MIDNIGHT.atZone(LOCAL))));
+    }
+
+    @Test
+    void bankHasTenDistinctQuestionIdsAndValidatesAnswerShape() {
+        assertEquals(10, RecoveryQuestion.BANK.size());
+        Set<String> questionIds = new java.util.HashSet<>();
+        for (RecoveryQuestion question : RecoveryQuestion.BANK) {
+            assertTrue(questionIds.add(question.getId()));
+        }
+        RecoveryChallenge quiz = new RecoveryChallenge(RecoveryQuestion.BANK.subList(0, 5));
+        assertEquals(5, quiz.score(answers(quiz, 0)));
+        assertThrows(UnsupportedOperationException.class, () -> quiz.getQuestions().clear());
+        assertThrows(IllegalArgumentException.class, () -> quiz.score(List.of()));
+        assertThrows(IllegalArgumentException.class, () -> quiz.score(List.of(-1, 0, 0, 0, 0)));
+        assertThrows(IllegalArgumentException.class, () -> quiz.score(List.of(3, 0, 0, 0, 0)));
+    }
+
+    @Test
+    void challengesSampleDistinctQuestionsAndUseThePokerAnswerKey() {
+        SqliteProfileRepository repository = new SqliteProfileRepository(directory);
+        RecoveryService recovery = service(new ProfileService(repository), repository,
+                BEFORE_MIDNIGHT);
+        List<RecoveryQuestion> first = recovery.begin().getQuestions();
+        List<RecoveryQuestion> second = recovery.begin().getQuestions();
+        assertEquals(5, Set.copyOf(first).size());
+        assertEquals(5, Set.copyOf(second).size());
+        assertNotEquals(first, second);
+        Map<String, Integer> key = Map.of("blinds", 1, "fold", 2, "private", 0,
+                "board", 1, "allIn", 2, "refund", 0, "sidePot", 1, "tie", 2, "quit", 0,
+                "topUp", 1);
+        for (RecoveryQuestion question : RecoveryQuestion.BANK) {
+            assertEquals(key.get(question.getId()).intValue(), question.correctChoice(),
+                    question.getId());
+        }
     }
 
     private void executeFixture(String sql) throws SQLException {

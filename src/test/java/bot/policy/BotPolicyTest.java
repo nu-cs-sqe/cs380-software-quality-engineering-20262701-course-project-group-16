@@ -4,7 +4,6 @@ import domain.model.StatsAction.Outcome;
 import bot.learning.*;
 import domain.model.*;
 import java.util.*;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -13,23 +12,20 @@ import static org.junit.jupiter.api.Assertions.*;
 class BotPolicyTest {
     private final BotPolicy policy = new BotPolicy();
 
-    @Tag("unit")
     @Test
     void bp01NeverPaysWithZeroEquityOrFoldsAFreeCheck() {
         assertEquals(Map.of(ActionType.FOLD, 1.0), probabilities(PolicyFixtures.table(), 0));
         assertEquals(Map.of(ActionType.FOLD, 1.0), probabilities(PolicyFixtures.table(), 0.01));
         PolicyFixtures.Fixture free = PolicyFixtures.table().street(GamePhase.FLOP);
         assertEquals(Map.of(ActionType.CHECK, 1.0), probabilities(free, 0));
-        free.closeRaiseRights(0);
+        free.raiseRights = false;
         assertEquals(Map.of(ActionType.CHECK, 1.0), probabilities(free, 1));
     }
 
-    @Tag("integration")
     @Test
     void bp02NeverFoldsCertainEquityAndSupportsShortAllInCalls() {
         PolicyFixtures.Fixture shortStack = PolicyFixtures.table();
         shortStack.stacks[3] = 15;
-        shortStack.options = PolicyLegalFixtures.passive(15);
         ActionDistribution distribution = decide(shortStack, 1);
         assertEquals(Map.of(ActionType.CALL, 1.0), distribution.getProbabilities());
         BettingResult accepted = new BettingEngine().apply(shortStack.state(),
@@ -41,11 +37,10 @@ class BotPolicyTest {
                 .containsKey(ActionType.FOLD));
     }
 
-    @Tag("unit")
     @Test
     void bp03VariesFoldAndCallNearBreakEvenAndRespectsClosedRaiseRights() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
-        fixture.closeRaiseRights(20);
+        fixture.raiseRights = false;
         ActionDistribution distribution = decide(fixture, 0.4);
         assertEquals(Set.of(ActionType.FOLD, ActionType.CALL),
                 distribution.getProbabilities().keySet());
@@ -54,7 +49,6 @@ class BotPolicyTest {
                 .mapToDouble(Double::doubleValue).sum(), 1e-12);
     }
 
-    @Tag("unit")
     @ParameterizedTest
     @EnumSource(BotPersonality.class)
     void bp04EveryPersonalityProducesLegalActionsAndRoundTargets(BotPersonality personality) {
@@ -77,7 +71,6 @@ class BotPolicyTest {
         }
     }
 
-    @Tag("integration")
     @Test
     void bp05SizesRaiseToTargetsAndClampsFullAndShortAllIns() {
         assertEquals(58, last(decide(PolicyFixtures.table(), 0.9))
@@ -85,7 +78,6 @@ class BotPolicyTest {
         PolicyFixtures.Fixture smallBlind = PolicyFixtures.table();
         smallBlind.hero = 1;
         smallBlind.actor = 1;
-        smallBlind.options = PolicyLegalFixtures.wager(10, ActionType.RAISE, 20, 20, 1000);
         ActionRequest raise = last(decide(smallBlind, 0.9));
         assertEquals(50, raise.getTargetAmount().orElseThrow());
         assertEquals(40, new BettingEngine().apply(smallBlind.state(), raise)
@@ -93,7 +85,6 @@ class BotPolicyTest {
         for (long stack : new long[] {25, 35, 40, 50}) {
             PolicyFixtures.Fixture fixture = PolicyFixtures.table();
             fixture.stacks[3] = stack;
-            fixture.options = PolicyLegalFixtures.wager(20, ActionType.RAISE, 20, 20, stack);
             ActionRequest allIn = last(decide(fixture, 1));
             assertEquals(stack, allIn.getTargetAmount().orElseThrow());
             assertTrue(new BettingEngine().apply(fixture.state(), allIn)
@@ -101,26 +92,24 @@ class BotPolicyTest {
         }
     }
 
-    @Tag("unit")
     @Test
     void bp06ClampsToMinimumAndUsesOnlyEligiblePotForOdds() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
         GameView view = fixture.state().viewFor("p3");
-        PolicyRequest narrow = new PolicyRequest(view, fixture.options,
+        PolicyRequest narrow = new PolicyRequest(view, fixture.legal(),
                 new CallValue(1, 20, 0), Map.of());
         assertEquals(40, last(policy.distribution(narrow, BotPersonality.BALANCED))
                 .getTargetAmount().orElseThrow());
-        PolicyRequest poorCall = new PolicyRequest(view, fixture.options,
+        PolicyRequest poorCall = new PolicyRequest(view, fixture.legal(),
                 new CallValue(0.5, 20, 0), Map.of());
         assertEquals(Map.of(ActionType.FOLD, 1.0),
                 policy.distribution(poorCall, BotPersonality.BALANCED).getProbabilities());
-        PolicyRequest freeCall = new PolicyRequest(view, fixture.options,
+        PolicyRequest freeCall = new PolicyRequest(view, fixture.legal(),
                 new CallValue(0, 0, 20), Map.of());
         assertEquals(Map.of(ActionType.CALL, 1.0),
                 policy.distribution(freeCall, BotPersonality.BALANCED).getProbabilities());
     }
 
-    @Tag("unit")
     @Test
     void bp07PersonalitiesVarySizingAndAggressionModestly() {
         PolicyRequest request = PolicyFixtures.table().request(0.9);
@@ -136,7 +125,6 @@ class BotPolicyTest {
                 < aggressive.getProbabilities().get(ActionType.RAISE));
     }
 
-    @Tag("unit")
     @Test
     void bp08PositionAndStackPressureChangeChoicesWithoutHiddenInformation() {
         PolicyFixtures.Fixture out = PolicyFixtures.table().street(GamePhase.FLOP);
@@ -146,18 +134,17 @@ class BotPolicyTest {
         assertTrue(decide(position, 0.6).getProbabilities().get(ActionType.BET) > before);
         PolicyFixtures.Fixture deep = PolicyFixtures.table();
         PolicyFixtures.Fixture shortStack = PolicyFixtures.table();
-        deep.closeRaiseRights(20);
-        shortStack.closeRaiseRights(20);
+        deep.raiseRights = false;
+        shortStack.raiseRights = false;
         shortStack.stacks[3] = 20;
         assertTrue(decide(shortStack, 0.4).getProbabilities().get(ActionType.FOLD)
                 > decide(deep, 0.4).getProbabilities().get(ActionType.FOLD));
     }
 
-    @Tag("integration")
     @Test
     void bp09LearnedAggressionIsConfidenceWeightedAndStreetSpecific() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
-        fixture.closeRaiseRights(20);
+        fixture.raiseRights = false;
         double prior = decide(fixture, 0.4).getProbabilities().get(ActionType.FOLD);
         OpponentBeliefs aggressive = learned(ResolvedActionType.RAISE);
         OpponentBeliefs passive = learned(ResolvedActionType.CALL);
@@ -168,13 +155,11 @@ class BotPolicyTest {
         assertEquals(prior, probability(fixture.request(0.4,
                 Map.of("p1", new OpponentBeliefs())), ActionType.FOLD));
         fixture.street(GamePhase.FLOP);
-        fixture.closeRaiseRights(0);
         assertEquals(probabilities(fixture, 0.4), policy.distribution(
                 fixture.request(0.4, Map.of("p1", aggressive)), BotPersonality.BALANCED)
                 .getProbabilities());
     }
 
-    @Tag("unit")
     @Test
     void bp10SeededSamplesAreRepeatableAndMatchPublishedProbabilities() {
         ActionDistribution distribution = decide(PolicyFixtures.table(), 0.4);
@@ -192,20 +177,18 @@ class BotPolicyTest {
         assertTrue(counts.size() > 1);
     }
 
-    @Tag("unit")
     @Test
     void bp11PaidPositionImprovesCallingNearBreakEven() {
         PolicyFixtures.Fixture out = raisedFlop();
         PolicyFixtures.Fixture position = raisedFlop();
         position.dealer = 3;
-        out.closeRaiseRights(20);
-        position.closeRaiseRights(20);
+        out.raiseRights = false;
+        position.raiseRights = false;
         double equity = 20.0 / 260;
         assertTrue(decide(position, equity).getProbabilities().get(ActionType.CALL)
                 > decide(out, equity).getProbabilities().get(ActionType.CALL));
     }
 
-    @Tag("unit")
     @Test
     void bp12CountsAllInContendersButUsesHeadsUpFairShare() {
         PolicyFixtures.Fixture multiway = PolicyFixtures.table().street(GamePhase.FLOP);
@@ -215,24 +198,20 @@ class BotPolicyTest {
         assertEquals(Map.of(ActionType.CHECK, 1.0), probabilities(headsUp, 0.4));
     }
 
-    @Tag("unit")
     @Test
     void bp13CommittingTheWholeStackReducesAggressiveWeight() {
         PolicyFixtures.Fixture deep = PolicyFixtures.table();
         PolicyFixtures.Fixture shortStack = PolicyFixtures.table();
         shortStack.stacks[3] = 40;
-        shortStack.options = PolicyLegalFixtures.wager(20, ActionType.RAISE, 20, 20, 40);
         assertTrue(decide(shortStack, 1).getProbabilities().get(ActionType.RAISE)
                 < decide(deep, 1).getProbabilities().get(ActionType.RAISE));
     }
 
-    @Tag("unit")
     @Test
     void bp14EquivalentChipExposureIgnoresAccountingOffsets() {
         PolicyFixtures.Fixture original = raisedFlop();
         PolicyFixtures.Fixture shifted = raisedFlop();
         for (int seat = 0; seat < 6; seat++) shifted.round[seat] += 10;
-        shifted.options = PolicyLegalFixtures.wager(20, ActionType.RAISE, 30, 20, 970);
         ActionDistribution before = decide(original, 0.9);
         ActionDistribution after = decide(shifted, 0.9);
         assertEquals(before.getProbabilities(), after.getProbabilities());
@@ -243,15 +222,13 @@ class BotPolicyTest {
     private static PolicyFixtures.Fixture raisedFlop() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table().street(GamePhase.FLOP);
         fixture.round[1] = 20;
-        fixture.options = PolicyLegalFixtures.wager(20, ActionType.RAISE, 20, 20, 960);
         return fixture;
     }
 
-    @Tag("unit")
     @Test
     void bp15PersonalityChangesPaidCallPreferencesNearBreakEven() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
-        fixture.closeRaiseRights(20);
+        fixture.raiseRights = false;
         PolicyRequest request = fixture.request(0.4);
         double cautious = policy.distribution(request, BotPersonality.CAUTIOUS)
                 .getProbabilities().get(ActionType.CALL);
@@ -263,11 +240,10 @@ class BotPolicyTest {
         assertTrue(balanced < aggressive);
     }
 
-    @Tag("unit")
     @Test
     void bp16CertainEquityNeverFoldsEvenAtTheAcceptedCostBoundary() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table();
-        PolicyRequest request = new PolicyRequest(fixture.state().viewFor("p3"), fixture.options,
+        PolicyRequest request = new PolicyRequest(fixture.state().viewFor("p3"), fixture.legal(),
                 new CallValue(1, 20, 0), Map.of());
         for (BotPersonality personality : BotPersonality.values()) {
             assertFalse(policy.distribution(request, personality)
@@ -275,7 +251,6 @@ class BotPolicyTest {
         }
     }
 
-    @Tag("unit")
     @Test
     void bp17FairShareIsNotValueAndCautiousBotsAvoidThinValue() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table().street(GamePhase.FLOP);
@@ -287,7 +262,6 @@ class BotPolicyTest {
                 .getProbabilities().containsKey(ActionType.BET));
     }
 
-    @Tag("integration")
     @Test
     void bp18LearnedAggressionReducesThinBettingAndBalancedPlayKeepsCallMajority() {
         PolicyFixtures.Fixture fixture = PolicyFixtures.table().street(GamePhase.FLOP);

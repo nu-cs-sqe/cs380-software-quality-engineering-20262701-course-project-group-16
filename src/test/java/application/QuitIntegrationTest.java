@@ -12,11 +12,9 @@ import domain.model.ShowdownResolver;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class QuitIntegrationTest {
     @Test
     void departingPlayersFoldImmediatelyAndReleaseTheirAccountFunds() {

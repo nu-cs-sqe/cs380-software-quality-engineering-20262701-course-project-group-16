@@ -46,16 +46,6 @@ tasks.test {
     useJUnitPlatform()
 }
 
-for (scope in listOf("unit", "integration")) {
-    tasks.register<Test>("${scope}Test") {
-        group = "verification"
-        description = "Runs Java tests tagged $scope."
-        testClassesDirs = sourceSets.test.get().output.classesDirs
-        classpath = sourceSets.test.get().runtimeClasspath
-        useJUnitPlatform { includeTags(scope) }
-    }
-}
-
 application {
     mainClass.set("desktop.DesktopMain")
 }
@@ -64,21 +54,14 @@ tasks.named<JavaExec>("run") {
     standardInput = System.`in`
 }
 
-// Keep coverage and mutation reports on the same Java scope.
+// Shared scope includes betting, settlement, statistics and stable-seat continuation.
+// This is not a whole-team coverage or mutation score.
 val measuredClasses = listOf(
     "domain.model.Card",
     "domain.model.PlayerProfile",
     "domain.model.CompletedStatistics",
     "application.AuthenticatedProfile",
     "persistence.StatisticsProperties",
-    "persistence.SqlSource",
-    "desktop.DesktopAccounts",
-    "desktop.DesktopBridge",
-    "desktop.DesktopLobby",
-    "desktop.DesktopRecovery",
-    "desktop.DesktopRequest",
-    "desktop.DesktopSnapshot",
-    "desktop.DesktopTable",
     "domain.model.PasswordHash",
     "domain.model.StoredProfile",
     "security.Pbkdf2PasswordHasher",
@@ -135,7 +118,6 @@ val measuredClasses = listOf(
     "domain.model.StatsAction",
     "domain.model.ResolvedAction",
     "application.SetupSession",
-    "application.FundedTable",
     "application.SessionHand",
     "application.AuthenticatedSeats",
     "application.SettlementCycle",
@@ -144,7 +126,6 @@ val measuredClasses = listOf(
     "application.SetupView",
     "application.ReviewedHand",
     "application.ShowdownChoices",
-    "application.ShowdownClaims",
     "application.ReviewCards",
     "application.HandHistory",
     "bot.EquityPot",
@@ -263,7 +244,7 @@ pitest {
     excludedClasses.set(setOf("domain.model.ShowdownResult\$Status"))
     targetTests.set(setOf(
         "domain.model.*Test", "application.*Test", "integration.*Test",
-        "persistence.*Test", "security.*Test", "desktop.*Test",
+        "persistence.*Test", "security.*Test",
         "bot.*Test", "bot.learning.*Test", "bot.policy.*Test"
     ))
     threads.set(2)

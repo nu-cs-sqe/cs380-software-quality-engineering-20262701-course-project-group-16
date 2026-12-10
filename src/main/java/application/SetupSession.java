@@ -15,11 +15,15 @@ public final class SetupSession implements BotSession {
     private final Function<GameState, Consumer<AcceptedAction>> statisticsFactory;
     private Optional<SessionHand> currentHand = Optional.empty();
     private SettlementCycle payment = new SettlementCycle();
+    private Optional<MatchStatistics> totals = Optional.empty();
+    private final PotSettlement payoutService = new PotSettlement();
     private final NextHand continuation;
+    private final Set<String> departed = new HashSet<>();
     private Optional<BotTable> bots = Optional.empty();
-    private Optional<FundedTable> fundedTable = Optional.empty();
+    private Optional<AccountTable> accountTable = Optional.empty();
+    private boolean tableStopped;
     private long revision;
-    private final PrivateCardHandoff handoff = new PrivateCardHandoff(this::hasDeparted);
+    private final PrivateCardHandoff handoff = new PrivateCardHandoff(departed::contains);
 
     /** Enables ordered disclosure for this newly dealt hand in River Room. */
     public ReviewedHand beginReview(boolean immediate, boolean showBots) {
@@ -62,6 +66,10 @@ public final class SetupSession implements BotSession {
         if (!withdrawn.isEmpty()) {
             requireHand().resolveWithdrawals(resolver, withdrawn);
         }
+    }
+
+    private Set<String> withdrawnClaims() {
+        return requireHand().review().map(ReviewedHand::withdrawnClaims).orElseGet(Set::of);
     }
 
     public SetupSession() {
@@ -167,7 +175,7 @@ public final class SetupSession implements BotSession {
             BotTable learned = bots.orElseThrow().afterDeparture(folded.getAcceptedAction());
             commitAction(folded, learned, nextRevision, false);
         }
-        requireTable().retire(playerId);
+        departed.add(playerId);
         revision = nextRevision;
         handoff.followActor(requireMatch());
     }
@@ -183,9 +191,7 @@ public final class SetupSession implements BotSession {
                         "Choose a human player who has not left."));
     }
 
-    public boolean hasDeparted(String playerId) {
-        return fundedTable.map(table -> table.hasDeparted(playerId)).orElse(false);
-    }
+    public boolean hasDeparted(String playerId) { return departed.contains(playerId); }
 
     /** Comparison snapshot; getSettlement reports whether payment has since completed. */
     public Optional<ShowdownResult> getResult() {
@@ -224,19 +230,22 @@ public final class SetupSession implements BotSession {
     private void publishOpening(GameState started, AccountTable table,
             Optional<ShowdownResult> comparison) {
         SessionHand hand = new SessionHand(started, statisticsFactory.apply(started), comparison);
-        FundedTable fresh = new FundedTable(table, started);
+        MatchStatistics fresh = new MatchStatistics(started);
         BotTable freshBots = BotTable.start(started);
 
+        departed.clear();
         publishStart(hand);
-        fundedTable = Optional.of(fresh);
+        totals = Optional.of(fresh);
         bots = Optional.of(freshBots);
         revision = 0;
+        accountTable = Optional.of(table);
+        tableStopped = false;
         handoff.followActor(started);
     }
 
     /** Public stable bindings; neither credentials nor private cards are included. */
     public Map<String, String> getProfileIds() {
-        return fundedTable.map(table -> table.accounts().profileIds()).orElseGet(Map::of);
+        return accountTable.map(AccountTable::profileIds).orElseGet(Map::of);
     }
 
     private void publishStart(SessionHand hand) {
@@ -327,7 +336,7 @@ public final class SetupSession implements BotSession {
         hideCards();
         requireNextHand();
         long nextRevision = Math.incrementExact(revision);
-        FundedTable table = requireTable();
+        AccountTable table = requireAccountTable();
         GameState started = dealNextHand(table);
         publishNextHand(started, table, nextRevision);
     }
@@ -339,19 +348,19 @@ public final class SetupSession implements BotSession {
         }
     }
 
-    private GameState dealNextHand(FundedTable table) {
+    private GameState dealNextHand(AccountTable table) {
         GameState previous = requireMatch();
-        List<Player> roster = table.nextRoster(previous);
+        List<Player> roster = table.nextRoster(previous, departed);
         return advanceClosedRounds(continuation.dealNextRoster(previous, roster));
     }
 
-    private void publishNextHand(GameState started, FundedTable table, long nextRevision) {
+    private void publishNextHand(GameState started, AccountTable table, long nextRevision) {
         Optional<ShowdownResult> comparison = compareIfFinished(started);
         SessionHand hand = new SessionHand(started, statisticsFactory.apply(started), comparison);
-        AccountTable nextAccounts = table.accounts().begin(started);
+        AccountTable nextAccounts = table.begin(started);
         BotTable nextBots = bots.orElseThrow().reseat(started);
         publishStart(hand);
-        table.beginHand(nextAccounts);
+        accountTable = Optional.of(nextAccounts);
         bots = Optional.of(nextBots);
         revision = nextRevision;
         handoff.followActor(requireMatch());
@@ -361,12 +370,13 @@ public final class SetupSession implements BotSession {
 
     /** Immutable completed totals for the current match; no private cards or pending rates. */
     public Map<String, StatisticsView> getStatistics() {
-        return fundedTable.map(FundedTable::statistics).orElseGet(Map::of);
+        return totals.map(MatchStatistics::snapshot).orElseGet(Map::of);
     }
 
     /** Requires a paid hand and two funded seats, including a human. */
     public boolean canStartNextHand() {
-        return payment.isPaid() && requireTable().canContinue(requireMatch());
+        return !tableStopped && payment.isPaid()
+                && requireAccountTable().canContinue(requireMatch(), departed);
     }
 
     /** Captures only immutable public data and this bot's own cards, without changing play. */
@@ -426,12 +436,13 @@ public final class SetupSession implements BotSession {
 
     /** Immutable totals and reserved funds, keyed by persistent account ID. */
     public Map<String, TableFunds> getTableFunds() {
-        return fundedTable.map(table -> table.funds(requireMatch())).orElseGet(Map::of);
+        return accountTable.map(table ->
+                table.displayedFunds(requireMatch(), departed, tableStopped)).orElseGet(Map::of);
     }
 
     /** Per-account session gains include former seats; buy-ins and top-ups are excluded. */
     public Map<String, Long> getSessionNetChanges() {
-        return fundedTable.map(table -> table.accounts().sessionNetChanges()).orElseGet(Map::of);
+        return accountTable.map(AccountTable::sessionNetChanges).orElseGet(Map::of);
     }
 
     /** Freezes payment for background saving; mutations wait until owner-thread publication. */
@@ -442,17 +453,23 @@ public final class SetupSession implements BotSession {
     }
 
     private PreparedSettlement newSettlement() {
-        SessionHand hand = requireHand();
+        GameState hand = requireMatch();
         long nextRevision = Math.incrementExact(revision);
-        HandPayment handPayment = hand.payment();
-        return requireTable().prepare(handPayment, nextRevision);
+        return new PreparedSettlement(paymentFor(hand), totals.orElseThrow(),
+                requireAccountTable(), nextRevision);
+    }
+
+    private HandPayment paymentFor(GameState hand) {
+        Settlement paid = payoutService.settle(hand, withdrawnClaims());
+        return new HandPayment(hand, paid, requireHand().actions());
     }
 
     /** Publishes a successfully saved token on this session's owner thread; performs no I/O. */
     public Settlement publishSettlement(PreparedSettlement prepared) {
         requireNoSettlementSave();
         Settlement paid = payment.publish(prepared);
-        requireTable().publishPayment(prepared);
+        accountTable = Optional.of(prepared.paidTable());
+        totals = Optional.of(prepared.completed());
         revision = prepared.nextRevision();
         requireHand().paid(paid);
         return paid;
@@ -460,29 +477,29 @@ public final class SetupSession implements BotSession {
 
     /** Prepares verified account changes without storage access or session publication. */
     public HandCompletion prepareHandCompletion() {
-        FundedTable table = requireTable();
+        AccountTable table = requireAccountTable();
         return payment.pending().map(PreparedSettlement::completion)
-                .orElseGet(() -> requireHand().payment().completionFor(table.accounts()));
+                .orElseGet(() -> paymentFor(requireMatch()).completionFor(table));
     }
 
     /** Reserves existing account funds for the next hand, after payment. */
     public void addTableChips(String accountId, long chips) {
         requireNoPendingSettlement();
-        FundedTable table = requireTable();
-        if (!payment.isPaid() || table.isStopped()) {
+        AccountTable table = requireAccountTable();
+        if (!payment.isPaid() || tableStopped) {
             throw new IllegalStateException("Top up between settled hands at an open table.");
         }
-        table.addChips(requireMatch(), accountId, chips);
+        table.addChips(requireMatch(), departed, accountId, chips);
     }
 
     /** Reloads durable totals after a recovery reward, between settled hands. */
     public void refreshTableBalances() {
         requireNoPendingSettlement();
-        FundedTable table = requireTable();
-        if (!payment.isPaid() || table.isStopped()) {
+        AccountTable table = requireAccountTable();
+        if (!payment.isPaid() || tableStopped) {
             throw new IllegalStateException("Refresh balances between settled hands.");
         }
-        table.refresh(requireMatch());
+        accountTable = Optional.of(table.refresh(requireMatch(), departed));
     }
 
     /** Prevents account credits from invalidating an unsettled hand's opening balance. */
@@ -492,31 +509,31 @@ public final class SetupSession implements BotSession {
 
     /** Applies an already saved reward to a seated account between hands, without storage I/O. */
     public void applyRecoveredBalance(String accountId, long balance) {
-        Optional<FundedTable> eligible = fundedTable.filter(
-                table -> table.acceptsRecovery(requireMatch(), accountId));
-        if (eligible.isEmpty()) {
+        if (tableStopped || !getTableFunds().containsKey(accountId)) {
             return;
         }
         requireNoPendingSettlement();
         if (!payment.isPaid()) {
             throw new IllegalStateException("Apply recovery between settled hands.");
         }
-        eligible.orElseThrow().recover(requireMatch(), accountId, balance);
+        AccountTable table = requireAccountTable();
+        accountTable = Optional.of(table.withRecoveredBalance(requireMatch(), departed,
+                accountId, balance));
     }
 
     /** Ends an account-table session between hands. Balances already contain all paid chips. */
     public void endTable() {
         requireNoPendingSettlement();
-        FundedTable table = requireTable();
+        requireAccountTable();
         if (!payment.isPaid()) {
             throw new IllegalStateException("Settle the current hand before leaving the table.");
         }
         hideCards();
-        table.close();
+        tableStopped = true;
     }
 
-    private FundedTable requireTable() {
-        return fundedTable.orElseThrow(() ->
+    private AccountTable requireAccountTable() {
+        return accountTable.orElseThrow(() ->
                 new IllegalStateException("Start an account table first."));
     }
 

@@ -1,7 +1,6 @@
 package domain.model;
 
 
-import org.junit.jupiter.api.Tag;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -17,7 +16,6 @@ class GameStateTest {
         return FoundationFixtures.allIds();
     }
 
-    @Tag("unit")
     @Test
     void GS_01() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -43,7 +41,6 @@ class GameStateTest {
         assertTrue(state.getRemainingDeck().isEmpty());
     }
 
-    @Tag("unit")
     @Test
     void GS_02() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -58,7 +55,6 @@ class GameStateTest {
         assertEquals(20, state.getCommittedChips(2));
     }
 
-    @Tag("unit")
     @Test
     void GS_03() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -70,25 +66,22 @@ class GameStateTest {
         assertEquals(6000, state.getTotalChips());
     }
 
-    @Tag("unit")
     @Test
     void GS_06() {
-        GameConfig config = new GameConfig();
-        HandPositions positions = new HandPositions(0, 1, 2);
-        assertThrows(IllegalArgumentException.class,
-                () -> new HandContext(config, "", positions));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.hand = "";
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_07() {
-        GameConfig config = new GameConfig();
-        HandPositions positions = new HandPositions(0, 1, 2);
-        assertThrows(IllegalArgumentException.class,
-                () -> new HandContext(config, " ", positions));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.hand = " ";
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_14() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -97,7 +90,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_15() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -106,7 +98,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_17() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -115,7 +106,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_18() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -126,7 +116,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_19() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -135,7 +124,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_20() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -144,7 +132,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_21() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -153,7 +140,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_22() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -163,7 +149,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_23() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -172,7 +157,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_24() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -181,17 +165,14 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_25() {
         FoundationFixtures.Fixture tableFixture = fixture();
-        tableFixture.actor = Optional.of("unknown");
         tableFixture.betting = new BettingProgress(0, 20, Set.of("unknown"), Set.of());
 
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_26() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -200,7 +181,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_27() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -209,7 +189,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_28() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -219,7 +198,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_29() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -229,48 +207,46 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_30() {
-        FoundationFixtures.Fixture table = fixture();
-        table.actor = Optional.of("unknown");
-        table.betting = new BettingProgress(0, 20, Set.of("p3", "unknown"), Set.of());
-        assertThrows(IllegalArgumentException.class, table::build);
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.actor = java.util.Optional.of("unknown");
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_31() {
-        BettingProgress bets = new BettingProgress(0, 20, Set.of("p3"), Set.of());
-        assertThrows(IllegalArgumentException.class,
-                () -> new RoundState(GamePhase.SETUP, Optional.of(" "), bets));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.actor = java.util.Optional.of(" ");
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_32() {
-        BettingProgress bets = new BettingProgress(0, 20, Set.of("p3"), Set.of());
-        assertThrows(IllegalArgumentException.class,
-                () -> new RoundState(GamePhase.SETUP, Optional.empty(), bets));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.actor = java.util.Optional.empty();
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_33() {
-        BettingProgress bets = new BettingProgress(0, 20, Set.of("p0"), Set.of());
-        assertThrows(IllegalArgumentException.class,
-                () -> new RoundState(GamePhase.SETUP, Optional.of("p3"), bets));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.betting = new BettingProgress(0, 20, Set.of("p0"), ids());
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_34() {
-        BettingProgress bets = new BettingProgress(0, 20, Set.of(), Set.of());
-        assertThrows(IllegalArgumentException.class,
-                () -> new RoundState(GamePhase.SETUP, Optional.of("p3"), bets));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.betting = new BettingProgress(0, 20, Set.of(), Set.of());
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_35() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -282,7 +258,6 @@ class GameStateTest {
         assertEquals(6, state.getPlayerStates().size());
     }
 
-    @Tag("unit")
     @Test
     void GS_36() {
         GameState state = fixture().build();
@@ -291,7 +266,6 @@ class GameStateTest {
         assertThrows(UnsupportedOperationException.class, () -> state.getPlayerStates().clear());
     }
 
-    @Tag("unit")
     @Test
     void GS_37() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -303,7 +277,6 @@ class GameStateTest {
         assertTrue(state.getCurrentActorSeat().isEmpty());
     }
 
-    @Tag("integration")
     @Test
     void GS_38() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -322,7 +295,6 @@ class GameStateTest {
         assertEquals(4, state.getPlayers().get(4).getSeat());
     }
 
-    @Tag("unit")
     @Test
     void GS_39() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -332,7 +304,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_40() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -343,19 +314,16 @@ class GameStateTest {
         assertEquals(stack*6, tableFixture.build().getTotalChips());
     }
 
-    @Tag("unit")
     @Test
     void GS_41() {
         assertThrows(IllegalArgumentException.class, () -> fixture().build().getCommittedChips(-1));
     }
 
-    @Tag("unit")
     @Test
     void GS_42() {
         assertThrows(IllegalArgumentException.class, () -> fixture().build().getCommittedChips(6));
     }
 
-    @Tag("unit")
     @Test
     void GS_43() {
         GameState state = fixture().build();
@@ -364,7 +332,6 @@ class GameStateTest {
         assertEquals(0, state.getCommittedChips(5));
     }
 
-    @Tag("integration")
     @Test
     void GS_44() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -376,7 +343,6 @@ class GameStateTest {
         assertEquals(40, state.getRemainingDeck().size());
     }
 
-    @Tag("integration")
     @Test
     void GS_45() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -388,7 +354,6 @@ class GameStateTest {
         assertEquals(37, state.getRemainingDeck().size());
     }
 
-    @Tag("integration")
     @Test
     void GS_46() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -400,7 +365,6 @@ class GameStateTest {
         assertEquals(36, state.getRemainingDeck().size());
     }
 
-    @Tag("integration")
     @Test
     void GS_47() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -412,7 +376,6 @@ class GameStateTest {
         assertEquals(35, state.getRemainingDeck().size());
     }
 
-    @Tag("integration")
     @Test
     void GS_48() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -424,7 +387,6 @@ class GameStateTest {
         assertEquals(35, state.getRemainingDeck().size());
     }
 
-    @Tag("integration")
     @Test
     void GS_49() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -433,7 +395,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_50() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -442,7 +403,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_51() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -451,7 +411,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_52() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -460,7 +419,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_53() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -469,7 +427,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_54() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -478,7 +435,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_55() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -487,7 +443,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_56() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -496,7 +451,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_57() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -505,7 +459,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_58() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -514,7 +467,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @ParameterizedTest
     @ValueSource(ints = {0, 3, 4, 5})
     void aPaidHandPreservesTheBoardSizeAtWhichPlayEnded(int size) {
@@ -527,7 +479,6 @@ class GameStateTest {
         assertEquals(0, state.getPot());
     }
 
-    @Tag("unit")
     @Test
     void GS_59_rejectsHoleCardsSharedByTwoSeats() {
         FoundationFixtures.Fixture hand = fixture();
@@ -543,7 +494,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, hand::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_60() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -553,15 +503,15 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_61() {
-        Card card = new Card(Rank.ACE, Suit.SPADES);
-        assertThrows(IllegalArgumentException.class,
-                () -> new BoardState(List.of(card), List.of(card)));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.board(GamePhase.FLOP, 3);
+        tableFixture.deck.add(tableFixture.community.get(0));
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("integration")
     @Test
     void GS_62() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -571,23 +521,24 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_63() {
-        Card card = new Card(Rank.ACE, Suit.SPADES);
-        assertThrows(IllegalArgumentException.class,
-                () -> new BoardState(List.of(card, card), List.of()));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.board(GamePhase.FLOP, 3);
+        tableFixture.community.set(1, tableFixture.community.get(0));
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_64() {
-        Card card = new Card(Rank.ACE, Suit.SPADES);
-        assertThrows(IllegalArgumentException.class,
-                () -> new BoardState(List.of(), List.of(card, card)));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.deck = new ArrayList<>(List.of(new Card(Rank.ACE, Suit.SPADES),
+                new Card(Rank.ACE, Suit.SPADES)));
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_67() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -599,7 +550,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_68() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -609,15 +559,16 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_69() {
-        BettingProgress bets = new BettingProgress(0, 20, Set.of("p3"), Set.of());
-        assertThrows(IllegalArgumentException.class,
-                () -> new RoundState(GamePhase.SHOWDOWN, Optional.of("p3"), bets));
+        FoundationFixtures.Fixture tableFixture = fixture();
+        tableFixture.board(GamePhase.SHOWDOWN, 5);
+        tableFixture.actor = java.util.Optional.of("p3");
+        tableFixture.betting = new BettingProgress(0, 20, Set.of("p3"), Set.of());
+
+        assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_70() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -627,7 +578,6 @@ class GameStateTest {
         assertThrows(IllegalArgumentException.class, tableFixture::build);
     }
 
-    @Tag("unit")
     @Test
     void GS_71() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -642,7 +592,6 @@ class GameStateTest {
         assertEquals(6000, state.getPlayers().get(4).getChipStack());
     }
 
-    @Tag("unit")
     @Test
     void GS_72() {
         FoundationFixtures.Fixture tableFixture = fixture();
@@ -656,7 +605,6 @@ class GameStateTest {
         assertThrows(UnsupportedOperationException.class, () -> state.getRemainingDeck().clear());
     }
 
-    @Tag("unit")
     @Test
     void GS_73() {
         FoundationFixtures.Fixture tableFixture = fixture();

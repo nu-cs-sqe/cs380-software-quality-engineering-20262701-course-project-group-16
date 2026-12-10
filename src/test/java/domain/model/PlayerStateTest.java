@@ -1,12 +1,10 @@
 package domain.model;
 
 
-import org.junit.jupiter.api.Tag;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
-@Tag("unit")
 class PlayerStateTest {
     private static Player player(long chips) {
         return new Player("p", 0, PlayerType.HUMAN, chips);

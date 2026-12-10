@@ -2,7 +2,7 @@
 
 The original `GameState.create` overloads took nine arguments with empty history or ten
 with explicit history. The current snapshot constructor groups the hand, board and round;
-the recorded test IDs identify the same input boundaries. [GameStateTest](../../src/test/java/domain/model/GameStateTest.java) calls the owning constructor directly for the component cases identified below.
+the recorded test IDs and expected outcomes below still apply.
 
 Each case maps to the JUnit method with the same ID (hyphens become underscores).
 Grouped assertions exercise the public getters at the stated boundary; no mutable state is exposed.
@@ -12,8 +12,8 @@ Grouped assertions exercise the public getters at the stated boundary; no mutabl
 | GS-01 | GameState(...); getConfig(); getHandId(); getPhase(); getPlayers(); getPlayerStates(); getPositions(); getDealerSeat(); getSmallBlindSeat(); getBigBlindSeat(); getCurrentActorId(); getCurrentActorSeat(); getCommunityCards(); getRemainingDeck(); getBettingProgress(); getCurrentBet(); getLastFullRaiseSize(); getPot(); getTotalChips() | Six-seat setup before dealing | Immutable settings/IDs; seat order; expected positions/actor; zero pot and 6000 total | Yes |
 | GS-02 | GameState; getPot; getTotalChips; getCommittedChips | Blinds 10/20 deducted from stacks | Pot=30; total=6000; commitments counted once | Yes |
 | GS-03 | GameState; getPot; getTotalChips | Round contribution 10 already included in hand contribution 30 | Pot=30, not 40; total=6000 | Yes |
-| GS-06 | HandContext constructor | empty hand ID | IllegalArgumentException | Yes |
-| GS-07 | HandContext constructor | blank hand ID | IllegalArgumentException | Yes |
+| GS-06 | GameState | empty hand ID | IllegalArgumentException | Yes |
+| GS-07 | GameState | blank hand ID | IllegalArgumentException | Yes |
 | GS-14 | GameState | five player records | IllegalArgumentException | Yes |
 | GS-15 | GameState | seven player records | IllegalArgumentException | Yes |
 | GS-17 | GameState | duplicate seat | IllegalArgumentException | Yes |
@@ -30,10 +30,10 @@ Grouped assertions exercise the public getters at the stated boundary; no mutabl
 | GS-28 | GameState | all-in pending player | IllegalArgumentException | Yes |
 | GS-29 | GameState | folded raise-eligible player | IllegalArgumentException | Yes |
 | GS-30 | GameState | unknown actor | IllegalArgumentException | Yes |
-| GS-31 | RoundState constructor | blank actor | IllegalArgumentException | Yes |
-| GS-32 | RoundState constructor | actor missing with pending decisions | IllegalArgumentException | Yes |
-| GS-33 | RoundState constructor | actor not pending | IllegalArgumentException | Yes |
-| GS-34 | RoundState constructor | actor exists with no pending decisions | IllegalArgumentException | Yes |
+| GS-31 | GameState | blank actor | IllegalArgumentException | Yes |
+| GS-32 | GameState | actor missing with pending decisions | IllegalArgumentException | Yes |
+| GS-33 | GameState | actor not pending | IllegalArgumentException | Yes |
+| GS-34 | GameState | actor exists with no pending decisions | IllegalArgumentException | Yes |
 | GS-35 | GameState; getPlayers; getPlayerStates | Reversed input order then caller clears list | Stored players remain seat-sorted and intact | Yes |
 | GS-36 | getPlayers; getPlayerStates | Mutating returned player lists | UnsupportedOperationException | Yes |
 | GS-37 | getCurrentActorId; getCurrentActorSeat | Round closed with no pending actions | Both actor optionals unavailable | Yes |
@@ -60,13 +60,13 @@ Grouped assertions exercise the public getters at the stated boundary; no mutabl
 | GS-58 | GameState | COMPLETION has invalid board size 2 | IllegalArgumentException | Yes |
 | GS-59 | GameState | same card in two hole-card sets | IllegalArgumentException | Yes |
 | GS-60 | GameState | same card in hole cards and deck | IllegalArgumentException | Yes |
-| GS-61 | BoardState constructor | same card in board and deck | IllegalArgumentException | Yes |
+| GS-61 | GameState | same card in board and deck | IllegalArgumentException | Yes |
 | GS-62 | GameState | same card in board and hole cards | IllegalArgumentException | Yes |
-| GS-63 | BoardState constructor | duplicate board card | IllegalArgumentException | Yes |
-| GS-64 | BoardState constructor | duplicate deck card | IllegalArgumentException | Yes |
+| GS-63 | GameState | duplicate board card | IllegalArgumentException | Yes |
+| GS-64 | GameState | duplicate deck card | IllegalArgumentException | Yes |
 | GS-67 | GameState | dealt street without all hole cards | IllegalArgumentException | Yes |
 | GS-68 | GameState | setup already contains dealt hole cards | IllegalArgumentException | Yes |
-| GS-69 | RoundState constructor | showdown still has actor | IllegalArgumentException | Yes |
+| GS-69 | GameState | showdown still has actor | IllegalArgumentException | Yes |
 | GS-70 | GameState | completion has unawarded commitments | IllegalArgumentException | Yes |
 | GS-71 | GameState; getPot; getPlayers | Paid fixture with one funded seat | Pot zero; seat 4 retains the fixture's 6,000 chips | Yes |
 | GS-72 | GameState; getCommunityCards; getRemainingDeck | Caller mutates supplied board/deck and returned lists | Defensive copy; returned lists unmodifiable | Yes |
@@ -105,7 +105,7 @@ Tests: [BettingHistoryTest](../../src/test/java/domain/model/BettingHistoryTest.
 | ID | Input/system state | Expected output | Test in BettingStateBoundaryTest |
 | --- | --- | --- | --- |
 | GS-W7-01 | Incorrect big blind with correct small blind; or unfinished hand with one dealt seat | Reject positions | unfinishedPositionsRequireTwoDealtSeatsAndTheCorrectBigBlind |
-| GS-W7-02 | RoundState constructor, SHOWDOWN or COMPLETION, no actor, nonempty raise rights | Reject | terminalSnapshotsRejectRaiseRightsEvenWithoutAnActor |
+| GS-W7-02 | SHOWDOWN or COMPLETION, no actor, nonempty raise rights | Reject | terminalSnapshotsRejectRaiseRightsEvenWithoutAnActor |
 | GS-W7-03 | Paid uncontested hand ended on turn, four board cards | Accept preserved board | paidTurnUncontestedSnapshotRetainsFourCommunityCards |
 | GS-W7-04 | Turn history with a flop continuation bet and exactly enough committed chips | Accept history | laterStreetCanRetainContinuationBetWithExactlyEnoughCommittedChips |
 | GS-W7-05 | Short nominal blind; postflop, active blind or recorded aggression | Reject those exceptions; allow short all-in blind preflop with no recorded aggression | nominalShortBlindCannotSurvivePostflopOrRecordedAggression |
@@ -129,10 +129,11 @@ afterward. New TDD/BVA additions cover business boundaries and explicit absence.
 Readability follow-up (November 15): validation now names board/hand-card
 rules, aggressor/c-bet provenance, betting amounts, eligible decision makers,
 actor consistency and terminal betting separately. Existing GS/history cases
-exercised those rules through the public factories available at that revision. At that revision, the enum-default miss
+exercise those rules through the same public factories; validation order and
+rejection behavior are preserved. At that revision, the enum-default miss
 was in `hasBoardSizeForPhase`.
 
 Snapshot construction now uses the immutable roster indexed by `SeatOrder`.
 GS-14–GS-19 and GS-35–GS-38 cover seat uniqueness, order, ownership and
 position assignment. GS-44–GS-58 and the paid-hand board-size cases exercise
-`GamePhase.acceptsBoardSize` through current snapshot construction.
+`GamePhase.acceptsBoardSize` through the snapshot factory.

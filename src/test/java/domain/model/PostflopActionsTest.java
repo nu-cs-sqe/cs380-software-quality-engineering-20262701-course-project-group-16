@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -14,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class PostflopActionsTest {
     private final BettingEngine engine = new BettingEngine();
 
-    @Tag("integration")
     @ParameterizedTest(name = "{0}: {2} on {1}")
     @CsvSource({
         "BE-PF01-FLOP, FLOP, CHECK, FLOP, ACTIVE",
@@ -64,7 +62,6 @@ class PostflopActionsTest {
         assertEquals(original, PostflopFixtures.snapshot(before));
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-PF03-{0}-{1}: reject CHECK with chips owed")
     @CsvSource({"FLOP,1", "FLOP,20", "TURN,1", "TURN,20", "RIVER,1", "RIVER,20"})
     void checkIsRejectedWhenChipsAreOwed(GamePhase phase, long owed) {
@@ -81,7 +78,6 @@ class PostflopActionsTest {
         assertEquals(original, PostflopFixtures.snapshot(before));
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-PF04-{0}: folding retains an existing current-round commitment")
     @EnumSource(value = GamePhase.class, names = {"FLOP", "TURN", "RIVER"})
     void foldRetainsPreviouslyCommittedChips(GamePhase phase) {
@@ -109,7 +105,6 @@ class PostflopActionsTest {
         assertEquals(original, PostflopFixtures.snapshot(before));
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "BE-PF05-{0}-{1}: reject an out-of-turn action")
     @CsvSource({"FLOP,CHECK", "FLOP,FOLD", "TURN,CHECK", "TURN,FOLD", "RIVER,CHECK", "RIVER,FOLD"})
     void postflopActionsStillRequireTheCorrectTurn(GamePhase phase, ActionType type) {
@@ -122,7 +117,6 @@ class PostflopActionsTest {
         assertEquals(original, PostflopFixtures.snapshot(before));
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-PF06-{0}: final CHECK closes decisions without dealing")
     @EnumSource(value = GamePhase.class, names = {"FLOP", "TURN", "RIVER"})
     void theLastCheckClosesTheRound(GamePhase phase) {
@@ -142,7 +136,6 @@ class PostflopActionsTest {
         assertEquals(6000, after.getTotalChips());
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-PF07-{0}: final FOLD stops for settlement")
     @EnumSource(value = GamePhase.class, names = {"FLOP", "TURN", "RIVER"})
     void oneRemainingParticipantGetsNoFurtherDecisionOrPrematurePayout(GamePhase phase) {
@@ -167,7 +160,6 @@ class PostflopActionsTest {
         assertThrows(IllegalArgumentException.class, () -> engine.advanceStreet(after));
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-PF08: skip folded/all-in/eliminated and already-acted seats")
     void actorSelectionUsesOnlyPendingActivePlayers() {
@@ -193,7 +185,6 @@ class PostflopActionsTest {
         assertEquals(6000, afterLast.getTotalChips());
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-PF09-{0}: reject actions after the round closes")
     @EnumSource(value = GamePhase.class, names = {"FLOP", "TURN", "RIVER"})
     void aClosedPostflopRoundAcceptsNoMoreActions(GamePhase phase) {
@@ -207,7 +198,6 @@ class PostflopActionsTest {
         assertEquals(original, PostflopFixtures.snapshot(before));
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("BE-PF10: an unknown postflop player cannot act")
     void anUnknownPlayerCannotAct() {
@@ -219,7 +209,6 @@ class PostflopActionsTest {
         assertEquals(original, PostflopFixtures.snapshot(before));
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-PC01-{0}: final preflop aggressor declines an eligible c-bet")
     @EnumSource(value = ActionType.class, names = {"CHECK", "FOLD"})
     void anEligibleAggressorGetsExplicitOpeningOpportunityContext(ActionType type) {
@@ -232,7 +221,6 @@ class PostflopActionsTest {
         assertTrue(result.getState().getBettingHistory().getFlopCBetAmount().isEmpty());
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-PC02: another player's preflop aggression creates no opening opportunity")
     void anotherPlayerIsNotTheContinuationBettor() {
@@ -241,7 +229,6 @@ class PostflopActionsTest {
         assertContext(act(before, 1, ActionType.CHECK), false, false);
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-PC03: missing betting rights prevents c-bet opportunity")
     void anAggressorWithoutBettingRightsCannotOpen() {
@@ -252,7 +239,6 @@ class PostflopActionsTest {
         assertContext(act(before, 1, ActionType.CHECK), false, false);
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-PC04: fold to a recorded actual flop continuation bet")
     void foldFacingAnActualCBetCarriesTheOpportunityAndRetainsHistory() {
@@ -266,7 +252,6 @@ class PostflopActionsTest {
         assertEquals(20, result.getState().getBettingHistory().getFlopCBetAmount().orElseThrow());
     }
 
-    @Tag("integration")
     @Test
     void anAlreadyMatchedContributionCarriesNoFacedContinuationBetContext() {
         FoundationFixtures.Fixture fixture = facingBet(GamePhase.FLOP, 20);
@@ -279,7 +264,6 @@ class PostflopActionsTest {
         assertEquals(before.getPot(), checked.getState().getPot());
     }
 
-    @Tag("unit")
     @Test
     void callAmountRejectsAMatchedPlayerBeforeConstructingAnAcceptedAction() {
         FoundationFixtures.Fixture fixture = facingBet(GamePhase.FLOP, 20);
@@ -292,7 +276,6 @@ class PostflopActionsTest {
                         ActionType.CALL)));
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-PC05: an ordinary opening bet is not inferred to be a c-bet")
     void anUnrecordedOpeningBetCreatesNoFacedCBetContext() {
@@ -301,7 +284,6 @@ class PostflopActionsTest {
         assertContext(act(before, 1, ActionType.FOLD), false, false);
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-PC06: folding to a raise after a c-bet is not folding to the original c-bet")
     void anInterveningRaiseIsNotTheOriginalContinuationBet() {
@@ -313,7 +295,6 @@ class PostflopActionsTest {
         assertContext(act(before, 1, ActionType.FOLD), false, false);
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-PC07: facing another opening bet prevents the aggressor's opening opportunity")
     void anAggressorFacingAnotherOpeningBetCannotCBet() {
@@ -322,7 +303,6 @@ class PostflopActionsTest {
         assertContext(act(before, 1, ActionType.FOLD), false, false);
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-PC08-{0}: a historical flop c-bet creates no later-street opportunity")
     @EnumSource(value = GamePhase.class, names = {"TURN", "RIVER"})
     void aPastCBetIsNotACurrentTurnOrRiverCBet(GamePhase phase) {
@@ -331,7 +311,6 @@ class PostflopActionsTest {
         assertContext(act(before, 1, ActionType.FOLD), false, false);
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "BE-PF11-{0}-{1}: reject an invalid postflop action kind")
     @CsvSource({"FLOP,CALL", "FLOP,BET", "FLOP,RAISE", "TURN,CALL", "TURN,BET", "TURN,RAISE",
         "RIVER,CALL", "RIVER,BET", "RIVER,RAISE"})

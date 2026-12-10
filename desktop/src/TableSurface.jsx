@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { chipText, FLOP_BOARD_SIZE, RIVER_BOARD_SIZE, seatLabel } from './table-state.mjs';
-import { matchStatisticText, metrics } from './table-copy.mjs';
+import { metrics } from './table-copy.mjs';
+import { localeCatalog } from './locales.mjs';
 
 const ranks = { TWO: '2', THREE: '3', FOUR: '4', FIVE: '5', SIX: '6', SEVEN: '7', EIGHT: '8',
   NINE: '9', TEN: '10', JACK: 'J', QUEEN: 'Q', KING: 'K', ACE: 'A' };
@@ -181,6 +182,7 @@ export function TableSurface({ game, lang, copy, ownerSeat }) {
 
 export function Results({ game, copy, lang }) {
   const [tab, setTab] = useState('result');
+  const { tag } = localeCatalog.get(lang);
   return <section className="rr-results">
     <div className="rr-tabs">
       {['result', 'stats'].map(item => <button type="button" key={item} aria-pressed={item === tab}
@@ -205,9 +207,9 @@ export function Results({ game, copy, lang }) {
           <td>{chipText(result.refunds[id] || '0', lang)}</td>
           <td>{chipText(result.after[id], lang)}</td>
           </> : <>
-          <td>{matchStatisticText('handsPlayed', stats.handsPlayed, lang)}</td>
-          {Object.keys(metrics).map(key => <td key={key}>
-            {matchStatisticText(key, stats.rates[key], lang)}</td>)}</>}</tr>;
+          <td>{stats.handsPlayed}</td>{Object.keys(metrics).map(key => <td key={key}>
+            {key in stats.rates ? stats.rates[key].toLocaleString(tag, { maximumFractionDigits: 1 })
+              + (key === 'af' || key === 'gap' ? '' : '%') : '—'}</td>)}</>}</tr>;
       })}</tbody>
     </table></div>
     {tab === 'result' && <PotBreakdown pots={game.result.pots} players={game.players} copy={copy} lang={lang}/>}

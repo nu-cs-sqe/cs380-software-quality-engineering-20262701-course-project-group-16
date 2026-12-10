@@ -2,11 +2,9 @@ package bot;
 
 import domain.model.*;
 import java.util.*;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class EquityIntegrationTest {
     @Test
     void eiC01KnownNutsWinAgainstFiveOpponents() {

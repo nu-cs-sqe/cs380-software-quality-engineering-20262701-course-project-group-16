@@ -10,7 +10,6 @@ import java.util.Properties;
 import java.util.stream.Stream;
 import java.io.StringReader;
 import java.io.StringWriter;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,7 +19,6 @@ import static domain.model.HandParticipation.NO_FLOP;
 import static domain.model.HandParticipation.SHOWDOWN;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class LifetimeStorageTest {
     @TempDir Path directory;
     private static final String SALT = "AAECAwQFBgcICQoLDA0ODw==";
@@ -162,4 +160,14 @@ class LifetimeStorageTest {
                         .map(counter -> "profile.0.stats." + counter));
     }
 
+    @Test
+    void stC04StoredSnapshotRequiresStatisticsAndRetainsImmutableIdentity() {
+        PlayerProfile identity = new PlayerProfile("id", "Player");
+        PasswordHash hash = new PasswordHash(SALT, HASH);
+        CompletedStatistics stats = new CompletedStatistics();
+        StoredProfile record = new StoredProfile(identity, hash, stats);
+        assertSame(stats, record.getStatistics());
+        assertSame(identity, record.getProfile());
+        assertSame(hash, record.getPasswordHash());
+    }
 }

@@ -73,13 +73,13 @@ final class ReviewCards {
         }
     }
 
-    boolean mayChangeDisclosure(String id, boolean forfeited) {
+    boolean mayChangeDisclosure(String id, Set<String> forfeited) {
         if (bots.contains(id) || !holdings.containsKey(id)) {
             return false;
         }
         Visibility current = holdings.get(id).visibility;
         return current == Visibility.HIDDEN
-                || (current == Visibility.MUCKED && !forfeited);
+                || (current == Visibility.MUCKED && !forfeited.contains(id));
     }
 
     void exposeHiddenBots() {

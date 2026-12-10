@@ -1,12 +1,10 @@
 package bot.learning;
 
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 class TendencyEstimateTest {
     @ParameterizedTest
     @CsvSource({"0,0,0.5,0", "0,1,0.3333333333333333,0.3333333333333333",

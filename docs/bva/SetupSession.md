@@ -1,7 +1,5 @@
 # SetupSession BVA
 
-The historical profile-match suite named below became [FundedLifecycleIntegrationTest](../../src/test/java/application/FundedLifecycleIntegrationTest.java). Its PM cases now use the funded-table lifecycle. The [migration table](README.md#funded-table-only-migration) identifies corresponding lifetime and receipt checks.
-
 The Week 6 played-hand extension is covered in [SessionBetting.md](SessionBetting.md).
 The original setup/privacy cases remain except two retired programmer-null
 inputs; see the reference-contract update in the BVA index.

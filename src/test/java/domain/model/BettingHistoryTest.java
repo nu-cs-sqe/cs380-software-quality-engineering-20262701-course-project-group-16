@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,7 +10,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BettingHistoryTest {
-    @Tag("unit")
     @Test
     @DisplayName("BH-01: a new unraised hand has no aggressor or continuation bet")
     void defaultHistoryIsEmpty() {
@@ -20,7 +18,6 @@ class BettingHistoryTest {
         assertTrue(history.getFlopCBetAmount().isEmpty());
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "BH-02-{0}: explicit aggressor and c-bet amount")
     @ValueSource(longs = {0, 1, 20, Long.MAX_VALUE})
     void explicitHistoryRetainsIdentityAndOptionalAmount(long amount) {
@@ -33,7 +30,6 @@ class BettingHistoryTest {
         }
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("BH-03: explicit absence matches the default")
     void explicitNoAggressorIsAllowedWithoutACBet() {
@@ -42,21 +38,18 @@ class BettingHistoryTest {
         assertTrue(history.getFlopCBetAmount().isEmpty());
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "BH-04: reject blank aggressor [{0}]")
     @ValueSource(strings = {"", " ", "\t"})
     void blankAggressorsAreRejected(String id) {
         assertThrows(IllegalArgumentException.class, () -> new BettingHistory(id, 0));
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "BH-05-{0}: reject a negative c-bet amount")
     @ValueSource(longs = {-1, Long.MIN_VALUE})
     void negativeAmountsAreRejected(long amount) {
         assertThrows(IllegalArgumentException.class, () -> new BettingHistory("p1", amount));
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "BH-06-{0}: an actual c-bet requires a preflop aggressor")
     @ValueSource(longs = {1, 20})
     void aCBetCannotExistWithoutItsAggressor(long amount) {
@@ -64,7 +57,6 @@ class BettingHistoryTest {
                 () -> new BettingHistory(java.util.Optional.empty(), amount));
     }
 
-    @Tag("integration")
     @ParameterizedTest
     @CsvSource({"0, 0, 1, OPENING_RAISE, THREE_BET, true",
         "0, 40, 2, THREE_BET, FOUR_BET, false", "40, 50, 3, FOUR_BET, LATER_RAISE, false"})
@@ -118,17 +110,15 @@ class BettingHistoryTest {
         return new BettingEngine().apply(state, request);
     }
 
-    @Tag("unit")
     @ParameterizedTest
     @ValueSource(longs = {5981, Long.MAX_VALUE})
     void snapshotRejectsMoreRaisesThanAvailableChipsAllow(long count) {
-        GameState played = FoundationFixtures.opening().build();
+        GameState played = raiseToSixty(0, 0).getState();
         BettingHistory history = new BettingHistory("p0", 0, count);
         assertThrows(IllegalArgumentException.class,
                 () -> PostflopFixtures.withHistory(played, history));
     }
 
-    @Tag("unit")
     @ParameterizedTest
     @CsvSource({"p0,-1", "p0,0", "absent,1", "absent,-1"})
     void anExactRaiseCountRequiresConsistentAggressorHistory(String id, long count) {
@@ -137,7 +127,6 @@ class BettingHistoryTest {
                     .filter(value -> !value.equals("absent")), 0, count));
     }
 
-    @Tag("unit")
     @Test
     void emptyExactHistoryAndLegacyHistoryRetainTheirMeaning() {
         assertEquals(0, new BettingHistory(java.util.Optional.empty(), 0,
@@ -145,7 +134,6 @@ class BettingHistoryTest {
         assertEquals(1, new BettingHistory("p0", 20).getPreflopRaiseCount());
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("GS-H01: the original GameState constructor supplies empty history")
     void existingStateConstructorRemainsCompatible() {
@@ -154,7 +142,6 @@ class BettingHistoryTest {
         assertTrue(state.getBettingHistory().getFlopCBetAmount().isEmpty());
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("GS-H03: reject an unknown aggressor")
     void unknownAggressorIsRejected() {
@@ -163,7 +150,6 @@ class BettingHistoryTest {
                 () -> PostflopFixtures.withHistory(before, new BettingHistory("unknown", 0)));
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("GS-H04: setup cannot contain accepted preflop aggression")
     void setupCannotHaveAnAggressor() {
@@ -172,7 +158,6 @@ class BettingHistoryTest {
                 () -> PostflopFixtures.withHistory(before, new BettingHistory("p1", 0)));
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("GS-H05: preflop permits aggression but not a flop c-bet")
     void preflopHistoryCannotAlreadyContainACBet() {
@@ -186,7 +171,6 @@ class BettingHistoryTest {
                 () -> PostflopFixtures.withHistory(before, new BettingHistory("p1", 20)));
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "GS-H06: recorded c-bet 20 with actual flop contribution {0}")
     @CsvSource({"19, false", "20, true", "21, true"})
     void flopHistoryMustBeBackedByCommittedChips(long committed, boolean valid) {
@@ -204,7 +188,6 @@ class BettingHistoryTest {
         }
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("GS-H07: an eliminated seat cannot be a current-hand aggressor")
     void anEliminatedAggressorIsRejectedBeforeCompletion() {
@@ -217,7 +200,6 @@ class BettingHistoryTest {
                 () -> PostflopFixtures.build(fixture, new BettingHistory("p4", 0)));
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("GS-H08: a completed hand retains historical aggression after elimination/payout")
     void completedHistoryCanOutlivePlayerElimination() {
@@ -232,7 +214,6 @@ class BettingHistoryTest {
         assertEquals(20, state.getBettingHistory().getFlopCBetAmount().orElseThrow());
     }
 
-    @Tag("integration")
     @ParameterizedTest(name = "GS-H09: historical c-bet survives advancement from {0}")
     @CsvSource({"FLOP, TURN", "TURN, RIVER", "RIVER, SHOWDOWN"})
     void advancingDoesNotLoseBettingHistory(GamePhase phase, GamePhase expected) {
@@ -254,7 +235,6 @@ class BettingHistoryTest {
         assertEquals(20, before.getBettingHistory().getFlopCBetAmount().orElseThrow());
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "GS-H10-{0}: historic c-bet cannot exceed committed hand chips")
     @CsvSource({"TURN", "RIVER"})
     void historicalCBetRequiresEnoughHandCommitment(GamePhase phase) {

@@ -1,6 +1,5 @@
 package integration;
 
-import org.junit.jupiter.api.Tag;
 import static application.FundedTableFixture.dealtHand;
 
 import application.FundedTableFixture;
@@ -27,7 +26,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class GameInitializerIntegrationTest {
     @Test
     void defaultInitializerStartsADealtMatch() {
@@ -106,7 +104,7 @@ class GameInitializerIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 7})
+    @ValueSource(ints = {Integer.MIN_VALUE, 0, 7, Integer.MAX_VALUE})
     void rejectsInvalidHumanCountBeforeUsingRandomness(int humanCount) {
         Random mustNotBeUsed = new UnusedRandom();
         GameInitializer initializer = new GameInitializer(

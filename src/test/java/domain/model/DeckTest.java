@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,13 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeckTest {
 
-    @Tag("unit")
     @Test
     void newDeckHas52Cards() {
         assertEquals(52, new Deck().remainingCards());
     }
 
-    @Tag("unit")
     @Test
     void newDeckContainsEveryCardOnce() {
         Deck deck = new Deck();
@@ -46,7 +43,6 @@ class DeckTest {
         }
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "{0}: consumed {1}, request {2}")
     @CsvSource({
         "DEAL-V01, 0, 0, 52",
@@ -84,7 +80,6 @@ class DeckTest {
         );
     }
 
-    @Tag("unit")
     @Test
     void dealtHandIsReadOnlyAndIndependent() {
         Deck deck = new Deck();
@@ -97,7 +92,6 @@ class DeckTest {
         assertEquals(0, deck.remainingCards());
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "{0}: consumed {1}, invalid request {2}")
     @MethodSource("invalidDeals")
     void rejectsInvalidDealWithoutChangingState(String caseId, int consumed, int count) {
@@ -125,7 +119,6 @@ class DeckTest {
         return cases.build();
     }
 
-    @Tag("integration")
     @Test
     void shuffleUsesProvidedRandom() {
         List<Card> unshuffled = new Deck().deal(52);
@@ -145,14 +138,12 @@ class DeckTest {
         );
     }
 
-    @Tag("unit")
     @ParameterizedTest(name = "use upper random boundary: {0}")
     @CsvSource({"false", "true"})
     void shuffleUsesBoundaryRandomChoices(boolean useUpperBoundary) {
         Deck deck = new Deck(new BoundaryRandomStub(useUpperBoundary));
         deck.deal(50);
-        List<Card> expected = new ArrayList<>(List.of(
-                new Card(Rank.KING, Suit.SPADES), new Card(Rank.ACE, Suit.SPADES)));
+        List<Card> expected = new ArrayList<>(new Deck().deal(52).subList(50, 52));
         // With two cards, choice 0 swaps them; choice 1 keeps their order.
         if (!useUpperBoundary) {
             Collections.reverse(expected);
@@ -182,11 +173,10 @@ class DeckTest {
         }
     }
 
-    @Tag("unit")
     @ParameterizedTest
     @CsvSource({"0, 52", "1, 51", "12, 40", "51, 1", "52, 0"})
     void shuffleOnlyChangesRemainingCardOrder(int consumed, int remaining) {
-        Deck deck = new Deck(new BoundaryRandomStub(false));
+        Deck deck = new Deck(new Random(7));
         Deck control = new Deck();
         List<Card> dealt = deck.deal(consumed);
         control.deal(consumed);
@@ -202,7 +192,6 @@ class DeckTest {
         );
     }
 
-    @Tag("integration")
     @Test
     void defaultDeckCanBeShuffled() {
         Deck deck = new Deck();

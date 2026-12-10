@@ -3,12 +3,10 @@ package bot.learning;
 import domain.model.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static bot.learning.LearningFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("unit")
 class OpponentModelTest {
     @Test
     void omC01CoordinatesOneOpponentUpdateAndCopiesRegistry() {

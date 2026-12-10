@@ -1,38 +1,45 @@
 package domain.model;
 
-import application.FundedTableFixture;
-import application.GameInitializer;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@Tag("integration")
 class DeckSetupTest {
 
     @Test
     void sixPlayersReceiveTwoUniqueCardsEach() {
-        GameInitializer initializer = new GameInitializer(new GameConfig(),
-                new Random(3), new Random(7));
-        GameState state = FundedTableFixture.dealtHand(initializer, Set.of(0));
+        Deck deck = new Deck(new Random(7));
+        deck.shuffle();
+        List<List<Card>> hands = new ArrayList<>();
+        for (int seat = 0; seat < 6; seat++) {
+            hands.add(new ArrayList<>());
+        }
+        for (int round = 0; round < 2; round++) {
+            for (List<Card> hand : hands) {
+                hand.addAll(deck.deal(1));
+            }
+        }
+
         Set<Card> seen = new HashSet<>();
-        assertEquals(6, state.getPlayerStates().size());
-        for (PlayerState player : state.getPlayerStates()) {
-            assertEquals(2, player.getHoleCards().size());
-            for (Card card : player.getHoleCards()) {
+        for (List<Card> hand : hands) {
+            assertEquals(2, hand.size());
+            for (Card card : hand) {
                 assertTrue(seen.add(card), "A card was dealt to more than one hand");
             }
         }
         assertEquals(12, seen.size());
-        assertEquals(40, state.getRemainingDeck().size());
-        for (Card card : state.getRemainingDeck()) {
+        assertEquals(40, deck.remainingCards());
+        for (Card card : deck.deal(40)) {
             assertTrue(seen.add(card), "A dealt card remained in the deck");
         }
         assertEquals(52, seen.size());
+        assertEquals(0, deck.remainingCards());
     }
 }

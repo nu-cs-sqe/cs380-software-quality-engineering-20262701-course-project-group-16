@@ -6,11 +6,9 @@ import domain.model.GameConfig;
 import domain.model.GamePhase;
 import java.util.OptionalDouble;
 import java.util.Random;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class FullBettingIntegrationTest {
     private static final String PREFLOP_RAISE_PERCENT = "pfr";
     private static final String THREE_BET_PERCENT = "threeBet";

@@ -22,14 +22,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Real initialization, engine, adapter and collectors; captures only observation delivery. */
-@Tag("integration")
 class SessionStatisticsIntegrationTest {
     @Test
     void blindsQueriesAndViewerChangesDoNotRecordActions() {

@@ -1,17 +1,19 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import static org.junit.jupiter.api.Assertions.*;
-import java.util.List;
+import java.util.*;
 import org.junit.jupiter.api.Test;
 
-@Tag("unit")
 class PlayerViewTest {
 
     @Test
     void PV_01() {
-        PlayerState player = seat(1, 10);
-        PlayerView playerView = new PlayerView(player, "p1");
+        FoundationFixtures.Fixture tableFixture = FoundationFixtures.fixture();
+        tableFixture.player(1, 990, PlayerStatus.ACTIVE, 10, 10);
+        tableFixture.betting = new BettingProgress(10, 20, FoundationFixtures.allIds(),
+                FoundationFixtures.allIds());
+        tableFixture.deal();
+        PlayerView playerView = tableFixture.build().viewFor("p1").getPlayers().get(1);
 
         assertEquals("p1", playerView.getId());
         assertEquals(1, playerView.getSeat());
@@ -25,25 +27,22 @@ class PlayerViewTest {
 
     @Test
     void PV_02() {
-        PlayerState player = seat(0, 0);
-        PlayerView playerView = new PlayerView(player, "p0");
+        FoundationFixtures.Fixture tableFixture = FoundationFixtures.fixture();
+        tableFixture.deal();
+        PlayerView playerView = tableFixture.build().viewFor("p0").getPlayers().get(0);
 
         assertThrows(UnsupportedOperationException.class, () -> playerView.getHoleCards().clear());
     }
 
     @Test
     void PV_03() {
-        PlayerState player = seat(5, 0);
-        PlayerView playerView = new PlayerView(player, "p0");
+        FoundationFixtures.Fixture tableFixture = FoundationFixtures.fixture();
+        tableFixture.deal();
+        PlayerView playerView = tableFixture.build().viewFor("p0").getPlayers().get(5);
 
         assertEquals(5, playerView.getSeat());
         assertEquals(1000, playerView.getChipStack());
         assertTrue(playerView.getHoleCards().isEmpty());
     }
 
-    private static PlayerState seat(int number, long contribution) {
-        Player player = new Player("p" + number, number, PlayerType.HUMAN, 1000 - contribution);
-        List<Card> cards = PokerTestCards.cards("AC 2H");
-        return new PlayerState(player, PlayerStatus.ACTIVE, cards, contribution, contribution);
-    }
 }

@@ -43,12 +43,6 @@ final class SessionHand {
         result = Optional.of(resolver.resolve(state, withdrawn));
     }
 
-    HandPayment payment() {
-        Set<String> withdrawn = review.map(ReviewedHand::withdrawnClaims).orElseGet(Set::of);
-        Settlement paid = new PotSettlement().settle(state, withdrawn);
-        return new HandPayment(state, paid, actions());
-    }
-
     void paid(Settlement paid) {
         state = paid.getState();
         review.ifPresent(hand -> hand.paid(paid));

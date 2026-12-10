@@ -1,6 +1,5 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -9,7 +8,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BettingStateBoundaryTest {
-    @Tag("integration")
     @Test
     void unfinishedPositionsRequireTwoDealtSeatsAndTheCorrectBigBlind() {
         FoundationFixtures.Fixture wrongBlind = FoundationFixtures.fixture();
@@ -23,16 +21,15 @@ class BettingStateBoundaryTest {
         assertThrows(IllegalArgumentException.class, lone::build);
     }
 
-    @Tag("unit")
     @ParameterizedTest
     @EnumSource(value = GamePhase.class, names = {"SHOWDOWN", "COMPLETION"})
     void terminalSnapshotsRejectRaiseRightsEvenWithoutAnActor(GamePhase phase) {
-        BettingProgress bets = new BettingProgress(0, 20, Set.of(), Set.of("p0"));
-        assertThrows(IllegalArgumentException.class,
-                () -> new RoundState(phase, java.util.Optional.empty(), bets));
+        FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();
+        fixture.board(phase, 5);
+        fixture.betting = new BettingProgress(0, 20, Set.of(), Set.of("p0"));
+        assertThrows(IllegalArgumentException.class, fixture::build);
     }
 
-    @Tag("integration")
     @Test
     void paidTurnUncontestedSnapshotRetainsFourCommunityCards() {
         FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();
@@ -40,7 +37,6 @@ class BettingStateBoundaryTest {
         assertEquals(4, fixture.build().getCommunityCards().size());
     }
 
-    @Tag("unit")
     @Test
     void completedSnapshotAcceptsTheInclusiveRaiseCountSafetyBound() {
         FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();
@@ -50,7 +46,6 @@ class BettingStateBoundaryTest {
                 .getBettingHistory().getPreflopRaiseCount());
     }
 
-    @Tag("unit")
     @Test
     void laterStreetCanRetainContinuationBetWithExactlyEnoughCommittedChips() {
         FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();
@@ -61,7 +56,6 @@ class BettingStateBoundaryTest {
                 .getBettingHistory().getFlopCBetAmount().orElseThrow());
     }
 
-    @Tag("unit")
     @Test
     void nominalShortBlindCannotSurvivePostflopOrRecordedAggression() {
         FoundationFixtures.Fixture flop = shortBlind(GamePhase.FLOP, PlayerStatus.ALL_IN);

@@ -9,7 +9,7 @@ No session, Swing component or internal GameState is supplied.
 | BC02 | decide | Cancellation before and after estimator | Abort without a random draw or action publication | Implemented, GREEN |
 | BC03 | decide | Estimator failure; random quantile 1 | Propagate failure; no invented fallback action | Implemented, GREEN |
 
-BC02 has separate before-calculation and after-estimation assertions. BC03 has separate estimator-failure and invalid-quantile assertions. The supplied `BotComputer.EquityCalculation` callback is checked by [BotComputerTest](../../src/test/java/application/BotComputerTest.java). Default real computation is covered by the
+Cases map to BotComputerTest. Default real computation is covered by the
 background integration tests.
 
 BotRiverDecision handles exact river decisions. The [exact river BVA](BotPolicy.md#exact-river-decisions) maps the free check and

@@ -1,6 +1,5 @@
 package domain.model;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -36,16 +35,6 @@ public final class BettingProgress {
         this.playersAllowedToRaise = copyIds(raise);
         this.lastDecisionTargets = Map.copyOf(lastDecisionTargets);
         validateDecisionTargets();
-    }
-
-    /** A lone active player facing all-ins owes only the highest live contribution. */
-    static long wagerToMatch(List<PlayerState> players) {
-        boolean loneActive = players.stream().filter(PlayerState::canAct).count() == 1;
-        boolean facingAllIn = players.stream().anyMatch(player ->
-                player.getStatus() == PlayerStatus.ALL_IN);
-        boolean onlyLiveBets = loneActive && facingAllIn;
-        return players.stream().filter(player -> !onlyLiveBets || player.isParticipating())
-                .mapToLong(PlayerState::getRoundContribution).max().orElseThrow();
     }
 
     private void validateWagerAmounts() {

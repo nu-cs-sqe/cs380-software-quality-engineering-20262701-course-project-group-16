@@ -8,11 +8,9 @@ import bot.learning.OpponentBeliefs;
 import bot.policy.BotPersonality;
 import domain.model.*;
 import java.util.*;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Tag("integration")
 class SessionBotIntegrationTest {
     @Test
     void sb01CapturesOnlyFilteredImmutableBotDataAndBoundedWork() {

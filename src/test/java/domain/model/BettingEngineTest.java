@@ -1,18 +1,20 @@
 package domain.model;
 
-import org.junit.jupiter.api.Tag;
-import static domain.model.FoundationFixtures.opening;
+import static application.FundedTableFixture.dealtHand;
+
+import java.util.Set;
+import application.GameInitializer;
+import java.util.Random;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class BettingEngineTest {
-    @Tag("integration")
     @Test
     @DisplayName("BE-CALL01: move the call delta and retain the original snapshot")
     void callMovesOnlyTheChipsOwedAndPreservesTheInput() {
-        GameState before = opening().build();
+        GameState before = initialState();
         ActionRequest request = callFromSeat(before, 3);
 
         GameState after = new BettingEngine().apply(before, request).getState();
@@ -38,11 +40,10 @@ class BettingEngineTest {
         assertEquals(30, before.getPot());
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-CALL02: advance to seat 4 with pot 50 and total chips 6000")
     void callAdvancesTheActorAndConservesAllChips() {
-        GameState before = opening().build();
+        GameState before = initialState();
 
         GameState after = new BettingEngine().apply(before, callFromSeat(before, 3)).getState();
 
@@ -73,11 +74,10 @@ class BettingEngineTest {
         assertEquals(6, before.getBettingProgress().getPlayersToAct().size());
     }
 
-    @Tag("integration")
     @Test
     @DisplayName("BE-CALL03: report actual added chips and authoritative accepted context")
     void callProducesAnAcceptedObservationWithActualChipDelta() {
-        GameState before = opening().build();
+        GameState before = initialState();
 
         BettingResult result = new BettingEngine().apply(before, callFromSeat(before, 3));
         AcceptedAction action = result.getAcceptedAction();
@@ -97,11 +97,10 @@ class BettingEngineTest {
         assertEquals(20, result.getState().getPlayerStates().get(3).getRoundContribution());
     }
 
-    @Tag("unit")
     @Test
     @DisplayName("BE-REJECT01: reject seat 4 while seat 3 owns the turn")
     void outOfTurnCallIsRejectedWithoutChangingTheState() {
-        GameState before = opening().build();
+        GameState before = initialState();
 
         assertThrows(IllegalArgumentException.class,
                 () -> new BettingEngine().apply(before, callFromSeat(before, 4)));
@@ -115,6 +114,16 @@ class BettingEngineTest {
         assertEquals(6, before.getBettingProgress().getPlayersToAct().size());
         assertEquals(2, before.getPlayerStates().get(4).getHoleCards().size());
         assertEquals(40, before.getRemainingDeck().size());
+    }
+
+    private static GameState initialState() {
+        Random dealer = new Random() {
+            @Override public int nextInt(int bound) {
+                return 0;
+            }
+        };
+        return dealtHand(
+                new GameInitializer(new GameConfig(), dealer, new Random(7)), Set.of(0, 1));
     }
 
     private static ActionRequest callFromSeat(GameState state, int seat) {
