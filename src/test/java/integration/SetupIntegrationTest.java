@@ -3,6 +3,9 @@ package integration;
 import domain.model.BettingHistory;
 import domain.model.BoardState;
 import domain.model.HandContext;
+import static application.FundedTableFixture.dealPreparedTable;
+
+import org.junit.jupiter.api.Tag;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameSetup;
@@ -20,31 +23,13 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class SetupIntegrationTest {
     @Test
     void IG_01() {
         GameState setup = setup();
-        Deck deck = new Deck(new Random(7));
-        deck.shuffle();
-        List<List<Card>> hands = new ArrayList<>();
-        for (int seat = 0; seat < 6; seat++) {
-            hands.add(new ArrayList<>());
-        }
-        for (int round = 0; round < 2; round++) {
-            for (int distance = 1; distance <= 6; distance++) {
-                int seat = (setup.getDealerSeat() + distance) % 6;
-                hands.get(seat).addAll(deck.deal(1));
-            }
-        }
-        assertEquals(40, deck.remainingCards());
-        List<PlayerState> players = new ArrayList<>();
-        for (PlayerState before : setup.getPlayerStates()) {
-            players.add(new PlayerState(before.getPlayer(), before.getStatus(),
-                    hands.get(before.getPlayer().getSeat()),
-                    before.getRoundContribution(), before.getHandContribution()));
-        }
-        // Transfer ownership of the remaining order into the immutable engine snapshot.
-        GameState state = preflop(setup, players, deck.deal(40));
+        GameState state = dealPreparedTable(setup, new Random(7));
+        assertEquals(40, state.getRemainingDeck().size());
         Deck reference = new Deck(new Random(7));
         reference.shuffle();
         List<Card> order = reference.deal(52);
@@ -84,14 +69,9 @@ class SetupIntegrationTest {
     @Test
     void IG_02() {
         GameState setup = setup();
-        Deck deck = new Deck(new Random(7));
-        List<PlayerState> players = new ArrayList<>();
-        for (PlayerState before : setup.getPlayerStates()) {
-            players.add(new PlayerState(before.getPlayer(), before.getStatus(), deck.deal(2),
-                    before.getRoundContribution(), before.getHandContribution()));
-        }
-        List<Card> remaining = deck.deal(40);
-        GameState valid = preflop(setup, players, remaining);
+        GameState valid = dealPreparedTable(setup, new Random(7));
+        List<PlayerState> players = new ArrayList<>(valid.getPlayerStates());
+        List<Card> remaining = valid.getRemainingDeck();
         Card first = players.get(0).getHoleCards().get(0);
         Card sameValue = new Card(first.getRank(), first.getSuit());
         assertNotSame(first, sameValue);

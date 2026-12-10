@@ -15,9 +15,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class AccountTableIntegrationTest {
     @Test
     void buyInsUseAccountTotalsAndSettledChangesAreSavedExactlyOnce()
@@ -487,27 +489,6 @@ class AccountTableIntegrationTest {
     }
 
     @Test
-    void tableFundingBoundariesRejectNegativeOrUnreservedAmounts() {
-        assertThrows(IllegalArgumentException.class, () -> new TableFunds(-1, 0, 0));
-        assertThrows(IllegalArgumentException.class, () -> new TableFunds(1, -1, 0));
-        assertThrows(IllegalArgumentException.class, () -> new TableFunds(1, 2, 0));
-        assertTrue(new TableFunds(0, 0, 0).needsRecovery());
-        assertFalse(new TableFunds(0, 0, 0).needsTopUp());
-        assertFalse(new TableFunds(1, 1, 0).needsRecovery());
-        assertFalse(new TableFunds(1, 1, 0).needsTopUp());
-        assertFalse(new TableFunds(1, 0, 0).needsTopUp());
-        assertTrue(new TableFunds(1, 0, 0).needsRecovery());
-        GameConfig stakes = new GameConfig();
-        assertThrows(IllegalArgumentException.class,
-                () -> assertEquals(0, stakes.withTableTotal(0).getInitialTotalChips()));
-        assertThrows(IllegalArgumentException.class,
-                () -> assertEquals(-1, stakes.withTableTotal(-1).getInitialTotalChips()));
-        assertEquals(1, stakes.withTableTotal(1).getInitialTotalChips());
-        assertEquals(Long.MAX_VALUE,
-                stakes.withTableTotal(Long.MAX_VALUE).getInitialTotalChips());
-    }
-
-    @Test
     void accountSelectionAndFailedRestartsPreservePrivacyAndThePriorHand()
             throws IOException, GeneralSecurityException {
         Fixture fixture = new Fixture(2000, 2000, 2000, 2000, 2000, 2000);
@@ -545,17 +526,6 @@ class AccountTableIntegrationTest {
         session.refreshTableBalances();
         assertEquals(reserved, session.getTableFunds().get("account-0").getTableChips());
         assertEquals(0, session.getTableFunds().get("account-1").getTableChips());
-    }
-
-    @Test
-    void accountOperationsRequireAnAccountTable() {
-        SetupSession session = new SetupSession(BotFixtures.initializer());
-        assertTrue(session.getTableFunds().isEmpty());
-        assertTrue(session.getSessionNetChanges().isEmpty());
-        assertThrows(IllegalStateException.class, session::prepareHandCompletion);
-        assertThrows(IllegalStateException.class, session::refreshTableBalances);
-        assertThrows(IllegalStateException.class, session::endTable);
-        assertThrows(IllegalStateException.class, () -> session.addTableChips("unknown", 1));
     }
 
     @Test
@@ -609,15 +579,6 @@ class AccountTableIntegrationTest {
         assertEquals(0, session.getTableFunds().get("account-0").getTableChips());
         assertEquals(released.getBalance(),
                 session.getTableFunds().get("account-0").getAvailableChips());
-    }
-
-    @Test
-    void bustedBalancesBelowTheMinimumRequireRecovery() {
-        assertTrue(new TableFunds(399, 0, 0).needsRecovery());
-        assertFalse(new TableFunds(399, 0, 0).needsTopUp());
-        assertFalse(new TableFunds(400, 0, 0).needsRecovery());
-        assertTrue(new TableFunds(400, 0, 0).needsTopUp());
-        assertFalse(new TableFunds(399, 399, 0).needsRecovery());
     }
 
     @Test

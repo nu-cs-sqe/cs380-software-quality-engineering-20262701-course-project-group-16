@@ -1,11 +1,13 @@
 package bot.policy;
 
 import java.util.OptionalDouble;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class CallValueTest {
     @ParameterizedTest
     @ValueSource(doubles = {-0.000001, 1.000001, Double.NaN,

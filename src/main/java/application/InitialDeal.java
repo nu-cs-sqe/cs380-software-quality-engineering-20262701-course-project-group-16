@@ -1,13 +1,7 @@
 package application;
 
-import domain.model.Card;
-import domain.model.Deck;
-import domain.model.GameConfig;
-import domain.model.GameState;
-import domain.model.PlayerState;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import domain.model.*;
+import java.util.*;
 
 /** Deals a new deck into an initialized table; never owns match setup or player counts. */
 final class InitialDeal {

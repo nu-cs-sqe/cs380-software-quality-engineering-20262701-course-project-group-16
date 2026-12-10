@@ -3,6 +3,7 @@ package integration;
 import domain.model.BettingHistory;
 import domain.model.BoardState;
 import domain.model.HandContext;
+import org.junit.jupiter.api.Tag;
 import static application.FundedTableFixture.dealtHand;
 
 import application.GameInitializer;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /** Exercises the engine boundary; the betting engine will supply the closed SHOWDOWN state. */
+@Tag("integration")
 class ShowdownIntegrationTest {
     @Test
     void initializedDeckAndHandsProduceKnownWinnerWithoutMovingChips() {

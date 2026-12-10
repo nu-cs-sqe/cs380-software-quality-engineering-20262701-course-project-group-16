@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static domain.model.HandParticipation.NO_FLOP;
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("integration")
 class SqliteLedgerCleanupTest {
     private static final String HAND = "cleanup-hand";
     private static final String INSERT = "PreparedStatement.executeUpdate";

@@ -3,12 +3,14 @@ package bot.learning;
 import domain.model.StatsAction.Outcome;
 import domain.model.*;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import static bot.learning.LearningFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class PublicDecisionTest {
     @Test
     void pdC01RetainsExactPublicEventAndPositiveSequence() {

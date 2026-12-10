@@ -1,23 +1,23 @@
 package domain.model;
 
-import static application.FundedTableFixture.dealtHand;
+import org.junit.jupiter.api.Tag;
+import static domain.model.FoundationFixtures.opening;
 
 import java.util.Set;
-import application.GameInitializer;
-import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Engine departure transitions with real initialized state fixtures. */
+/** Engine departure transitions from explicit betting snapshots. */
 class DepartureBettingTest {
     private final BettingEngine engine = new BettingEngine();
 
+    @Tag("integration")
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 2, 4, 5})
     void db01OutOfTurnDeparturePreservesTheActorCardsAndChipOwnership(int seat) {
-        GameState before = opening(new GameConfig());
+        GameState before = opening().build();
         String quitter = before.getPlayers().get(seat).getId();
         BettingResult result = engine.foldDepartingPlayer(before, quitter);
         GameState after = result.getState();
@@ -43,36 +43,40 @@ class DepartureBettingTest {
         assertEquals(6000, after.getTotalChips());
     }
 
+    @Tag("integration")
     @Test
     void db02CurrentDepartureAdvancesToTheNextPendingPlayer() {
-        GameState before = opening(new GameConfig());
+        GameState before = opening().build();
         BettingResult result = engine.foldDepartingPlayer(before,
                 before.getCurrentActorId().orElseThrow());
         assertEquals(4, result.getState().getCurrentActorSeat().orElseThrow());
     }
 
+    @Tag("unit")
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "unknown"})
     void db03UnknownDepartureIsRejected(String player) {
-        GameState before = opening(new GameConfig());
+        GameState before = opening().build();
         assertThrows(IllegalArgumentException.class,
                 () -> engine.foldDepartingPlayer(before, player));
         assertEquals(3, before.getCurrentActorSeat().orElseThrow());
         assertEquals(30, before.getPot());
     }
 
+    @Tag("unit")
     @Test
     void db04AnAllInPlayerCannotBeFoldedByDeparture() {
-        GameState before = opening(new GameConfig(20, 10, 20));
+        GameState before = allInBigBlind();
         assertEquals(PlayerStatus.ALL_IN, before.getPlayerStates().get(2).getStatus());
         assertThrows(IllegalArgumentException.class,
                 () -> engine.foldDepartingPlayer(before, before.getPlayers().get(2).getId()));
         assertEquals(PlayerStatus.ALL_IN, before.getPlayerStates().get(2).getStatus());
     }
 
+    @Tag("integration")
     @Test
     void db05AnAlreadyFoldedPlayerCannotFoldAgain() {
-        GameState before = opening(new GameConfig());
+        GameState before = opening().build();
         String quitter = before.getCurrentActorId().orElseThrow();
         GameState folded = engine.apply(before,
                 new ActionRequest(quitter, ActionType.FOLD)).getState();
@@ -80,16 +84,18 @@ class DepartureBettingTest {
                 () -> engine.foldDepartingPlayer(folded, quitter));
     }
 
+    @Tag("integration")
     @Test
     void db06DepartureRequiresADealtBettingStreet() {
-        GameState setup = new GameSetup().create(Set.of(0, 1, 2, 3, 4, 5));
+        GameState setup = FoundationFixtures.fixture().build();
         assertThrows(UnsupportedOperationException.class,
                 () -> engine.foldDepartingPlayer(setup, setup.getPlayers().get(3).getId()));
     }
 
+    @Tag("integration")
     @Test
     void db07TheLastParticipantCannotFoldAnAlreadyUncontestedHand() {
-        GameState hand = opening(new GameConfig());
+        GameState hand = opening().build();
         for (int index = 0; index < 5; index++) {
             hand = engine.apply(hand, new ActionRequest(
                     hand.getCurrentActorId().orElseThrow(), ActionType.FOLD)).getState();
@@ -100,9 +106,10 @@ class DepartureBettingTest {
                 uncontested, uncontested.getPlayers().get(2).getId()));
     }
 
+    @Tag("integration")
     @Test
     void db08DepartureAfterRoundClosurePreservesExplicitActorAbsence() {
-        GameState hand = opening(new GameConfig());
+        GameState hand = opening().build();
         for (int index = 0; index < 5; index++) {
             hand = engine.apply(hand, new ActionRequest(
                     hand.getCurrentActorId().orElseThrow(), ActionType.CALL)).getState();
@@ -120,9 +127,10 @@ class DepartureBettingTest {
         assertEquals(PlayerStatus.FOLDED, after.getPlayerStates().get(0).getStatus());
     }
 
+    @Tag("integration")
     @Test
     void loneBigBlindOwesNothingWhenTheOnlyRaiserLeaves() {
-        GameState before = opening(new GameConfig());
+        GameState before = opening().build();
         String raiser = before.getCurrentActorId().orElseThrow();
         GameState hand = engine.apply(before, new ActionRequest(raiser, ActionType.RAISE, 80))
                 .getState();
@@ -141,6 +149,59 @@ class DepartureBettingTest {
         assertTrue(after.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
     }
 
+    @Tag("integration")
+    @Test
+    void matchedCallerAdvancesWhenTheHigherRaiserLeavesAnAllInOpponent() {
+        GameState called = engine.apply(allInBigBlind(),
+                new ActionRequest("p3", ActionType.CALL)).getState();
+        GameState raised = engine.apply(called,
+                new ActionRequest("p4", ActionType.RAISE, 100)).getState();
+        GameState before = foldUntilActor(raised, "p3");
+        GameState after = engine.foldDepartingPlayer(before, "p4").getState();
+
+        assertTrue(after.getCurrentActorId().isEmpty());
+        assertEquals(150, after.getPot());
+        GameState flop = engine.advanceStreet(after);
+        assertEquals(GamePhase.FLOP, flop.getPhase());
+        assertTrue(flop.getCurrentActorId().isEmpty());
+        assertEquals(100, flop.getCommittedChips(4));
+        assertEquals(6000, flop.getTotalChips());
+    }
+
+    @Tag("integration")
+    @Test
+    void loneSmallBlindCallsOnlyTheLiveAllInAfterTheHigherRaiserLeaves() {
+        GameState raised = engine.apply(allInBigBlind(),
+                new ActionRequest("p3", ActionType.RAISE, 100)).getState();
+        GameState before = foldUntilActor(raised, "p1");
+        GameState after = engine.foldDepartingPlayer(before, "p3").getState();
+
+        assertEquals(10, engine.getLegalActions(after).getCallCost());
+        BettingResult call = engine.apply(after, new ActionRequest("p1", ActionType.CALL));
+        assertEquals(10, call.getAcceptedAction().getChipsAdded());
+        assertEquals(20, call.getState().getCommittedChips(1));
+        assertEquals(100, call.getState().getCommittedChips(3));
+        assertTrue(call.getState().getCurrentActorId().isEmpty());
+        assertEquals(GamePhase.FLOP, engine.advanceStreet(call.getState()).getPhase());
+    }
+
+    private GameState foldUntilActor(GameState hand, String nextActor) {
+        while (!hand.getCurrentActorId().orElseThrow().equals(nextActor)) {
+            String actor = hand.getCurrentActorId().orElseThrow();
+            hand = engine.apply(hand, new ActionRequest(actor, ActionType.FOLD)).getState();
+        }
+        return hand;
+    }
+
+    private static GameState allInBigBlind() {
+        FoundationFixtures.Fixture fixture = opening();
+        fixture.player(2, 0, PlayerStatus.ALL_IN, 20, 20);
+        fixture.player(0, 1980, PlayerStatus.ACTIVE, 0, 0);
+        Set<String> active = Set.of("p0", "p1", "p3", "p4", "p5");
+        fixture.betting = new BettingProgress(20, 20, active, active);
+        return fixture.build();
+    }
+
     private static void assertPlayerOwnership(GameState before, GameState after) {
         for (int seat = 0; seat < before.getPlayers().size(); seat++) {
             Player original = before.getPlayers().get(seat);
@@ -153,14 +214,4 @@ class DepartureBettingTest {
         }
     }
 
-    private static GameState opening(GameConfig config) {
-        Random dealer = new Random() {
-            private static final long serialVersionUID = 1L;
-            @Override public int nextInt(int bound) {
-                return 0;
-            }
-        };
-        return dealtHand(
-                new GameInitializer(config, dealer, new Random(380)), Set.of(0, 1, 2, 3, 4, 5));
-    }
 }

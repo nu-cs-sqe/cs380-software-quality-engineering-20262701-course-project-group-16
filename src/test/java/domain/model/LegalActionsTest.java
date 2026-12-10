@@ -1,5 +1,6 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class LegalActionsTest {
     private final BettingEngine engine = new BettingEngine();
 
+    @Tag("integration")
     @ParameterizedTest
     @CsvSource({"19, 19, false, false", "20, 20, false, false", "21, 20, true, true",
         "39, 20, true, true", "40, 20, true, false", "41, 20, true, false"})
@@ -40,6 +42,7 @@ class LegalActionsTest {
         assertEquals(before, PostflopFixtures.snapshot(state));
     }
 
+    @Tag("integration")
     @Test
     void openingOptionsAreBetTargetsAndCheckingCostsNothing() {
         GameState state = PostflopFixtures.street(GamePhase.FLOP).build();
@@ -55,6 +58,7 @@ class LegalActionsTest {
         verifyTarget(state, wager, 20, true);
     }
 
+    @Tag("integration")
     @Test
     void closedRaiseRightsAndNonBettingPhasesDoNotAdvertiseWagers() {
         assertEquals(Set.of(ActionType.FOLD, ActionType.CALL),
@@ -63,6 +67,7 @@ class LegalActionsTest {
                 .getActions().isEmpty());
     }
 
+    @Tag("integration")
     @Test
     void unrepresentableFullMinimumStillOffersExactShortAllIn() {
         GameState state = preflop(1000, Long.MAX_VALUE, true);
@@ -71,16 +76,19 @@ class LegalActionsTest {
         assertEquals(1000, wager.getShortAllInTarget().orElseThrow());
         verifyTarget(state, wager, 999, false);
         verifyTarget(state, wager, 1000, true);
+        verifyTarget(state, wager, 1001, false);
     }
 
+    @Tag("unit")
     @Test
     void maximumRepresentableFullTargetIsStillReported() {
-        LegalActions.Wager wager = engine.getLegalActions(preflop(1000, Long.MAX_VALUE - 20, true))
-                .getWager().orElseThrow();
+        LegalActions.Wager wager = new LegalActions.Wager(ActionType.RAISE, 20,
+                Long.MAX_VALUE - 20, 1000);
         assertEquals(Long.MAX_VALUE, wager.getMinimumFullTarget().orElseThrow());
         assertEquals(1000, wager.getShortAllInTarget().orElseThrow());
     }
 
+    @Tag("integration")
     @Test
     void aClosedBettingRoundHasNoOptionsAndZeroPreflopTargetCannotOpenWithBet() {
         FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();

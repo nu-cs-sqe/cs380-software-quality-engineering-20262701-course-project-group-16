@@ -1,5 +1,6 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+@Tag("unit")
 class PlayerProfileTest {
     @ParameterizedTest(name = "{0}: rejects an invalid profile ID")
     @MethodSource("invalidProfileIds")

@@ -1,5 +1,6 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class PotSettlementTest {
     private static final int FIXTURE_BOARD_SIZE = 5;
     private static final int RANKS_PER_SUIT = 13;
@@ -90,7 +92,7 @@ class PotSettlementTest {
     @Test
     void rejectsUnfinishedAndAlreadyCompletedHands() {
         PotSettlement service = new PotSettlement();
-        GameState opening = new GameSetup().create(Set.of(0, 1));
+        GameState opening = FoundationFixtures.fixture().build();
         assertThrows(IllegalStateException.class, () -> service.settle(opening));
         GameState completed = service.settle(table(new long[6], Set.of(0, 1))).getState();
         assertThrows(IllegalStateException.class, () -> service.settle(completed));
@@ -110,7 +112,7 @@ class PotSettlementTest {
     void safeLongTotalIsSplitWithoutOverflow() {
         long starting = Long.MAX_VALUE / 6;
         GameConfig config = new GameConfig(starting, 1, 2);
-        List<Card> cards = new Deck().deal(52);
+        List<Card> cards = List.of(FoundationFixtures.cards());
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
             players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN, 0),
@@ -223,7 +225,7 @@ class PotSettlementTest {
     }
 
     static GameState table(long[] contributions, Set<Integer> live) {
-        List<Card> cards = new Deck().deal(52);
+        List<Card> cards = List.of(FoundationFixtures.cards());
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
             Player player = new Player("p" + seat, seat, PlayerType.HUMAN,

@@ -28,6 +28,7 @@ import java.time.ZonedDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import security.Pbkdf2PasswordHasher;
@@ -35,6 +36,7 @@ import security.Pbkdf2PasswordHasher;
 import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class SqliteHandSettlementTest {
     private static final Instant PAID_AT = Instant.parse("2026-11-19T18:00:00Z");
     @TempDir Path directory;

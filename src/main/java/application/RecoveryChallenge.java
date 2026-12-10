@@ -1,7 +1,6 @@
 package application;
 
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 /** Five distinct questions; translations never participate in scoring. */
 public final class RecoveryChallenge {

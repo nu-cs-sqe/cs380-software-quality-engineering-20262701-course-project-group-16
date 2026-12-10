@@ -3,10 +3,12 @@ package bot.learning;
 import domain.model.BettingStreet;
 import domain.model.ResolvedActionType;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static bot.learning.LearningFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class TransactionalModelTest {
     @Test
     void tm01ReturnsAnIndependentUpdatedModelAndPreservesSequence() {

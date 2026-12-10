@@ -1,14 +1,11 @@
 package application;
 
 import domain.model.StatsAction.Outcome;
-import static application.FundedTableFixture.dealtHand;
-
-import java.util.Set;
 import domain.model.AcceptedAction;
 import domain.model.ResolvedAction;
 import domain.model.StatsAction;
 import domain.model.BettingStreet;
-import domain.model.GameSetup;
+import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.PlayStats;
 import domain.model.Player;
@@ -18,6 +15,7 @@ import domain.model.StatsContext;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -27,6 +25,7 @@ import static domain.model.HandParticipation.FLOP_WITHOUT_SHOWDOWN;
 import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class HandStatisticsTest {
     private static final String HAND = "hand-1";
 
@@ -122,7 +121,7 @@ class HandStatisticsTest {
 
     @Test
     void startsCollectorsForEveryDealtPlayer() {
-        GameState state = dealtHand(new GameInitializer(), Set.of(0, 1));
+        GameState state = FundedTableFixture.sixSeatOpening(GamePhase.PREFLOP);
         Consumer<AcceptedAction> record = new HandStatistics(state);
         for (Player player : state.getPlayers()) {
             String id = player.getId();
@@ -136,7 +135,7 @@ class HandStatisticsTest {
 
     @Test
     void undealtSeatsCannotRecordVoluntaryActions() {
-        GameState state = new GameSetup().create(Set.of(0));
+        GameState state = FundedTableFixture.sixSeatOpening(GamePhase.SETUP);
         Consumer<AcceptedAction> record = new HandStatistics(state);
         assertThrows(IllegalArgumentException.class, () -> record.accept(action(
                 state.getHandId(), state.getPlayers().get(0).getId(),

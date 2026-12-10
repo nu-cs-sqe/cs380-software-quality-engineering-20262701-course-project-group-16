@@ -19,9 +19,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class BotBackgroundIntegrationTest {
     private final AtomicReference<Thread> ownerThread = new AtomicReference<>();
     private final ExecutorService ownerExecutor = Executors.newSingleThreadExecutor(command -> {

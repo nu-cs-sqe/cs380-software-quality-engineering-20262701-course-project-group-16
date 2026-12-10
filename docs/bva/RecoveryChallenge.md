@@ -25,7 +25,7 @@ so recovery is not limited to exactly zero.
 The cap test restores a sub-minimum balance between successful attempts to
 model spending chips in intervening hands. `AccountTableIntegrationTest`
 exercises the paid-table balance update with a fake store.
-`ProfileGamePanelTest` drives the Swing view and repository together.
+The retired Swing checkpoint used `ProfileGamePanelTest`. For the current implementation, [RecoveryQuestionTest](../../src/test/java/application/RecoveryQuestionTest.java) checks the bank and seeded five-question selection. Its scoring case exercises `RecoveryChallenge.score` with the real `RecoveryQuestion.acceptsAnswer` for invalid choices.
 The [Electron tests](../../desktop/e2e/room.test.mjs) use disposable SQLite
 fixtures and separate Java process time zones for the local-date transition.
 
@@ -39,5 +39,5 @@ choice order. Topics come from these existing rule tests:
 | Fold, refunds and side pots | PotLayoutTest.pl02FoldedMoneyStaysInPotsAndFoldedUncalledMoneyIsRefunded; PotSettlementTest.paysEachSidePotOnlyToEligiblePlayersAndReturnsUncalledChips |
 | Ties | PotSettlementTest.splitsTiedPotAndAwardsOddChipClockwiseAfterDealer |
 | Private-card handoff | SessionBettingTest.ordinaryClockwiseHandoffWrapsToSeatZeroAndConcealsCards |
-| Immediate quit and all-in eligibility | QuitIntegrationTest.departingPlayersFoldImmediatelyAndKeepTheirStacksWithoutBeingDealtAgain; QuitIntegrationTest.anAllInDepartureKeepsTheCurrentHandAndItsPayout |
+| Immediate quit and all-in eligibility | QuitIntegrationTest.departingPlayersFoldImmediatelyAndReleaseTheirAccountFunds; QuitIntegrationTest.anAllInDepartureKeepsTheCurrentHandAndItsPayout |
 | Top-up | AccountTableIntegrationTest.topUpsOnlyMoveExistingFundsBetweenHandsAndRejectInvalidAmounts |

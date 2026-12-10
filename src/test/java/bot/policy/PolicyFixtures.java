@@ -17,6 +17,7 @@ final class PolicyFixtures {
         int actor = 3;
         int dealer = 0;
         boolean raiseRights = true;
+        LegalActions options = PolicyLegalFixtures.wager(20, ActionType.RAISE, 20, 20, 1000);
         GamePhase phase = GamePhase.PREFLOP;
         long[] round = {0, 10, 20, 0, 0, 0};
         long[] hand = round.clone();
@@ -29,6 +30,7 @@ final class PolicyFixtures {
 
         Fixture street(GamePhase next) {
             phase = next;
+            options = PolicyLegalFixtures.wager(0, ActionType.BET, 0, 20, 960);
             Arrays.fill(round, 0);
             Arrays.fill(hand, 40);
             Arrays.fill(stacks, 960);
@@ -82,8 +84,9 @@ final class PolicyFixtures {
                     : phase == GamePhase.RIVER ? 5 : 0;
         }
 
-        LegalActions legal() {
-            return new BettingEngine().getLegalActions(state());
+        void closeRaiseRights(long callCost) {
+            raiseRights = false;
+            options = PolicyLegalFixtures.passive(callCost);
         }
 
         PolicyRequest request(double equity) {
@@ -92,9 +95,8 @@ final class PolicyFixtures {
 
         PolicyRequest request(double equity, Map<String, OpponentBeliefs> beliefs) {
             GameState state = state();
-            LegalActions legal = new BettingEngine().getLegalActions(state);
-            return new PolicyRequest(state.viewFor("p" + hero), legal,
-                    new CallValue(equity, state.getPot() + legal.getCallCost(), 0), beliefs);
+            return new PolicyRequest(state.viewFor("p" + hero), options,
+                    new CallValue(equity, state.getPot() + options.getCallCost(), 0), beliefs);
         }
     }
 

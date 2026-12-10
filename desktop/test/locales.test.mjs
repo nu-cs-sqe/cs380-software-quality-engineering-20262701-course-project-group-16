@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { matchStatisticText } from '../src/table-copy.mjs';
 import resources from '../src/locale-resources.json' with { type: 'json' };
 import { createLocaleCatalog, localeCatalog } from '../src/locales.mjs';
 
-test('the configured startup locales expose their native labels and message formats', () => {
+test('integration | the configured startup locales expose their native labels and message formats', () => {
   assert.equal(localeCatalog.get().tag, 'en');
   const english = localeCatalog.get('en');
   const chinese = localeCatalog.get('zh');
@@ -16,7 +17,7 @@ test('the configured startup locales expose their native labels and message form
   assert.equal(chinese.table.card('A', '黑桃'), '黑桃A');
 });
 
-test('a locale added through resources joins the selector and formats its own messages', () => {
+test('integration | a locale added through resources joins the selector and formats its own messages', () => {
   const french = {
     ...resources.locales.en,
     tag: 'fr-FR',
@@ -40,7 +41,7 @@ test('a locale added through resources joins the selector and formats its own me
   assert.equal(catalog.get('unknown').id, resources.defaultLocale);
 });
 
-test('the English template includes every table validation message for new locales', () => {
+test('integration | the English template includes every table validation message for new locales', () => {
   const operations = ['act', 'bot', 'disclose', 'end', 'handoff', 'hide', 'next', 'quit',
     'reveal', 'state', 'switchOwner', 'topup'];
   for (const locale of localeCatalog.available) {
@@ -49,7 +50,7 @@ test('the English template includes every table validation message for new local
   }
 });
 
-test('a translated message cannot reference an argument absent from the default message', () => {
+test('integration | a translated message cannot reference an argument absent from the default message', () => {
   const german = {
     ...resources.locales.en,
     tag: 'de-DE',
@@ -60,7 +61,7 @@ test('a translated message cannot reference an argument absent from the default 
   }), /de.*table\.card.*2/);
 });
 
-test('configured locales must have complete, nonblank, compatible messages', () => {
+test('integration | configured locales must have complete, nonblank, compatible messages', () => {
   const defects = [
     [catalog => { delete catalog.locales.zh.lobby.quizIntro; }, /zh.*lobby.*quizIntro/],
     [catalog => { catalog.locales.zh.lobby.quizIntro = ' '; }, /zh.*quizIntro/],
@@ -76,7 +77,7 @@ test('configured locales must have complete, nonblank, compatible messages', () 
   }
 });
 
-test('catalog rejects unknown defaults, invalid identifiers and ambiguous tags', () => {
+test('integration | catalog rejects unknown defaults, invalid identifiers and ambiguous tags', () => {
   const defects = [
     [catalog => { catalog.defaultLocale = 'fr'; }, /default/],
     [catalog => { catalog.locales['Bad ID'] = catalog.locales.zh; }, /identifier/],
@@ -92,7 +93,7 @@ test('catalog rejects unknown defaults, invalid identifiers and ambiguous tags',
   }
 });
 
-test('locales can select different plural categories and reorder arguments', () => {
+test('integration | locales can select different plural categories and reorder arguments', () => {
   const catalog = structuredClone(resources);
   catalog.defaultLocale = 'fr';
   catalog.locales.fr = {
@@ -121,7 +122,7 @@ test('locales can select different plural categories and reorder arguments', () 
   assert.throws(() => createLocaleCatalog(catalog), /readyCount.*other/);
 });
 
-test('quiz text preserves every original prompt and choice at its numeric ID', () => {
+test('integration | quiz text preserves every original prompt and choice at its numeric ID', () => {
   // These digests were taken from the original Java bundles in question-ID order.
   const expected = {
     en: '807a2b8121ae137db0e6763ddd02dcd86873acbbcb57375482f3be1268d7d0f9',
@@ -136,7 +137,7 @@ test('quiz text preserves every original prompt and choice at its numeric ID', (
   }
 });
 
-test('quiz catalog rejects missing questions and missing, blank or extra choices', () => {
+test('integration | quiz catalog rejects missing questions and missing, blank or extra choices', () => {
   const defects = [
     quiz => { delete quiz.blinds; },
     quiz => { delete quiz.blinds.choices[1]; },
@@ -148,4 +149,19 @@ test('quiz catalog rejects missing questions and missing, blank or extra choices
     change(catalog.locales.zh.quiz);
     assert.throws(() => createLocaleCatalog(catalog), /zh\.quiz\.blinds/);
   }
+});
+
+test('integration | match statistics group the completed-hand count at one thousand', () => {
+  for (const lang of ['en', 'zh']) {
+    assert.equal(matchStatisticText('handsPlayed', 999, lang), '999');
+    assert.equal(matchStatisticText('handsPlayed', 1000, lang), '1,000');
+  }
+});
+
+test('integration | match statistics distinguish percentage points, rates and ratios', () => {
+  assert.equal(matchStatisticText('gap', 12.25, 'zh'), '12.3 个百分点');
+  assert.equal(matchStatisticText('gap', 12.25, 'en'), '12.3 pp');
+  assert.equal(matchStatisticText('pfr', 12.25, 'zh'), '12.3%');
+  assert.equal(matchStatisticText('af', 1.2, 'en'), '1.2');
+  assert.equal(matchStatisticText('gap', undefined, 'zh'), '—');
 });

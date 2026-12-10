@@ -1,5 +1,6 @@
 package integration;
 
+import org.junit.jupiter.api.Tag;
 import application.ProfileService;
 import domain.model.PlayerProfile;
 import domain.model.StoredProfile;
@@ -17,6 +18,7 @@ import security.Pbkdf2PasswordHasher;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class ProfilePersistenceIntegrationTest {
     private static final char[] PASSWORD = "PokerPlayer123".toCharArray();
 

@@ -1,5 +1,6 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -11,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PlayerTest {
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}: rejects invalid player ID")
     @MethodSource("invalidIds")
     void rejectsInvalidIds(String caseId, String id) {
@@ -27,6 +29,7 @@ class PlayerTest {
                 Arguments.of("P-C06", "\u2003"));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}: retains a valid player ID")
     @MethodSource("validIds")
     void retainsValidIds(String caseId, String id) {
@@ -41,6 +44,7 @@ class PlayerTest {
                 Arguments.of("P-C08", " player-2 "));
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: rejects a seat outside the six-seat table")
     @MethodSource("invalidSeats")
     void rejectsInvalidSeats(String caseId, int seat) {
@@ -56,6 +60,7 @@ class PlayerTest {
                 Arguments.of("P-C12", Integer.MAX_VALUE));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}: retains a valid seat")
     @MethodSource("validSeats")
     void retainsValidSeats(String caseId, int seat) {
@@ -72,6 +77,7 @@ class PlayerTest {
                 Arguments.of("P-C16", 5));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}: retains the player type")
     @MethodSource("validPlayerTypes")
     void retainsPlayerTypes(String caseId, PlayerType type) {
@@ -86,6 +92,7 @@ class PlayerTest {
                 Arguments.of("P-C19", PlayerType.BOT));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}: rejects a negative chip stack")
     @MethodSource("invalidChipStacks")
     void rejectsNegativeChipStacks(String caseId, long chipStack) {
@@ -99,6 +106,7 @@ class PlayerTest {
                 Arguments.of("P-C21", -1L));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}: retains a nonnegative chip stack")
     @MethodSource("validChipStacks")
     void retainsValidChipStacks(String caseId, long chipStack) {
