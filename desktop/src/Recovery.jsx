@@ -3,7 +3,7 @@ import { DEFAULT_LOCALE, localeCatalog } from './locales.mjs';
 import './lobby.css';
 
 export default function Recovery({lang = DEFAULT_LOCALE, id, request, onAccount, onClose}) {
-  const { lobby: t, tag } = localeCatalog.get(lang);
+  const { lobby: t, quiz } = localeCatalog.get(lang);
   const [attempt, setAttempt] = useState(0);
   const [challenge, setChallenge] = useState();
   const [answers, setAnswers] = useState({});
@@ -22,11 +22,11 @@ export default function Recovery({lang = DEFAULT_LOCALE, id, request, onAccount,
     let current = true;
     setChallenge(undefined);
     setError('');
-    request('recovery', {id, locale: tag}).then(data => {
+    request('recovery', {id}).then(data => {
       if (current) setChallenge(data);
     }).catch(() => { if (current) setError('recovery'); });
     return () => { current = false; };
-  }, [id, tag, request, attempt, outcome]);
+  }, [id, request, attempt, outcome]);
 
   async function submit(event) {
     event.preventDefault();
@@ -67,10 +67,11 @@ export default function Recovery({lang = DEFAULT_LOCALE, id, request, onAccount,
       <button className="rr-secondary" type="button" onClick={retry}>{outcome === 'WRONG_ANSWERS' ? t.retry : t.newQuiz}</button>
     </div> : challenge ? <form onSubmit={submit}>
       {challenge.questions.map((question, index) => <fieldset key={question.id} disabled={submitting}>
-        <legend>{index + 1}. {question.prompt}</legend>
-        {question.choices.map((choice, option) => <label key={option}>
-          <input type="radio" name={question.id} checked={answers[question.id] === option}
-            onChange={() => setAnswers(old => ({...old, [question.id]:option}))}/>{choice}
+        <legend>{index + 1}. {quiz[question.id].prompt}</legend>
+        {question.choiceIds.map(choiceId => <label key={choiceId}>
+          <input type="radio" name={question.id} value={choiceId} checked={answers[question.id] === choiceId}
+            onChange={() => setAnswers(old => ({...old, [question.id]:choiceId}))}/>
+          {quiz[question.id].choices[choiceId]}
         </label>)}
       </fieldset>)}
       <p className="rr-muted">{t.quizProgress(Object.keys(answers).length, challenge.questions.length)}</p>

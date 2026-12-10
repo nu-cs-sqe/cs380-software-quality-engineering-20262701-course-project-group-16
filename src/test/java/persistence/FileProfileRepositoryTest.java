@@ -42,6 +42,15 @@ class FileProfileRepositoryTest {
     }
 
     @Test
+    void legacyCatalogHasNoChipLedger() throws IOException {
+        FileProfileRepository repository = new FileProfileRepository(temporary);
+        repository.save(List.of(stored("saved", "Original")));
+
+        assertTrue(repository.loadChipHistory("saved").isEmpty());
+        assertEquals("saved", repository.load().get(0).getProfile().getProfileId());
+    }
+
+    @Test
     @DisplayName("FP-C03: Unicode, spaces and property punctuation survive reload")
     void preservesOpaqueIdsAndUnicodeTextAcrossInstances() throws IOException {
         Path directory = temporary.resolve("store");

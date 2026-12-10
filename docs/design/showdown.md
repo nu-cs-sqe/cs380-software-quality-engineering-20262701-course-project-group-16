@@ -1,5 +1,9 @@
 # Hand evaluation and showdown
 
+River Room displays the Java controller's public result, pot payouts, and
+authorized card disclosures. The Swing result-component section records the
+earlier presentation checkpoint.
+
 ## Shared API
 
 Use the existing `HandEvaluator` interface; `PokerHandEvaluator` is its concrete

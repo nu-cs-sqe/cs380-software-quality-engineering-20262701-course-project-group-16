@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import localization.Localizations;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import persistence.SqliteProfileRepository;
@@ -111,19 +110,11 @@ class RecoveryIntegrationTest {
     }
 
     @Test
-    void bankHasTenDistinctLocalizedQuestionsAndValidatesAnswerShape() {
-        Localizations messages = Localizations.load();
+    void bankHasTenDistinctQuestionIdsAndValidatesAnswerShape() {
         assertEquals(10, RecoveryQuestion.BANK.size());
         Set<String> questionIds = new java.util.HashSet<>();
         for (RecoveryQuestion question : RecoveryQuestion.BANK) {
             assertTrue(questionIds.add(question.getId()));
-            String key = "recovery.question." + question.getId();
-            for (String language : messages.languages()) {
-                assertFalse(messages.text(language, key).isBlank());
-                for (int choice = 0; choice < RecoveryQuestion.CHOICES; choice++) {
-                    assertFalse(messages.text(language, key + "." + choice).isBlank());
-                }
-            }
         }
         RecoveryChallenge quiz = new RecoveryChallenge(RecoveryQuestion.BANK.subList(0, 5));
         assertEquals(5, quiz.score(answers(quiz, 0)));

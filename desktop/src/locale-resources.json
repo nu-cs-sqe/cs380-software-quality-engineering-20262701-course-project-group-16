@@ -8,6 +8,88 @@
         "local": "Local table",
         "language": "Language"
       },
+      "quiz": {
+        "blinds": {
+          "prompt": "What are the fixed small and big blinds?",
+          "choices": {
+            "0": "5 and 10",
+            "1": "10 and 20",
+            "2": "20 and 40"
+          }
+        },
+        "fold": {
+          "prompt": "Can a player who folded still win the pot?",
+          "choices": {
+            "0": "Yes, if their cards are best",
+            "1": "Yes, if they posted a blind",
+            "2": "No"
+          }
+        },
+        "private": {
+          "prompt": "Whose private cards should be revealed during a handoff?",
+          "choices": {
+            "0": "Only the selected human player’s",
+            "1": "Every human player’s",
+            "2": "All six players’"
+          }
+        },
+        "board": {
+          "prompt": "How many community cards are dealt on the flop?",
+          "choices": {
+            "0": "Two",
+            "1": "Three",
+            "2": "Five"
+          }
+        },
+        "allIn": {
+          "prompt": "Can an all-in player who leaves still win eligible chips from that hand?",
+          "choices": {
+            "0": "No, their cards are folded immediately",
+            "1": "Only if they return before the river",
+            "2": "Yes, their eligibility is preserved"
+          }
+        },
+        "refund": {
+          "prompt": "What happens to the uncalled excess of a bet?",
+          "choices": {
+            "0": "It is returned to the bettor",
+            "1": "It is split among the callers",
+            "2": "It goes to the winner of the main pot"
+          }
+        },
+        "sidePot": {
+          "prompt": "Can a short all-in win a side pot they did not contribute to?",
+          "choices": {
+            "0": "Yes, if they have the best hand",
+            "1": "No",
+            "2": "Yes, if they are the dealer"
+          }
+        },
+        "tie": {
+          "prompt": "What happens when eligible players tie for the best hand in a pot?",
+          "choices": {
+            "0": "The player with the bigger stack wins",
+            "1": "All chips are refunded",
+            "2": "The tied winners split that pot"
+          }
+        },
+        "quit": {
+          "prompt": "What happens when an active player who is not all-in leaves?",
+          "choices": {
+            "0": "They fold immediately",
+            "1": "They keep their chance to win",
+            "2": "Their bets are refunded"
+          }
+        },
+        "topUp": {
+          "prompt": "Does adding chips to your table stack create new account chips?",
+          "choices": {
+            "0": "Yes, every time",
+            "1": "No, it reserves chips you already own",
+            "2": "Yes, if done between hands"
+          }
+        }
+      },
       "lobby": {
         "physicalSeat": "Seat {0}",
         "yourSeat": "Your seat",
@@ -342,6 +424,88 @@
       "room": {
         "local": "本地牌桌",
         "language": "语言"
+      },
+      "quiz": {
+        "blinds": {
+          "prompt": "固定的小盲注和大盲注各是多少？",
+          "choices": {
+            "0": "5 和 10",
+            "1": "10 和 20",
+            "2": "20 和 40"
+          }
+        },
+        "fold": {
+          "prompt": "已弃牌的玩家还能赢得底池吗？",
+          "choices": {
+            "0": "能，只要牌最好",
+            "1": "能，只要下过盲注",
+            "2": "不能"
+          }
+        },
+        "private": {
+          "prompt": "交接时应显示谁的手牌？",
+          "choices": {
+            "0": "仅显示选中的真人玩家的手牌",
+            "1": "所有真人玩家的手牌",
+            "2": "所有六名玩家的手牌"
+          }
+        },
+        "board": {
+          "prompt": "翻牌圈会发出几张公共牌？",
+          "choices": {
+            "0": "两张",
+            "1": "三张",
+            "2": "五张"
+          }
+        },
+        "allIn": {
+          "prompt": "已全下后离开的玩家还能赢得本手有资格争夺的筹码吗？",
+          "choices": {
+            "0": "不能，离开后立即弃牌",
+            "1": "只有在河牌前回来才可以",
+            "2": "能，获奖资格仍然保留"
+          }
+        },
+        "refund": {
+          "prompt": "下注中无人跟注的超额部分如何处理？",
+          "choices": {
+            "0": "退还给下注者",
+            "1": "由跟注者平分",
+            "2": "发给主底池的赢家"
+          }
+        },
+        "sidePot": {
+          "prompt": "筹码不足而全下的玩家能赢得未参与的边池吗？",
+          "choices": {
+            "0": "能，只要牌最好",
+            "1": "不能",
+            "2": "庄家可以"
+          }
+        },
+        "tie": {
+          "prompt": "有资格争夺同一底池的玩家以最佳牌型打平时，如何分配？",
+          "choices": {
+            "0": "筹码更多的玩家获胜",
+            "1": "退还所有筹码",
+            "2": "打平的赢家平分该底池"
+          }
+        },
+        "quit": {
+          "prompt": "未全下且仍在参与的玩家离开时会怎样？",
+          "choices": {
+            "0": "立即弃牌",
+            "1": "仍可赢得底池",
+            "2": "退还其下注"
+          }
+        },
+        "topUp": {
+          "prompt": "增加桌上筹码会为账号创造新筹码吗？",
+          "choices": {
+            "0": "每次都会",
+            "1": "不会，只预留已有筹码",
+            "2": "在两手之间操作就会"
+          }
+        }
       },
       "lobby": {
         "physicalSeat": "座位 {0}",

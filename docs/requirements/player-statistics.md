@@ -2,7 +2,7 @@
 
 These are the project's statistics conventions. `PlayStats` aggregates the
 completed hands of one player/profile. Profile storage remains future work. The application records pending actions,
-then aggregates only after real settlement. Swing shows immutable completed
+then aggregates only after real settlement. River Room shows immutable completed
 totals, preserved across hands within the same in-memory match.
 
 ## Required results
@@ -160,9 +160,10 @@ to completeHand. Publication follows successful completion for every player, so
 an invalid hand cannot partly change match totals. Comparison alone still does
 not complete statistics. See [completed statistics BVA](../bva/CompletedStatistics.md).
 
-Next hand retains IDs and completed collectors; eliminated seats are not dealt
-in and do not gain hands played. Start Game resets the whole match. There is no
-profile saving or match resumption. VPIP/PFR/WTSD/W$SD reflect actual supported
+Next hand retains IDs and completed collectors for continuing players. Seats
+without cards do not gain hands played. Starting a new table resets session
+statistics. Completed account statistics persist locally, and closing discards
+unfinished play. VPIP/PFR/WTSD/W$SD reflect actual supported
 play. Bet/raise rates reflect accepted actions. Leaving records at most one
 ordinary fold for the current hand and no observations for undealt future
 hands. Rates without a qualifying denominator remain unavailable.

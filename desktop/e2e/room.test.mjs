@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
 import { lobbyLanguage } from '../src/lobby-language.mjs';
+import { localeCatalog } from '../src/locales.mjs';
 import { tableCopy } from '../src/table-copy.mjs';
 import { blurWindow, focusWindow, useNativeWindowFocus } from './window-focus.mjs';
 
@@ -106,6 +107,13 @@ async function signIn(page, id, copy) {
   await form.locator('.rr-balance').waitFor();
 }
 
+async function unlockSeat(page, copy) {
+  const form = page.locator('.rr-account form');
+  await form.getByLabel(copy.password,{exact:true}).fill(password);
+  await button(form,copy.unlock).click();
+  await page.locator('.rr-account .rr-balance').waitFor();
+}
+
 async function lowBalanceAccount(page, data, name, copy) {
   await register(page,name,copy);
   await button(page,copy.leave).click();
@@ -134,10 +142,45 @@ async function answerRecoveryQuiz(page, copy, outcome) {
     const choices = questions.nth(index).getByRole('radio');
     const answer = recoveryAnswers[await choices.first().getAttribute('name')];
     assert.ok(Number.isInteger(answer));
-    await choices.nth(index === 0 ? (answer + 1) % 3 : answer).check();
+    const choiceId = index === 0 ? (answer + 1) % 3 : answer;
+    await choices.and(questions.nth(index).locator(`input[value="${choiceId}"]`)).check();
   }
   await button(quiz,copy.submit).click();
   await quiz.getByText(copy.results[outcome],{exact:true}).waitFor();
+}
+
+async function expectQuizText(page, lang, challenge) {
+  const { lobby, quiz } = localeCatalog.get(lang);
+  const questions = page.getByRole('region', {name:lobby.recovery}).locator('fieldset');
+  for (const [index, {id, choiceIds}] of challenge.questions.entries()) {
+    const question = questions.nth(index);
+    await question.getByText(`${index + 1}. ${quiz[id].prompt}`, {exact:true}).waitFor();
+    const choices = question.getByRole('radio');
+    assert.deepEqual(await choices.evaluateAll(radios => radios.map(radio => Number(radio.value))),
+      choiceIds);
+    for (const choiceId of choiceIds) {
+      const choice = choices.and(question.locator(`input[value="${choiceId}"]`));
+      assert.equal((await choice.locator('..').innerText()).trim(), quiz[id].choices[choiceId]);
+    }
+  }
+}
+
+async function verifyQuizLanguageAndConcealment(page, id, lang) {
+  const readChallenge = () => page.evaluate(id => window.poker.request('recovery', {id}), id);
+  const challenge = await readChallenge();
+  await expectQuizText(page, lang, challenge);
+  await page.locator('.rr-quiz').getByRole('radio').first().check();
+  const other = lang === 'en' ? 'zh' : 'en';
+  await button(page, localeCatalog.get(other).label).click();
+  await page.locator('.rr-quiz').waitFor({state:'detached'});
+  await unlockSeat(page, lobbyLanguage[other]);
+  await button(page, lobbyLanguage[other].recoverLink).click();
+  assert.deepEqual(await readChallenge(), challenge);
+  await expectQuizText(page, other, challenge);
+  assert.equal(await page.locator('.rr-quiz').getByRole('radio', {checked:true}).count(), 0);
+  await button(page, localeCatalog.get(lang).label).click();
+  await unlockSeat(page, lobbyLanguage[lang]);
+  await button(page, lobbyLanguage[lang].recoverLink).click();
 }
 
 async function foldToSettlement(page, copy, lang) {
@@ -174,6 +217,14 @@ async function openSeatFunds(page, name, copy) {
   return dialog;
 }
 
+async function expectFunds(dialog, lang, values) {
+  const labels = lang === 'en'
+    ? ['Table chips', 'Available balance', 'Account balance', 'Session net']
+    : ['桌上筹码', '可用余额', '账户余额', '本场净变化'];
+  assert.deepEqual(await dialog.locator('.rr-funds dt').allTextContents(), labels);
+  assert.deepEqual(await dialog.locator('.rr-funds dd').allTextContents(), values);
+}
+
 async function tableState(page) {
   return page.evaluate(() => window.poker.request('state'));
 }
@@ -192,7 +243,8 @@ for (const language of ['en', 'zh']) {
       await register(page, 'Morgan', copy);
       await page.getByRole('button', {name:new RegExp(copy.slot(2) + '.*' + copy.waiting)}).click();
       await page.locator('[data-position="4"]').click();
-      await register(page, 'Casey', copy);
+      const displayName = '<b>Casey</b>';
+      await register(page, displayName, copy);
       assert.equal((await page.locator('.rr-balance strong').innerText()).trim(),
         '2,000 ' + copy.chips);
       const amount = page.getByLabel(copy.buyIn);
@@ -211,7 +263,10 @@ for (const language of ['en', 'zh']) {
       await page.getByTestId('poker-table').waitFor();
       const game = await tableState(page);
       const player = game.players[4];
-      assert.equal(player.name, 'Casey');
+      assert.equal(player.name, displayName);
+      const seatName = page.getByTestId('seat-4').locator('.rr-seat-text strong');
+      assert.equal(await seatName.textContent(), displayName);
+      assert.equal(await seatName.locator('b').count(), 0);
       assert.equal(game.funds[player.accountId].tableChips, expectedBuyIn);
       assert.equal(game.players.filter(player => player.type === 'BOT').length, 5);
       const visitor = await page.evaluate(async () => {
@@ -245,6 +300,7 @@ for (const lang of ['en','zh']) {
         await button(page,'2').click();
         const id = await lowBalanceAccount(page,data,name,lobby);
         await button(page,lobby.recoverLink).click();
+        await verifyQuizLanguageAndConcealment(page,id,lang);
         await answerRecoveryQuiz(page,lobby,'AWARDED');
         await button(page,lobby.back).click();
         await expectBalance(page,450,lobby);
@@ -262,6 +318,8 @@ for (const lang of ['en','zh']) {
         const paid = (await tableState(page)).funds[id];
         assert.equal(paid.available,'50');
         let dialog = await openSeatFunds(page,name,table);
+        const net = BigInt(paid.balance) - 450n;
+        await expectFunds(dialog,lang,[paid.tableChips,'50',paid.balance,String(net)]);
         await dialog.getByLabel(table.amount).fill('50');
         await button(dialog,table.topup).click();
         await dialog.waitFor({state:'detached'});
@@ -287,6 +345,9 @@ for (const lang of ['en','zh']) {
         await selectLanguage(room.page,lang);
         await signIn(room.page,id,lobby);
         await expectBalance(room.page,paid.balance,lobby);
+        await button(room.page,lobby.statistics).click();
+        const hands = room.page.locator('.rr-metrics dl div').filter({hasText:lobby.hands});
+        assert.equal(await hands.locator('dd').textContent(),'1');
         await button(room.page,lobby.history).click();
         const history = room.page.locator('.rr-history article');
         await history.filter({hasText:lobby.reward}).getByText('+200',{exact:true}).waitFor();

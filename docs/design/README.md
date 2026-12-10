@@ -1,5 +1,27 @@
 # System design
 
+## Supported application
+
+React/Electron provides the graphical interface. Electron starts
+`desktop.DesktopMain` with the staged Java 11 runtime and transports requests
+over private pipes. The Java bridge authenticates accounts and authorizes
+private views. `SetupSession.startSeatedTable` opens the funded roster, and the
+Java model and controller own betting, disclosure, settlement, and persistence.
+The renderer displays Java projections, translates content, and formats exact
+chip strings and timestamps. Electron also enforces native focus for private
+operations. See [desktop localization](localization.md).
+
+The renderer schedules requests for bot turns and automatic settlement, and
+offers retry controls. Instructor confirmation is pending on whether those
+triggers satisfy the course's Java-controller boundary and whether per-hand
+wins in the funded table satisfy the win-condition criterion.
+
+The sections below preserve the design history, including Swing checkpoints.
+The retained worker/controller, asynchronous settlement, and legacy modes
+continue to have Java regression tests. The Electron bot path calls
+`BotComputer` in the Java child process with 512 trials and an interruption
+check. It has a different execution path from the historical one-second worker.
+
 ## Hand settlement and continuation
 
 Departed seats keep their stacks and receive no later cards or blinds. An

@@ -48,7 +48,11 @@ tasks.test {
 }
 
 application {
-    mainClass.set("ui.Main")
+    mainClass.set("desktop.DesktopMain")
+}
+
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }
 
 // Shared scope includes betting, settlement, statistics and stable-seat continuation.
@@ -110,7 +114,6 @@ val measuredClasses = listOf(
     "application.SetupView",
     "application.ReviewedHand",
     "application.HandHistory",
-    "localization.Localizations",
     "bot.EquityPot",
     "bot.EquityRequest",
     "bot.EquityEstimate",
@@ -221,7 +224,7 @@ pitest {
     targetTests.set(setOf(
         "domain.model.*Test", "application.*Test", "integration.*Test",
         "persistence.*Test", "security.*Test",
-        "localization.LocalizationsTest", "bot.*Test", "bot.learning.*Test", "bot.policy.*Test"
+        "bot.*Test", "bot.learning.*Test", "bot.policy.*Test"
     ))
     threads.set(2)
     mutators.set(setOf("DEFAULTS"))

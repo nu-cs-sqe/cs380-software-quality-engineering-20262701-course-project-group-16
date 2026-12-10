@@ -369,23 +369,27 @@ class DesktopBridgeIntegrationTest {
     }
 
     @Test
-    void translatedRecoveryPersistsSingleReward() throws SQLException {
+    void recoveryProjectsOrderedIdentifiersAndPersistsSingleReward() throws SQLException {
         String id = register("Short Stack").get("id").getAsString();
         setBalance(id, 0);
-        JsonObject quiz = ok("recovery", "id", id, "locale", "en");
-        JsonObject chinese = ok("recovery", "id", id, "locale", "zh");
+        reject("recovery", "id", "unknown");
+        JsonObject quiz = ok("recovery", "id", id);
+        JsonObject repeated = ok("recovery", "id", id);
         String challenge = quiz.get("challengeId").getAsString();
-        assertEquals(challenge, chinese.get("challengeId").getAsString());
-        assertNotEquals(quiz.getAsJsonArray("questions").get(0).getAsJsonObject().get("prompt"),
-                chinese.getAsJsonArray("questions").get(0).getAsJsonObject().get("prompt"));
+        assertEquals(quiz, repeated);
+        assertEquals(5, quiz.getAsJsonArray("questions").size());
         Map<String, Integer> correct = Map.of("blinds", 1, "fold", 2, "private", 0, "board", 1,
                 "allIn", 2, "refund", 0, "sidePot", 1, "tie", 2, "quit", 0, "topUp", 1);
         List<Integer> answers = new ArrayList<>();
         quiz.getAsJsonArray("questions").forEach(item -> {
             JsonObject question = item.getAsJsonObject();
-            assertEquals(3, question.getAsJsonArray("choices").size());
+            assertEquals(java.util.Set.of("id", "choiceIds"), question.keySet());
+            assertEquals("[0,1,2]", question.getAsJsonArray("choiceIds").toString());
             answers.add(correct.get(question.get("id").getAsString()));
         });
+        String otherId = register("Another Account").get("id").getAsString();
+        ok("recovery", "id", otherId);
+        reject("claim", "id", otherId, "challengeId", challenge, "answers", answers);
         reject("claim", "id", id, "challengeId", "wrong", "answers", answers);
         reject("claim", "id", id, "challengeId", challenge, "answers", List.of(0));
         JsonObject claim = ok("claim", "id", id, "challengeId", challenge, "answers", answers);
@@ -400,7 +404,7 @@ class DesktopBridgeIntegrationTest {
 
     private void verifyClaimAfterReadFailure(String id, Map<String, Integer> correct)
             throws SQLException {
-        JsonObject quiz = ok("recovery", "id", id, "locale", "en");
+        JsonObject quiz = ok("recovery", "id", id);
         String challenge = quiz.get("challengeId").getAsString();
         List<Integer> answers = new ArrayList<>();
         quiz.getAsJsonArray("questions").forEach(item -> answers.add(

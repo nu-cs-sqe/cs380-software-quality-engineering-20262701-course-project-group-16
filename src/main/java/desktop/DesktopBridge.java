@@ -86,7 +86,7 @@ final class DesktopBridge {
             case "logout":
                 return logout(request.text("id"));
             case "recovery":
-                return recovery.begin(accounts.require(request.text("id")), request.text("locale"));
+                return recovery.begin(accounts.require(request.text("id")));
             case "claim":
                 return claim(request);
             case "lobby":

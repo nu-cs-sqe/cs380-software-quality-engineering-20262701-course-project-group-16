@@ -378,11 +378,12 @@ restart while preserving the prior hand and hiding cards. The three-argument
 entry point keeps a 1,000-chip default when affordable; 400–999 balances use their
 remaining amount. There is no fixed upper buy-in cap.
 
-The desktop reads current balances on its profile worker, resolves blank
-choices to the account default, then passes one amount per selected account
-to `startTableWithLoadedBalances` on the Swing thread. The roster keeps choices
-by account ID when changing the selected player or language. Chip history
-shows current table reservations and session gains alongside saved changes.
+The Electron lobby uses Java's buy-in quote to resolve blank choices to the
+account default. `DesktopLobby` validates submitted physical seats and buy-ins,
+and `DesktopTable` calls `startSeatedTable`, which loads current saved balances.
+The roster keeps choices by account ID when changing the selected player or
+language. Chip history shows saved changes, and the table funding view shows
+current reservations and session gains.
 
 `BuyInLimits.MINIMUM`/`DEFAULT` expose the policy values. `TableFunds` supplies
 `getMinimumTopUp()` and `getMaximumTopUp()` for between-hand controls. The maximum

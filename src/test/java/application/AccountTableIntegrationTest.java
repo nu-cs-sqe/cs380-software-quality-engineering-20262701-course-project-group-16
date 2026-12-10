@@ -8,6 +8,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -410,6 +411,42 @@ class AccountTableIntegrationTest {
         session.nextHand();
         assertTrue(session.getBotTurn(8).orElseThrow().getRevision() > decisions);
         assertThrows(IllegalStateException.class, () -> session.publishSettlement(prepared));
+    }
+
+    @Test
+    void asynchronousFundedSaveRetriesACommittedHandWithoutPayingAgain()
+            throws IOException, GeneralSecurityException {
+        Fixture fixture = new Fixture(2000);
+        SetupSession session = fixture.start();
+        finish(session);
+        long unpaidPot = session.getView().orElseThrow().getPot();
+        ArrayDeque<Runnable> worker = new ArrayDeque<>();
+        ArrayDeque<Runnable> owner = new ArrayDeque<>();
+        List<Boolean> completed = new ArrayList<>();
+
+        fixture.store.failAfter = true;
+        session.settleHand(worker::add, owner::add, completed::add);
+        assertTrue(fixture.store.saved.isEmpty());
+        worker.remove().run();
+        assertEquals(1, fixture.store.saved.size());
+        assertTrue(completed.isEmpty());
+        assertTrue(session.getSettlement().isEmpty());
+        owner.remove().run();
+        assertEquals(List.of(false), completed);
+        assertEquals(unpaidPot, session.getView().orElseThrow().getPot());
+        Map<String, Long> committedBalances = Map.copyOf(fixture.store.balances);
+
+        fixture.store.failAfter = false;
+        session.settleHand(worker::add, owner::add, completed::add);
+        worker.remove().run();
+        assertTrue(session.getSettlement().isEmpty());
+        owner.remove().run();
+
+        assertEquals(List.of(false, true), completed);
+        assertEquals(committedBalances, fixture.store.balances);
+        assertEquals(1, fixture.store.saved.size());
+        assertEquals(0, session.getView().orElseThrow().getPot());
+        assertTrue(session.getSettlement().isPresent());
     }
 
     @Test

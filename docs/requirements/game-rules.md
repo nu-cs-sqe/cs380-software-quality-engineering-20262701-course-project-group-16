@@ -5,41 +5,18 @@ with the match settings below. The intended full game is no-limit Hold'em;
 the current engine support and desktop controls are described separately below.
 All chips are virtual and have no cash value.
 
-## Fixed-stack Swing setup
+## Funded account tables
 
-- Six fixed seats, with 1–6 human players and bots filling the rest. Humans share
-  one computer and explicitly reveal their own cards at each handoff.
-- Each player starts a new match with 1,000 chips: 6,000 chips total. Blinds are
-  fixed at 10/20, with no ante, blind increases or rebuys. These agreed defaults
-  replace the earlier 5/10 proposal. Tests may inject other valid settings.
-- A hand is one deal and its betting rounds. Seats and chip ownership stay
-  fixed during a match. Humans can leave; new players cannot join or replace
-  them. Ordinary folding ends participation in the current hand only.
-- Leaving immediately folds an active human, including an out-of-turn departure.
-  Another pending player keeps their turn while betting remains open. An
-  already-all-in human keeps their current-hand eligibility and payouts. Leaving
-  after folding or after the hand's result creates no additional fold.
-  Departed seats keep their chips and completed statistics, but receive no
-  further cards, blinds or turns.
-- The whole game may be stopped at any time by closing the window. There is no
-  saved unfinished-match feature. Starting again abandons the previous match and
-  starts everyone at the initial stack; it does not resume that match. The desktop
-  Profiles screen creates local password accounts and signs in 1–6 humans before
-  starting. Profile-bound matches retain completed lifetime statistics. Removing
-  an account from the next-match roster leaves the ongoing match unchanged.
-- Stacks carry between settled hands. Zero-chip and departed seats sit out of
-  future deals, and departed stacks stay with their owners. After settlement,
-  Next hand rotates the dealer and deals when at least two funded seats remain.
-
-## Account tables: Week 8 desktop rules
-
-River Room uses funded account tables with persistent chip changes from each
-settled hand.
+The React/Electron application uses funded account tables with persistent chip
+changes from each settled hand. The Java engine controls dealing, actions,
+settlement, and persistence.
 
 - Each human signs in to a local account. Storage supplies the initial 2,000
   virtual chips. Players choose a buy-in of at least 400, up to their saved
   balance, with no fixed upper cap. The desktop lets each signed-in account
-  choose an amount in the roster and defaults to min(1,000, balance) when blank.
+  choose a physical seat and an amount in the roster. A blank buy-in defaults to
+  min(1,000, balance). English and Simplified Chinese are selectable before the
+  first deal.
 - Six seats remain. Bots fill unused seats. Between paid hands, departed humans
   and busted bots are replaced with separately funded 1,000-chip bots.
 - A new hand requires at least two funded seats, including one human. If all
@@ -60,6 +37,9 @@ settled hand.
   Only uncalled excess is refunded. Departures cannot block settlement.
 - Play continues while the table can fund the next hand. End the table between
   settled hands to release reservations. Closing discards the unfinished hand.
+  The engine determines winners and distributed chips for every completed hand.
+  Whether those per-hand wins satisfy the course rubric’s win-condition criterion
+  for this funded-table format awaits instructor confirmation.
 
 ## Deal and betting order
 
@@ -95,7 +75,7 @@ own last decision reach that increment; players who have not acted keep rights.
 Calling an intermediate increase resets that caller's level. Checking before a
 short opening does not reopen rights until a full cumulative bet is faced.
 These follow [Poker TDA rules 45/49](https://www.pokertda.com/view-poker-tda-rules/).
-Swing shows the engine's capped call cost and legal bet or raise targets.
+River Room displays the engine's capped call cost and legal bet or raise targets.
 Enter the round's total contribution target to bet or raise.
 Out-of-turn or invalid actions preserve chips, cards, actor and accepted-action history.
 

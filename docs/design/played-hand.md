@@ -1,5 +1,9 @@
 # Played-hand application flow
 
+The supported interface is River Room in Electron. Its Java controller
+publishes public table snapshots and authorizes a seat's private hand at
+handoff. The Swing descriptions below record the original played-hand flow.
+
 SetupSession extends the existing setup coordinator; it owns the only current
 GameState. Swing receives SetupView snapshots, never the remaining deck or other
 players' hole cards. The view includes the hand ID, phase, public board, stacks,

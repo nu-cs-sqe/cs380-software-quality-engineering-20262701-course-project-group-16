@@ -127,6 +127,30 @@ class QuitIntegrationTest {
     }
 
     @Test
+    void twoRemainingSeatsContinueHeadsUpWithoutReleasingDepartedChips() {
+        SetupSession session = start(6, new GameConfig());
+        finishWithFolds(session);
+        for (int seat = 5; seat >= 2; seat--) {
+            session.quit(id(session, seat));
+        }
+        assertEquals(5, session.getAcceptedActions().size());
+        assertTrue(session.getMatchWinner().isEmpty());
+        assertTrue(session.canStartNextHand());
+
+        session.nextHand();
+        SetupView continued = view(session);
+
+        assertEquals(1, continued.getPositions().getDealerSeat());
+        assertEquals(1, continued.getPositions().getSmallBlindSeat());
+        assertEquals(0, continued.getPositions().getBigBlindSeat());
+        assertEquals(48, continued.getRemainingCardCount());
+        assertTrue(continued.getHoleCards().isEmpty());
+        long stacks = continued.getPlayers().stream().mapToLong(player -> player.getChipStack())
+                .sum();
+        assertEquals(6000, continued.getPot() + stacks);
+    }
+
+    @Test
     void invalidDeparturePreservesTheTurnAndAcceptedActions() {
         SetupSession session = start(1, new GameConfig());
         assertThrows(IllegalArgumentException.class, () -> session.quit("unknown"));
