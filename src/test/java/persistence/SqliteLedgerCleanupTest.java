@@ -40,14 +40,14 @@ class SqliteLedgerCleanupTest {
         SQLException close = new SQLException("statement close failed");
         JdbcTrace trace = new JdbcTrace(Map.of(INSERT, write, CLOSE_STATEMENT, close));
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-            SqliteChipLedger.createTables(connection);
+            new SqliteChipLedger(connection).createTables();
             Connection traced = trace.wrap(Connection.class, connection);
             assertSame(write, assertThrows(SQLException.class,
-                    () -> SqliteChipLedger.recordHand(traced, hand(), Instant.EPOCH)));
+                    () -> new SqliteChipLedger(traced).recordHand(hand(), Instant.EPOCH)));
             assertArrayEquals(new Throwable[] {close}, write.getSuppressed());
             assertEquals(List.of(INSERT, CLOSE_STATEMENT), trace.events);
-            assertTrue(SqliteChipLedger.recordHand(connection, hand(), Instant.EPOCH));
-            assertFalse(SqliteChipLedger.recordHand(connection, hand(), Instant.EPOCH));
+            assertTrue(new SqliteChipLedger(connection).recordHand(hand(), Instant.EPOCH));
+            assertFalse(new SqliteChipLedger(connection).recordHand(hand(), Instant.EPOCH));
         }
     }
 
@@ -56,11 +56,11 @@ class SqliteLedgerCleanupTest {
         SQLException close = new SQLException("statement close failed");
         JdbcTrace trace = new JdbcTrace(Map.of(CLOSE_STATEMENT, close));
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-            SqliteChipLedger.createTables(connection);
+            new SqliteChipLedger(connection).createTables();
             connection.setAutoCommit(false);
             Connection traced = trace.wrap(Connection.class, connection);
             assertSame(close, assertThrows(SQLException.class,
-                    () -> SqliteChipLedger.recordHand(traced, hand(), Instant.EPOCH)));
+                    () -> new SqliteChipLedger(traced).recordHand(hand(), Instant.EPOCH)));
             assertEquals(List.of(INSERT, CLOSE_STATEMENT), trace.events);
             connection.rollback();
         }
@@ -75,10 +75,10 @@ class SqliteLedgerCleanupTest {
         JdbcTrace trace = new JdbcTrace(Map.of(
                 READ, read, CLOSE_ROW, closeRow, CLOSE_STATEMENT, closeStatement));
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-            SqliteRecoveryLedger.createTable(connection);
+            new SqliteRecoveryLedger(connection).createTable();
             Connection traced = trace.wrap(Connection.class, connection);
             assertSame(read, assertThrows(SQLException.class,
-                    () -> SqliteRecoveryLedger.wasClaimed(traced, "account", "challenge")));
+                    () -> new SqliteRecoveryLedger(traced).wasClaimed("account", "challenge")));
             assertArrayEquals(new Throwable[] {closeRow, closeStatement}, read.getSuppressed());
             assertEquals(List.of(QUERY, READ, CLOSE_ROW, CLOSE_STATEMENT), trace.events);
         }
@@ -89,10 +89,10 @@ class SqliteLedgerCleanupTest {
         SQLException query = new SQLException("query failed");
         JdbcTrace trace = new JdbcTrace(Map.of(QUERY, query));
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-            SqliteRecoveryLedger.createTable(connection);
+            new SqliteRecoveryLedger(connection).createTable();
             Connection traced = trace.wrap(Connection.class, connection);
             assertSame(query, assertThrows(SQLException.class,
-                    () -> SqliteRecoveryLedger.wasClaimed(traced, "account", "challenge")));
+                    () -> new SqliteRecoveryLedger(traced).wasClaimed("account", "challenge")));
             assertArrayEquals(new Throwable[0], query.getSuppressed());
             assertEquals(List.of(QUERY, CLOSE_STATEMENT), trace.events);
         }

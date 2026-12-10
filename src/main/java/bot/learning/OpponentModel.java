@@ -34,7 +34,7 @@ public final class OpponentModel {
         return result;
     }
 
-    private static void requireRegistration(String match, String observer,
+    private void requireRegistration(String match, String observer,
             Map<String, OpponentBeliefs> initial) {
         requireId(match);
         requireId(observer);
@@ -51,7 +51,7 @@ public final class OpponentModel {
         }
     }
 
-    private static void requireId(String id) {
+    private void requireId(String id) {
         if (id.isBlank()) {
             throw new IllegalArgumentException("Match and participant IDs must be nonblank.");
         }

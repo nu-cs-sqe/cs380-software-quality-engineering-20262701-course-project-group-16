@@ -1,5 +1,8 @@
 package integration;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import static application.FundedTableFixture.dealtHand;
 
 import application.GameInitializer;
@@ -10,6 +13,7 @@ import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.PlayerState;
 import domain.model.Rank;
+import domain.model.RoundState;
 import domain.model.ShowdownResolver;
 import domain.model.ShowdownResult;
 import domain.model.Suit;
@@ -69,9 +73,13 @@ class ShowdownIntegrationTest {
                 .collect(Collectors.toList());
         List<Card> remaining = new ArrayList<>(initial.getRemainingDeck());
         remaining.removeAll(board);
-        return GameState.create(initial.getConfig(), initial.getHandId(), GamePhase.SHOWDOWN,
-                players, initial.getPositions(), java.util.Optional.empty(), board, remaining,
-                new BettingProgress(0, 20, Set.of(), Set.of()));
+        return new GameState(
+                new HandContext(initial.getConfig(), initial.getHandId(), initial.getPositions()),
+                players,
+                new BoardState(board, remaining),
+                new RoundState(GamePhase.SHOWDOWN, java.util.Optional.empty(),
+                        new BettingProgress(0, 20, Set.of(), Set.of())),
+                new BettingHistory());
     }
 
     private static GameInitializer initializer() {

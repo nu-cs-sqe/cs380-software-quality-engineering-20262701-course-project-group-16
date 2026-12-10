@@ -1,19 +1,13 @@
 package application;
 
-import bot.EquityEstimate;
-import bot.EquityRequest;
-import bot.MonteCarloEquityEstimator;
-import bot.policy.BotPolicy;
-import bot.policy.CallValue;
-import bot.policy.PolicyRequest;
+import bot.*;
+import bot.policy.*;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.CancellationException;
-import java.util.function.BiFunction;
-import java.util.function.BooleanSupplier;
-import java.util.function.DoubleSupplier;
+import java.util.function.*;
 
 /** Calculates one bot action on a worker from the captured turn. */
 public final class BotComputer {
@@ -42,15 +36,14 @@ public final class BotComputer {
     private ActionRequest sampledAction(BotTurn turn, BooleanSupplier cancelled) {
         EquityEstimate equity = estimate.apply(turn.getScenario(), cancelled);
         requireRunning(cancelled);
-        CallValue call = new CallValue(equity.getEquity(),
-                turn.getScenario().getEligiblePotAmount(), turn.getCallRefund());
+        CallValue call = turn.call().valueAt(equity.getEquity());
         PolicyRequest request = new PolicyRequest(turn.getView(), turn.getLegalActions(),
                 call, turn.getBeliefs());
         return new BotPolicy().distribution(request, turn.getPersonality())
                 .sample(random.getAsDouble());
     }
 
-    private static void requireRunning(BooleanSupplier cancelled) {
+    private void requireRunning(BooleanSupplier cancelled) {
         if (cancelled.getAsBoolean()) {
             throw new CancellationException("The bot calculation was cancelled.");
         }

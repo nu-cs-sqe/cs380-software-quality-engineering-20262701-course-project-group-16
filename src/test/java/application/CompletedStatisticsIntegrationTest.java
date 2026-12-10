@@ -1,6 +1,12 @@
 package application;
 
+import domain.model.StatsAction.Outcome;
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import domain.model.AcceptedAction;
+import domain.model.ResolvedAction;
+import domain.model.StatsAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingEngine;
@@ -17,6 +23,7 @@ import domain.model.BettingProgress;
 import domain.model.PotSettlement;
 import domain.model.PreflopRaiseType;
 import domain.model.ResolvedActionType;
+import domain.model.RoundState;
 import domain.model.Settlement;
 import domain.model.StatsContext;
 import java.util.List;
@@ -42,10 +49,12 @@ class CompletedStatisticsIntegrationTest {
         }
         GameState showdown = runout;
         Settlement paid = new PotSettlement().settle(showdown);
-        MatchStatistics before = MatchStatistics.start(showdown);
+        MatchStatistics before = new MatchStatistics(showdown);
         StatsContext context = new StatsContext(PreflopRaiseType.NONE, false, false, false);
+        StatsAction fold = new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.RIVER, ResolvedActionType.FOLD, 0), context);
         AcceptedAction contradictoryFold = new AcceptedAction(showdown.getHandId(), "p1",
-                BettingStreet.RIVER, ResolvedActionType.FOLD, 0, 0, false, context);
+                fold, 0, false);
         List<AcceptedAction> invalid = List.of(check.getAcceptedAction(), contradictoryFold);
 
         assertThrows(IllegalArgumentException.class, () -> {
@@ -126,7 +135,7 @@ class CompletedStatisticsIntegrationTest {
         act(session, ActionType.CHECK);
         Settlement paid = session.settleHand();
 
-        MatchStatistics totals = MatchStatistics.start(beforeFlop);
+        MatchStatistics totals = new MatchStatistics(beforeFlop);
         Supplier<MatchStatistics> completeBeforeFlop =
                 () -> totals.complete(beforeFlop, paid, List.of());
         assertThrows(IllegalArgumentException.class, completeBeforeFlop::get);
@@ -230,9 +239,13 @@ class CompletedStatisticsIntegrationTest {
                 PlayerStatus.ALL_IN, players.get(0).getHoleCards(), 3000, 3000));
         players.set(1, new PlayerState(new Player(second.getId(), 1, second.getType(), 2990),
                 PlayerStatus.ACTIVE, players.get(1).getHoleCards(), 10, 10));
-        return GameState.create(hand.getConfig(), hand.getHandId(), hand.getPhase(), players,
-                hand.getPositions(), Optional.of("p1"), hand.getCommunityCards(),
-                hand.getRemainingDeck(), new BettingProgress(3000, 20, Set.of("p1"), Set.of()));
+        return new GameState(
+                new HandContext(hand.getConfig(), hand.getHandId(), hand.getPositions()),
+                players,
+                new BoardState(hand.getCommunityCards(), hand.getRemainingDeck()),
+                new RoundState(hand.getPhase(), Optional.of("p1"),
+                        new BettingProgress(3000, 20, Set.of("p1"), Set.of())),
+                new BettingHistory());
     }
 
     private static domain.model.GameState headsUpHand() {
@@ -258,11 +271,14 @@ class CompletedStatisticsIntegrationTest {
                     seat < 2 ? 10 : 0));
         }
         // Board after burns is 3C 4C 5C 7C 9C; p0's AC makes the stronger flush.
-        return domain.model.GameState.create(config, "last", GamePhase.PREFLOP, players,
-                new domain.model.HandPositions(0, 0, 1), java.util.Optional.of("p0"), List.of(),
-                    deck,
-                new domain.model.BettingProgress(10, 20, java.util.Set.of("p0"),
-                    java.util.Set.of()));
+        return new GameState(
+                new HandContext(config, "last", new domain.model.HandPositions(0, 0, 1)),
+                players,
+                new BoardState(List.of(), deck),
+                new RoundState(GamePhase.PREFLOP, java.util.Optional.of("p0"),
+                        new domain.model.BettingProgress(10, 20, java.util.Set.of("p0"),
+                                java.util.Set.of())),
+                new BettingHistory());
     }
 
     private static SetupSession session() {

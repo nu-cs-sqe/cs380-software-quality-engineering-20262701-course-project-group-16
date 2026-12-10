@@ -1,5 +1,8 @@
 package integration;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import static application.FundedTableFixture.dealtHand;
 
 import application.GameInitializer;
@@ -14,6 +17,7 @@ import domain.model.GameState;
 import domain.model.Player;
 import domain.model.PlayerState;
 import domain.model.PlayerStatus;
+import domain.model.RoundState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -159,9 +163,12 @@ class StreetAdvancementIntegrationTest {
     private static GameState copyWith(GameState before, List<PlayerState> players,
             java.util.Optional<String> actor,
             BettingProgress progress) {
-        return GameState.create(before.getConfig(), before.getHandId(), before.getPhase(), players,
-                before.getPositions(), actor, before.getCommunityCards(), before.getRemainingDeck(),
-                    progress);
+        return new GameState(
+                new HandContext(before.getConfig(), before.getHandId(), before.getPositions()),
+                players,
+                new BoardState(before.getCommunityCards(), before.getRemainingDeck()),
+                new RoundState(before.getPhase(), actor, progress),
+                new BettingHistory());
     }
 
     private static PlayerState playerWith(PlayerState before, long stack, PlayerStatus status,

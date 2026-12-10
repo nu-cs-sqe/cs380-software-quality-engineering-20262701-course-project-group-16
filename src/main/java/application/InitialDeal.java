@@ -3,7 +3,6 @@ package application;
 import domain.model.Card;
 import domain.model.Deck;
 import domain.model.GameConfig;
-import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.PlayerState;
 import java.util.ArrayList;
@@ -23,13 +22,10 @@ final class InitialDeal {
         deck.shuffle();
         List<List<Card>> hands = dealHoleCards(table, deck);
         List<PlayerState> players = playersWithCards(table, hands);
-        return GameState.create(table.getConfig(), table.getHandId(), GamePhase.PREFLOP,
-                players, table.getPositions(), table.getCurrentActorId(),
-                table.getCommunityCards(), deck.deal(deck.remainingCards()),
-                table.getBettingProgress());
+        return table.afterInitialDeal(players, deck.deal(deck.remainingCards()));
     }
 
-    private static List<List<Card>> dealHoleCards(GameState table, Deck deck) {
+    private List<List<Card>> dealHoleCards(GameState table, Deck deck) {
         int seatCount = table.getConfig().getSeatCount();
         List<List<Card>> hands = emptyHands(seatCount);
         for (int round = 0; round < GameConfig.HOLE_CARDS_PER_PLAYER; round++) {
@@ -38,7 +34,7 @@ final class InitialDeal {
         return hands;
     }
 
-    private static List<List<Card>> emptyHands(int seatCount) {
+    private List<List<Card>> emptyHands(int seatCount) {
         List<List<Card>> hands = new ArrayList<>();
         for (int seat = 0; seat < seatCount; seat++) {
             hands.add(new ArrayList<>());
@@ -46,7 +42,7 @@ final class InitialDeal {
         return hands;
     }
 
-    private static void dealClockwise(GameState table, List<List<Card>> hands, Deck deck) {
+    private void dealClockwise(GameState table, List<List<Card>> hands, Deck deck) {
         for (int distance = 1; distance <= hands.size(); distance++) {
             int seat = (table.getDealerSeat() + distance) % hands.size();
             if (table.getPlayerStates().get(seat).isDealtSeat()) {
@@ -55,7 +51,7 @@ final class InitialDeal {
         }
     }
 
-    private static List<PlayerState> playersWithCards(GameState table, List<List<Card>> hands) {
+    private List<PlayerState> playersWithCards(GameState table, List<List<Card>> hands) {
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState before : table.getPlayerStates()) {
             players.add(new PlayerState(before.getPlayer(), before.getStatus(),

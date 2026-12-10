@@ -78,7 +78,7 @@ public final class DesktopMain {
         }
     }
 
-    private static <T> T awaitOwner(Future<T> command) throws IOException {
+    private <T> T awaitOwner(Future<T> command) throws IOException {
         try {
             return command.get();
         } catch (InterruptedException interrupted) {

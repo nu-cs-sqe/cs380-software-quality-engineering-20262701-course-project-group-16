@@ -1,9 +1,8 @@
 package bot;
 
 import domain.model.Card;
+import domain.model.Deck;
 import domain.model.GameConfig;
-import domain.model.Rank;
-import domain.model.Suit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,23 +12,13 @@ import java.util.function.IntUnaryOperator;
 
 /** Uniform sampling without replacement; instances are confined to one worker. */
 public final class UniformDealSampler implements DealSampler {
-    private static final List<Card> CARDS = standardCards();
+    private static final List<Card> CARDS = List.copyOf(Deck.standardCards());
     private final IntUnaryOperator chooseIndex;
 
     public UniformDealSampler() { this(new Random()::nextInt); }
 
     public UniformDealSampler(IntUnaryOperator chooseIndex) {
         this.chooseIndex = chooseIndex;
-    }
-
-    private static List<Card> standardCards() {
-        List<Card> cards = new ArrayList<>();
-        for (Suit suit : Suit.values()) {
-            for (Rank rank : Rank.values()) {
-                cards.add(new Card(rank, suit));
-            }
-        }
-        return List.copyOf(cards);
     }
 
     @Override
@@ -63,7 +52,7 @@ public final class UniformDealSampler implements DealSampler {
         return unseen.remove(index);
     }
 
-    private static List<Card> holding(List<Card> holes, List<Card> board) {
+    private List<Card> holding(List<Card> holes, List<Card> board) {
         List<Card> holding = new ArrayList<>(holes);
         holding.addAll(board);
         return List.copyOf(holding);

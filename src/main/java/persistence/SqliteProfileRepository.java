@@ -4,6 +4,7 @@ import application.ChipHistoryEntry;
 import application.BuyInLimits;
 import application.HandCompletion;
 import application.ProfileRepository;
+import application.RecoveryClaim;
 import application.RecoveryOutcome;
 import application.RecoveryService;
 import application.RecoveryStore;
@@ -26,8 +27,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
 import java.time.DateTimeException;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -86,7 +85,6 @@ public final class SqliteProfileRepository
         transaction(connection -> insertProfile(connection, profile));
     }
 
-    @Override
     public void save(List<StoredProfile> profiles) throws IOException {
         requireUniqueProfiles(profiles);
         transaction(connection -> writeProfiles(connection, profiles));
@@ -118,9 +116,9 @@ public final class SqliteProfileRepository
     @Override
     public List<ChipHistoryEntry> loadChipHistory(String profileId) throws IOException {
         List<ChipHistoryEntry> entries = queryTransaction(connection -> {
-            List<ChipHistoryEntry> hands = SqliteChipLedger.readHistory(connection, profileId);
+            List<ChipHistoryEntry> hands = new SqliteChipLedger(connection).readHistory(profileId);
             List<ChipHistoryEntry> rewards =
-                    SqliteRecoveryLedger.readHistory(connection, profileId);
+                    new SqliteRecoveryLedger(connection).readHistory(profileId);
             hands.addAll(rewards);
             return hands;
         });
@@ -129,45 +127,39 @@ public final class SqliteProfileRepository
     }
 
     @Override
-    public RecoveryOutcome grantRecovery(String profileId, String challengeId, LocalDate date,
-            Instant timestamp) throws IOException {
-        if (profileId.isBlank() || challengeId.isBlank()) {
-            throw new IllegalArgumentException("Recovery requires an account and challenge ID.");
-        }
-        return queryTransaction(connection ->
-                applyRecovery(connection, profileId, challengeId, date, timestamp));
+    public RecoveryOutcome grantRecovery(RecoveryClaim claim) throws IOException {
+        return queryTransaction(connection -> applyRecovery(connection, claim));
     }
 
-    private RecoveryOutcome applyRecovery(Connection connection, String profileId,
-            String challengeId, LocalDate date, Instant timestamp)
+    private RecoveryOutcome applyRecovery(Connection connection, RecoveryClaim claim)
             throws SQLException, IOException {
-        if (SqliteRecoveryLedger.wasClaimed(connection, profileId, challengeId)) {
+        SqliteRecoveryLedger claims = new SqliteRecoveryLedger(connection);
+        String profileId = claim.getProfileId();
+        if (claims.wasClaimed(profileId, claim.getChallengeId())) {
             return RecoveryOutcome.ALREADY_AWARDED;
         }
         StoredProfile profile = findProfile(connection, profileId);
         if (profile.getChipBalance() >= BuyInLimits.MINIMUM) {
             return RecoveryOutcome.FUNDED;
         }
-        if (SqliteRecoveryLedger.countClaims(connection, profileId, date)
-                >= RecoveryService.DAILY_LIMIT) {
+        if (claims.countClaims(profileId, claim.getDate()) >= RecoveryService.DAILY_LIMIT) {
             return RecoveryOutcome.DAILY_LIMIT;
         }
-        saveRecovery(connection, profile, challengeId, date, timestamp);
+        saveRecovery(connection, profile, claim);
         return RecoveryOutcome.AWARDED;
     }
 
-    private void saveRecovery(Connection connection, StoredProfile profile, String challengeId,
-            LocalDate date, Instant timestamp) throws SQLException, IOException {
+    private void saveRecovery(Connection connection, StoredProfile profile, RecoveryClaim claim)
+            throws SQLException, IOException {
         long balance = profile.getChipBalance() + RecoveryService.REWARD;
         StoredProfile creditedProfile = new StoredProfile(profile.getProfile(),
                 profile.getPasswordHash(), profile.getStatistics(), balance);
 
         writeProfiles(connection, List.of(creditedProfile));
-        SqliteRecoveryLedger.recordClaim(connection, profile.getProfile().getProfileId(),
-                challengeId, date, timestamp, RecoveryService.REWARD, balance);
+        new SqliteRecoveryLedger(connection).recordClaim(claim, RecoveryService.REWARD, balance);
     }
 
-    private static void requireSettlementIdentity(HandCompletion hand) {
+    private void requireSettlementIdentity(HandCompletion hand) {
         if (hand.getHandId().isBlank() || hand.getSessionId().isBlank()) {
             throw new IllegalArgumentException("A hand and session ID are required.");
         }
@@ -178,7 +170,7 @@ public final class SqliteProfileRepository
 
     private void applyHand(Connection connection, HandCompletion hand)
             throws SQLException, IOException {
-        if (!SqliteChipLedger.recordHand(connection, hand, clock.instant())) {
+        if (!new SqliteChipLedger(connection).recordHand(hand, clock.instant())) {
             return;
         }
         for (Map.Entry<String, HandCompletion.AccountChange> entry
@@ -195,11 +187,11 @@ public final class SqliteProfileRepository
         }
         StoredProfile updated = combineHand(before, result);
         writeProfiles(connection, List.of(updated));
-        SqliteChipLedger.recordChange(connection, profileId, handId, result.getNetChange(),
+        new SqliteChipLedger(connection).recordChange(profileId, handId, result.getNetChange(),
                 updated.getChipBalance());
     }
 
-    private static StoredProfile combineHand(StoredProfile before,
+    private StoredProfile combineHand(StoredProfile before,
             HandCompletion.AccountChange result) {
         CompletedStatistics stats = before.getStatistics().addHand(result.getStatistics());
         if (stats == before.getStatistics()) {
@@ -244,7 +236,7 @@ public final class SqliteProfileRepository
         }
     }
 
-    private static void enableForeignKeys(Connection connection) throws SQLException {
+    private void enableForeignKeys(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
             statement.execute(ENABLE_FOREIGN_KEYS);
         }
@@ -257,7 +249,7 @@ public final class SqliteProfileRepository
             return;
         }
         upgradeSettlementSchema(connection, version);
-        SqliteRecoveryLedger.createTable(connection);
+        new SqliteRecoveryLedger(connection).createTable();
         try (Statement schema = connection.createStatement()) {
             schema.executeUpdate(SET_SCHEMA_VERSION);
         }
@@ -269,17 +261,17 @@ public final class SqliteProfileRepository
             return;
         }
         if (version == HISTORY_SCHEMA_VERSION) {
-            SqliteChipLedger.upgradeReceipts(connection);
+            new SqliteChipLedger(connection).upgradeReceipts();
             return;
         }
         if (version != PROFILE_SCHEMA_VERSION) {
             requireUninitializedSchema(version);
             importLegacyCatalog(connection);
         }
-        SqliteChipLedger.createTables(connection);
+        new SqliteChipLedger(connection).createTables();
     }
 
-    private static void requireUninitializedSchema(int version) throws IOException {
+    private void requireUninitializedSchema(int version) throws IOException {
         if (version != UNINITIALIZED_SCHEMA_VERSION) {
             throw new IOException("Unsupported local profile database version: " + version);
         }
@@ -293,7 +285,7 @@ public final class SqliteProfileRepository
         }
     }
 
-    private static int schemaVersion(Connection connection) throws SQLException {
+    private int schemaVersion(Connection connection) throws SQLException {
         try (Statement query = connection.createStatement();
                 ResultSet result = query.executeQuery(READ_SCHEMA_VERSION)) {
             return result.getInt(1);
@@ -370,7 +362,7 @@ public final class SqliteProfileRepository
         return output.toString();
     }
 
-    private static void requireUniqueProfiles(List<StoredProfile> profiles) {
+    private void requireUniqueProfiles(List<StoredProfile> profiles) {
         Set<String> ids = new HashSet<>();
         for (StoredProfile profile : profiles) {
             if (!ids.add(profile.getProfile().getProfileId())) {

@@ -1,5 +1,6 @@
 package domain.model;
 
+import domain.model.StatsAction.Outcome;
 import org.junit.jupiter.api.Test;
 
 import static domain.model.HandParticipation.NO_FLOP;
@@ -13,9 +14,9 @@ class PlayStatsCopyTest {
         original.beginHand("first", true);
         original.completeHand("first", NO_FLOP, 0, 0);
         original.beginHand("second", true);
-        original.recordAction(new StatsAction(true, BettingStreet.PREFLOP,
-                ResolvedActionType.CALL, 20, new StatsContext(PreflopRaiseType.NONE,
-                false, false, false)));
+        original.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.CALL, 20),
+                new StatsContext(PreflopRaiseType.NONE, false, false, false)));
         PlayStats copy = original.copy();
         copy.completeHand("second", NO_FLOP, 0, 0);
         assertEquals(2, copy.getHandsPlayed());
@@ -34,12 +35,15 @@ class PlayStatsCopyTest {
     void rejectsContradictoryCBetContextsInEitherObservationOrder() {
         PlayStats stats = new PlayStats();
         stats.beginHand("context", true);
-        stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.CALL, 5,
+        stats.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.CALL, 5),
                 new StatsContext(PreflopRaiseType.NONE, false, false, true)));
-        assertThrows(IllegalArgumentException.class, () -> stats.recordAction(new StatsAction(true,
-                BettingStreet.FLOP, ResolvedActionType.CHECK, 0,
-                new StatsContext(PreflopRaiseType.NONE, false, true, false))));
-        stats.recordAction(new StatsAction(true, BettingStreet.RIVER, ResolvedActionType.CHECK, 0,
+        StatsAction openingCheck = new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.CHECK, 0),
+                new StatsContext(PreflopRaiseType.NONE, false, true, false));
+        assertThrows(IllegalArgumentException.class, () -> stats.recordAction(openingCheck));
+        stats.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.RIVER, ResolvedActionType.CHECK, 0),
                 new StatsContext(PreflopRaiseType.NONE, false, false, false)));
         stats.completeHand("context", SHOWDOWN, 0, 0);
         assertEquals(0, stats.getFoldToFlopCBetPercent().orElseThrow());

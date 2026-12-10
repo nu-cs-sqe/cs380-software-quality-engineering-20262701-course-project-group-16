@@ -18,7 +18,7 @@ public final class DecisionContext {
         this.inPosition = inPosition;
     }
 
-    private static void requireChoices(Set<ResolvedActionType> choices) {
+    private void requireChoices(Set<ResolvedActionType> choices) {
         if (choices.isEmpty()
                 || choices.stream().anyMatch(action -> action == ResolvedActionType.FORCED_POST)) {
             throw new IllegalArgumentException("A street and legal decision choices are required.");

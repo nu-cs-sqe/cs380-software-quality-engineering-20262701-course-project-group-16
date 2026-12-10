@@ -1,10 +1,7 @@
 package application;
 
-import bot.EquityPot;
-import bot.EquityRequest;
-import domain.model.ActionType;
-import domain.model.GamePhase;
-import domain.model.RiverOutcomeEvaluator;
+import bot.*;
+import domain.model.*;
 import domain.model.RiverOutcomeEvaluator.Outcome;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;

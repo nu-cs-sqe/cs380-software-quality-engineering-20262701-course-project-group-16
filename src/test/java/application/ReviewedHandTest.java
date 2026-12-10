@@ -1,5 +1,8 @@
 package application;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
@@ -20,6 +23,7 @@ import domain.model.PokerHandEvaluator;
 import domain.model.PotSettlement;
 import domain.model.Rank;
 import domain.model.ResolvedActionType;
+import domain.model.RoundState;
 import domain.model.Settlement;
 import domain.model.ShowdownResult;
 import domain.model.Suit;
@@ -104,11 +108,15 @@ class ReviewedHandTest {
         seats.set(5, seat(5, 2990, 10, PlayerStatus.ACTIVE, buttonCards));
         seats.set(1, seat(1, 2980, 20, PlayerStatus.ACTIVE, blindCards));
         Set<String> pending = Set.of("p5", "p1");
-        GameState opening = GameState.create(new GameConfig(), "sparse", GamePhase.PREFLOP,
-                seats, new HandPositions(5, 5, 1), Optional.of("p5"), List.of(), List.of(),
-                new BettingProgress(20, 20, pending, pending));
+        GameState opening = new GameState(
+                new HandContext(new GameConfig(), "sparse", new HandPositions(5, 5, 1)),
+                seats,
+                new BoardState(List.of(), List.of()),
+                new RoundState(GamePhase.PREFLOP, Optional.of("p5"),
+                        new BettingProgress(20, 20, pending, pending)),
+                new BettingHistory());
 
-        ReviewedHand review = new ReviewedHand(opening, false, false);
+        ReviewedHand review = new ReviewedHand(opening, Set.of());
 
         assertEquals(Map.of("p5", "BTN/SB", "p1", "BB"), review.events().get(0).get("positions"));
     }
@@ -129,10 +137,14 @@ class ReviewedHandTest {
         }
         List<Card> runout = List.of(deck.get(6), board.get(0), board.get(1), board.get(2),
                 deck.get(7), board.get(3), deck.get(8), board.get(4));
-        GameState before = GameState.create(new GameConfig(), "split", GamePhase.PREFLOP,
-                seats, new HandPositions(0, 1, 2), Optional.of("p2"), List.of(), runout,
-                new BettingProgress(200, 100, Set.of("p2"), Set.of()));
-        ReviewedHand review = new ReviewedHand(before, false, false);
+        GameState before = new GameState(
+                new HandContext(new GameConfig(), "split", new HandPositions(0, 1, 2)),
+                seats,
+                new BoardState(List.of(), runout),
+                new RoundState(GamePhase.PREFLOP, Optional.of("p2"),
+                        new BettingProgress(200, 100, Set.of("p2"), Set.of())),
+                new BettingHistory());
+        ReviewedHand review = new ReviewedHand(before, Set.of());
         assertTrue(review.shown().isEmpty());
         assertEquals(Map.of("p0", "BTN", "p1", "SB", "p2", "BB"),
                 review.events().get(0).get("positions"));
@@ -142,7 +154,8 @@ class ReviewedHandTest {
         while (finalHand.getPhase() != GamePhase.SHOWDOWN) {
             finalHand = engine.advanceStreet(finalHand);
         }
-        review.accepted(call.getAcceptedAction(), finalHand, true, false);
+        review.accepted(call.getAcceptedAction(), false);
+        review.advance(finalHand, true);
         assertEquals(3, review.shown().size());
         assertFalse(review.immediate());
         assertEquals(Map.of("from", 0, "shown", review.shown()), review.runout());
@@ -164,7 +177,7 @@ class ReviewedHandTest {
                 lastEvent(review).get("refunds"));
         assertEquals(List.of("p0", "p1", "p2"), review.events().get(0).get("dealt"));
 
-        ReviewedHand openedAtShowdown = new ReviewedHand(finalHand, false, false);
+        ReviewedHand openedAtShowdown = new ReviewedHand(finalHand, Set.of());
         assertEquals(review.shown(), openedAtShowdown.shown());
         assertEquals("SHOWDOWN", lastEvent(openedAtShowdown).get("kind"));
         assertTrue(openedAtShowdown.nextToShow().isEmpty());
@@ -478,9 +491,12 @@ class ReviewedHandTest {
         seats.set(2, seat(2, 1, 0, PlayerStatus.FOLDED,
                 pair(Rank.ACE, Suit.CLUBS, Suit.DIAMONDS)));
         GameConfig funded = river.getConfig().withTableTotal(river.getTotalChips() + 1);
-        GameState withFold = GameState.create(funded, river.getHandId(), GamePhase.RIVER,
-                seats, new HandPositions(0, 1, 2), Optional.of("p1"), river.getCommunityCards(),
-                List.of(), river.getBettingProgress());
+        GameState withFold = new GameState(
+                new HandContext(funded, river.getHandId(), new HandPositions(0, 1, 2)),
+                seats,
+                new BoardState(river.getCommunityCards(), List.of()),
+                new RoundState(GamePhase.RIVER, Optional.of("p1"), river.getBettingProgress()),
+                new BettingHistory());
         SetupSession session = FundedTableFixture.at(withFold);
         ReviewedHand review = session.beginReview(false, false);
         actPassively(session);
@@ -662,9 +678,13 @@ class ReviewedHandTest {
                 new Card(Rank.SIX, Suit.DIAMONDS), new Card(Rank.EIGHT, Suit.SPADES),
                 new Card(Rank.JACK, Suit.HEARTS));
         Set<String> pending = Set.of("p0", "p1");
-        return GameState.create(new GameConfig(), "heads-up", GamePhase.RIVER, seats,
-                new HandPositions(0, 0, 1), Optional.of("p1"), board, List.of(),
-                new BettingProgress(0, 20, pending, pending));
+        return new GameState(
+                new HandContext(new GameConfig(), "heads-up", new HandPositions(0, 0, 1)),
+                seats,
+                new BoardState(board, List.of()),
+                new RoundState(GamePhase.RIVER, Optional.of("p1"),
+                        new BettingProgress(0, 20, pending, pending)),
+                new BettingHistory());
     }
 
     private static List<Card> pair(Rank rank, Suit left, Suit right) {

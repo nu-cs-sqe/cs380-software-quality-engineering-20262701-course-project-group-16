@@ -85,7 +85,7 @@ public final class PotLayout {
             layers.set(lowerIndex, new Layer(combinedChips, lower.getEligiblePlayers()));
         }
 
-        private static Set<String> eligibleIds(List<PlayerState> seats) {
+        private Set<String> eligibleIds(List<PlayerState> seats) {
             return seats.stream().filter(PlayerState::isParticipating)
                     .map(player -> player.getPlayer().getId()).collect(Collectors.toSet());
         }

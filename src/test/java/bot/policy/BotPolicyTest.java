@@ -1,5 +1,6 @@
 package bot.policy;
 
+import domain.model.StatsAction.Outcome;
 import bot.learning.*;
 import domain.model.*;
 import java.util.*;
@@ -304,8 +305,9 @@ class BotPolicyTest {
                 : Set.of(ResolvedActionType.BET, ResolvedActionType.CHECK);
         DecisionContext context = new DecisionContext(street, choices, false);
         for (int index = 1; index <= 100; index++) {
-            AcceptedAction action = new AcceptedAction("h" + index, "p1",
-                    street, type, 40, 40, false, stats);
+            StatsAction observed = new StatsAction(Outcome.ACCEPTED,
+                    new ResolvedAction(street, type, 40), stats);
+            AcceptedAction action = new AcceptedAction("h" + index, "p1", observed, 40, false);
             model.observe(new PublicDecision("learn", index, action, context,
                     DecisionOrigin.PLAYER_CHOICE));
         }

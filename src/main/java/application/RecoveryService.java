@@ -1,13 +1,8 @@
 package application;
 
 import java.io.IOException;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Random;
+import java.time.*;
+import java.util.*;
 
 /** Grades one challenge and saves a reward only for an authenticated account. */
 public final class RecoveryService {
@@ -35,13 +30,12 @@ public final class RecoveryService {
     public RecoveryOutcome claim(AuthenticatedProfile profile, RecoveryChallenge challenge,
             List<Integer> answers) throws IOException {
         profiles.requireAccount(profile);
-        if (challenge.score(answers) < RecoveryChallenge.PASS_SCORE) {
+        if (!challenge.passed(answers)) {
             return RecoveryOutcome.WRONG_ANSWERS;
         }
-        Instant now = clock.instant();
         String accountId = profile.getProfile().getProfileId();
-        String challengeId = challenge.getId();
-        LocalDate rewardDate = now.atZone(clock.getZone()).toLocalDate();
-        return store.grantRecovery(accountId, challengeId, rewardDate, now);
+        RecoveryClaim claim = new RecoveryClaim(accountId, challenge.getId(),
+                ZonedDateTime.now(clock));
+        return store.grantRecovery(claim);
     }
 }

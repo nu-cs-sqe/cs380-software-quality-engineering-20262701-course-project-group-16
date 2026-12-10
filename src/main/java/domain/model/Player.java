@@ -10,15 +10,15 @@ public final class Player {
 
     /** The ID is retained verbatim. Table setup enforces uniqueness across players. */
     public Player(String id, int seat, PlayerType type, long chipStack) {
-        requireIdentity(id, seat);
-        requireNonnegativeStack(chipStack);
         this.id = id;
         this.seat = seat;
         this.type = type;
         this.chipStack = chipStack;
+        requireIdentity();
+        requireNonnegativeStack();
     }
 
-    private static void requireIdentity(String id, int seat) {
+    private void requireIdentity() {
         if (id.isBlank()) {
             throw new IllegalArgumentException("Player ID must not be blank.");
         }
@@ -27,13 +27,14 @@ public final class Player {
         }
     }
 
-    private static void requireNonnegativeStack(long chipStack) {
+    private void requireNonnegativeStack() {
         if (chipStack < 0) {
             throw new IllegalArgumentException("Chip stack must not be negative.");
         }
     }
 
-    Player withChipStack(long chips) {
+    /** Returns this player's identity and seat with the supplied stack. */
+    public Player withChipStack(long chips) {
         return new Player(id, seat, type, chips);
     }
 

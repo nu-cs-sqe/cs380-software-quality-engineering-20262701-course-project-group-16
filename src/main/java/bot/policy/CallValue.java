@@ -15,7 +15,7 @@ public final class CallValue {
         this.callRefund = callRefund;
     }
 
-    private static void requireValues(double equity, long pot, long refund) {
+    private void requireValues(double equity, long pot, long refund) {
         if (!Double.isFinite(equity) || equity < 0 || equity > 1 || pot < 0 || refund < 0) {
             throw new IllegalArgumentException("Use finite equity in [0,1] and nonnegative chips.");
         }

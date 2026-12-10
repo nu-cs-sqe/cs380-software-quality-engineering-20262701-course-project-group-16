@@ -914,10 +914,6 @@ class AccountTableIntegrationTest {
             updated.add(profile);
             records = List.copyOf(updated);
         }
-
-        public void save(List<StoredProfile> profiles) {
-            records = List.copyOf(profiles);
-        }
     }
 
     private static final class FixedHasher implements PasswordHasher {

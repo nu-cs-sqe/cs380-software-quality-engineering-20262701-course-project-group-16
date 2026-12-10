@@ -45,11 +45,14 @@ class BotPlayedIntegrationTest {
                     hand == 0 ? List.of() : old.getHoleCards(), seat == 4 ? 100 : 0, hand));
         }
         String hero = players.get(3).getPlayer().getId();
-        GameState raised = GameState.create(new GameConfig(), "side-call", GamePhase.FLOP,
-                players, new HandPositions(0, 3, 4), Optional.of(hero),
-                base.getRemainingDeck().subList(0, 3),
-                base.getRemainingDeck().subList(3, base.getRemainingDeck().size()),
-                new BettingProgress(100, 20, Set.of(hero), Set.of(hero)));
+        GameState raised = new GameState(
+                new HandContext(new GameConfig(), "side-call", new HandPositions(0, 3, 4)),
+                players,
+                new BoardState(base.getRemainingDeck().subList(0, 3),
+                        base.getRemainingDeck().subList(3, base.getRemainingDeck().size())),
+                new RoundState(GamePhase.FLOP, Optional.of(hero),
+                        new BettingProgress(100, 20, Set.of(hero), Set.of(hero))),
+                new BettingHistory());
         SetupSession session = FundedTableFixture.at(raised);
         BotTurn turn = session.getBotTurn(64).orElseThrow();
         assertEquals(10, turn.getLegalActions().getCallCost());

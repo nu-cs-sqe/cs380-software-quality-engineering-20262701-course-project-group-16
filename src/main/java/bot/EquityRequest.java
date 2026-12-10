@@ -39,7 +39,7 @@ public final class EquityRequest {
         eligiblePotAmount = eligible;
     }
 
-    private static long requireHeroEligiblePot(String heroId, List<EquityPot> pots) {
+    private long requireHeroEligiblePot(String heroId, List<EquityPot> pots) {
         long eligible = pots.stream().filter(pot -> pot.getEligiblePlayers().contains(heroId))
                 .mapToLong(EquityPot::getAmount).reduce(0L, Math::addExact);
         if (eligible == 0) {
@@ -48,7 +48,7 @@ public final class EquityRequest {
         return eligible;
     }
 
-    private static void requireBounds(List<Card> holes, List<Card> board,
+    private void requireBounds(List<Card> holes, List<Card> board,
             List<String> opponents, List<EquityPot> pots, int simulations) {
         if (holes.size() != GameConfig.HOLE_CARDS_PER_PLAYER || !hasBettingStreetBoard(board)) {
             throw new IllegalArgumentException("Use two hole cards and a valid Hold'em board.");
@@ -60,18 +60,18 @@ public final class EquityRequest {
         }
     }
 
-    private static boolean hasBettingStreetBoard(List<Card> board) {
+    private boolean hasBettingStreetBoard(List<Card> board) {
         return Set.of(0, GameConfig.FLOP_BOARD_SIZE, GameConfig.TURN_BOARD_SIZE,
                 GameConfig.RIVER_BOARD_SIZE).contains(board.size());
     }
 
-    private static void requireKnownCards(List<Card> holes, List<Card> board) {
+    private void requireKnownCards(List<Card> holes, List<Card> board) {
         Set<Card> known = new HashSet<>();
         addKnown(holes, known);
         addKnown(board, known);
     }
 
-    private static void addKnown(List<Card> cards, Set<Card> known) {
+    private void addKnown(List<Card> cards, Set<Card> known) {
         for (Card card : cards) {
             if (!known.add(card)) {
                 throw new IllegalArgumentException("Known cards must be unique.");
@@ -79,7 +79,7 @@ public final class EquityRequest {
         }
     }
 
-    private static Set<String> requireParticipants(String hero, List<String> opponents) {
+    private Set<String> requireParticipants(String hero, List<String> opponents) {
         Set<String> players = new HashSet<>();
         addParticipant(players, hero);
         for (String opponent : opponents) {
@@ -88,14 +88,14 @@ public final class EquityRequest {
         return players;
     }
 
-    private static void addParticipant(Set<String> players, String id) {
+    private void addParticipant(Set<String> players, String id) {
         requireId(id);
         if (!players.add(id)) {
             throw new IllegalArgumentException("Participant IDs must be unique.");
         }
     }
 
-    private static void requirePots(List<EquityPot> pots, Set<String> players) {
+    private void requirePots(List<EquityPot> pots, Set<String> players) {
         Set<String> ids = new HashSet<>();
         for (EquityPot pot : pots) {
             if (!ids.add(pot.getId())
@@ -105,7 +105,7 @@ public final class EquityRequest {
         }
     }
 
-    private static void requireId(String id) {
+    private void requireId(String id) {
         if (id.isBlank()) {
             throw new IllegalArgumentException("Participant IDs must be nonblank.");
         }

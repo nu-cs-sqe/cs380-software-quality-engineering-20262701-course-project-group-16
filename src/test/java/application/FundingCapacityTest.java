@@ -20,19 +20,19 @@ class FundingCapacityTest {
         assertEquals(Long.MAX_VALUE, TableRoster.totalChips(exact).orElseThrow());
         List<Player> overflow = roster(Long.MAX_VALUE - 4999);
         assertTrue(TableRoster.totalChips(overflow).isEmpty());
-        assertFalse(FundingCapacity.accepts(overflow, Map.of("p0", "account"),
-                Map.of("account", Long.MAX_VALUE)));
-        assertEquals(0, FundingCapacity.maximumAddition(overflow, Map.of("p0", "account"),
-                Map.of("account", Long.MAX_VALUE), "p0"));
+        FundingCapacity capacity = new TableBalances(Map.of("p0", "account"),
+                Map.of("account", Long.MAX_VALUE), Map.of()).capacity(overflow);
+        assertFalse(capacity.acceptsRoster());
+        assertEquals(0, capacity.maximumAddition("p0"));
     }
 
     @Test
     void anUnfundedAccountCannotBuyAnUnpayablePotentialWin() {
         List<Player> roster = roster(0);
-        assertTrue(FundingCapacity.accepts(roster, Map.of("p0", "account"),
-                Map.of("account", Long.MAX_VALUE)));
-        assertEquals(0, FundingCapacity.maximumAddition(roster, Map.of("p0", "account"),
-                Map.of("account", Long.MAX_VALUE), "p0"));
+        FundingCapacity capacity = new TableBalances(Map.of("p0", "account"),
+                Map.of("account", Long.MAX_VALUE), Map.of()).capacity(roster);
+        assertTrue(capacity.acceptsRoster());
+        assertEquals(0, capacity.maximumAddition("p0"));
     }
 
     @Test
@@ -57,7 +57,7 @@ class FundingCapacityTest {
         GameState opening = dealtHand(BotFixtures.initializer(), Set.of(0));
         String player = opening.getPlayers().get(0).getId();
         Map<String, String> accounts = Map.of(player, "account");
-        long botChips = (GameConfig.SEAT_COUNT - 1) * TableRoster.DEFAULT_BUY_IN;
+        long botChips = (GameConfig.SEAT_COUNT - 1) * BuyInLimits.DEFAULT;
         long exact = Long.MAX_VALUE - botChips;
 
         List<Player> exactRoster = TableRoster.opening(opening, accounts, Map.of("account", exact));
@@ -73,8 +73,10 @@ class FundingCapacityTest {
         players.set(2, new Player("p2", 2, PlayerType.BOT, 5000));
         Map<String, String> accounts = Map.of("p0", "first", "p1", "second");
         Map<String, Long> balances = Map.of("first", Long.MAX_VALUE - 12000, "second", 10000L);
-        assertFalse(FundingCapacity.accepts(players, accounts, balances));
-        assertEquals(0, FundingCapacity.maximumAddition(players, accounts, balances, "p1"));
+        TableBalances table = new TableBalances(accounts, balances, Map.of());
+        FundingCapacity capacity = table.capacity(players);
+        assertFalse(capacity.acceptsRoster());
+        assertEquals(0, capacity.maximumAddition("p1"));
     }
 
     private static List<Player> roster(long firstStack) {

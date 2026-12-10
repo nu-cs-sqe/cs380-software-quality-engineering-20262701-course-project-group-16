@@ -4,7 +4,7 @@
 
 Immutable accepted/rejected action observation. Inputs use resolved betting meaning, not an ALL_IN category. Chip additions must match action semantics; street and context must agree. Structurally invalid input is rejected even when accepted=false. Engine legality and opportunity eligibility are authoritative; this type does not reconstruct full betting rules.
 
-Inputs are `(accepted, street, type, chipsAdded, context)`. Invalid-case rows use accepted=true. Context aliases: none=(NONE,false,false,false); open=(OPENING_RAISE,false,false,false); three=(THREE_BET,true,false,false); four=(FOUR_BET,false,false,false); opportunity/threeOpportunity=(NONE,true,false,false); cBet=(NONE,false,true,false); faced=(NONE,false,false,true).
+The original constructor took five arguments: `accepted`, `street`, `type`, `chipsAdded`, and `context`. The current constructor takes an outcome, a resolved action, and a statistics context. The resolved action validates the street, action type, and chips added. Originally the invalid-case rows ran with `accepted=true`. The current test exercises each row with both `ACCEPTED` and `REJECTED`. Context aliases: none=(NONE,false,false,false); open=(OPENING_RAISE,false,false,false); three=(THREE_BET,true,false,false); four=(FOUR_BET,false,false,false); opportunity/threeOpportunity=(NONE,true,false,false); cBet=(NONE,false,true,false); faced=(NONE,false,false,true).
 
 All case IDs appear in StatsActionTest. Valid-value observations also exercise package-private accessors used by PlayStats.
 

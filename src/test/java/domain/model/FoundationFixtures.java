@@ -58,8 +58,12 @@ final class FoundationFixtures {
             }
         }
         GameState build() {
-            return GameState.create(config, hand, phase, players, positions, actor, community, deck,
-                    betting);
+            return new GameState(
+                    new HandContext(config, hand, positions),
+                    players,
+                    new BoardState(community, deck),
+                    new RoundState(phase, actor, betting),
+                    new BettingHistory());
         }
     }
     static Fixture fixture() {

@@ -57,7 +57,7 @@ case. No new null-input tests were introduced. See the [shared API contract](../
 | `ProfileService` | [ProfileService.md](ProfileService.md) |
 | `FileProfileRepository` | [FileProfileRepository.md](FileProfileRepository.md) |
 | `SqliteProfileRepository` | [SqliteProfileRepository.md](SqliteProfileRepository.md) |
-| `RecoveryChallenge`, `RecoveryQuestion`, `RecoveryService`, `RecoveryStore`, `SqliteRecoveryLedger` | [RecoveryChallenge.md](RecoveryChallenge.md) |
+| `RecoveryChallenge`, `RecoveryQuestion`, `RecoveryService`, `RecoveryStore`, `RecoveryClaim`, `SqliteRecoveryLedger` | [RecoveryChallenge.md](RecoveryChallenge.md) |
 | `GameConfig` | [GameConfig.md](GameConfig.md) |
 | `ActionRequest` | [ActionRequest.md](ActionRequest.md) |
 | `AcceptedAction` | [AcceptedAction.md](AcceptedAction.md) |
@@ -69,10 +69,11 @@ case. No new null-input tests were introduced. See the [shared API contract](../
 | `BettingResult` | [BettingResult.md](BettingResult.md) |
 | `HandPositions` | [HandPositions.md](HandPositions.md) |
 | `SeatOrder` | [SeatOrder.md](SeatOrder.md) |
-| `GameState` | [GameState.md](GameState.md) |
+| `GameState`, `HandContext`, `BoardState`, `RoundState` | [GameState.md](GameState.md) |
 | `GameSetup` | [GameSetup.md](GameSetup.md) |
 | `GameInitializer` | [GameInitializer.md](GameInitializer.md) |
-| `SetupSession` | [SetupSession.md](SetupSession.md), [played-hand lifecycle](SessionBetting.md), [departure](Departure.md) |
+| `ReviewedHand`, `ShowdownChoices`, `ReviewCards` | [Showdown and disclosure cases](../../src/test/java/application/ReviewedHandTest.java) |
+| `SetupSession`, `SessionHand`, `AuthenticatedSeats`, `SettlementCycle` | [SetupSession.md](SetupSession.md), [played-hand lifecycle](SessionBetting.md), [departure](Departure.md) |
 | `GameView` | [GameView.md](GameView.md) |
 | `PlayerView` | [PlayerView.md](PlayerView.md) |
 | `HandStatistics` / session delivery | [HandStatistics.md](HandStatistics.md) |
@@ -80,7 +81,7 @@ case. No new null-input tests were introduced. See the [shared API contract](../
 | `PotSettlement` / `Settlement` | [PotSettlement.md](PotSettlement.md) |
 | `MatchStatistics` | [MatchStatistics.md](MatchStatistics.md), [lifetime integration](LifetimeStatistics.md) |
 | `StatisticsView` / `NextHand` | [CompletedStatistics.md](CompletedStatistics.md) |
-| `StatsAction` | [StatsAction.md](StatsAction.md) |
+| `StatsAction`, `ResolvedAction` | [StatsAction.md](StatsAction.md) |
 | `StatsContext` | [StatsContext.md](StatsContext.md) |
 | `EquityPot` | [EquityPot.md](EquityPot.md) |
 | `EquityRequest` | [EquityRequest.md](EquityRequest.md) |
@@ -99,15 +100,15 @@ case. No new null-input tests were introduced. See the [shared API contract](../
 | `BotTurn` | [BotTurn.md](BotTurn.md) |
 | `BuyInLimits` | [BuyInLimits.md](BuyInLimits.md) |
 | `FundingCapacity` | [FundingCapacity.md](FundingCapacity.md) |
-| `AccountTable` | [AccountTable.md](AccountTable.md) |
+| `AccountTable`, `TableBalances` | [AccountTable.md](AccountTable.md) |
 | `TableRoster` | [TableRoster.md](TableRoster.md) |
 | `TableFunds` | [TableFunds.md](TableFunds.md) |
 | `HandCompletion` | [HandCompletion.md](HandCompletion.md) |
 | `PreparedSettlement` | [PreparedSettlement.md](PreparedSettlement.md) |
 | `TableAccountStore` | [TableAccountStore.md](TableAccountStore.md) |
-| `BotTable` | [BotTable.md](BotTable.md) |
+| `BotTable`, `BotCallProjection` | [BotTable.md](BotTable.md) |
 | `BotComputer` | [BotComputer.md](BotComputer.md) |
-| `BotWorker` / `BotScheduler` port | [BotWorker.md](BotWorker.md) |
+| `BotWorker`, `DecisionBudget` / `BotScheduler` port | [BotWorker.md](BotWorker.md) |
 | `BotController` / `BotSession` port | [BotController.md](BotController.md) |
 
 [Combined setup integration cases](setup-integration.md) cover the card/deck-to-state boundary.

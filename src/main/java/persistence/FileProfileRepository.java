@@ -83,7 +83,7 @@ public final class FileProfileRepository implements ProfileRepository {
         return new StoredProfile(identity, passwordHash, lifetimeStats);
     }
 
-    private static int requireSchema(Properties properties) {
+    private int requireSchema(Properties properties) {
         String version = requiredProperty(properties, FORMAT_VERSION_KEY);
         if (!LEGACY_FORMAT_VERSION.equals(version) && !CURRENT_FORMAT_VERSION.equals(version)) {
             throw new IllegalArgumentException("Unsupported profile catalog version.");
@@ -112,7 +112,6 @@ public final class FileProfileRepository implements ProfileRepository {
         save(profiles);
     }
 
-    @Override
     public void save(List<StoredProfile> profiles) throws IOException {
         writeCatalog(writeProfiles(profiles));
     }
@@ -135,7 +134,7 @@ public final class FileProfileRepository implements ProfileRepository {
         return properties;
     }
 
-    private static void requireUnique(StoredProfile profile, Set<String> seen) {
+    private void requireUnique(StoredProfile profile, Set<String> seen) {
         if (!seen.add(profile.getProfile().getProfileId())) {
             throw new IllegalArgumentException("Profiles must have unique IDs.");
         }
@@ -153,7 +152,7 @@ public final class FileProfileRepository implements ProfileRepository {
         }
     }
 
-    private static void writeTemporary(Path temporary, Properties properties) throws IOException {
+    private void writeTemporary(Path temporary, Properties properties) throws IOException {
         try (Writer output = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
             properties.store(output, "CS380 local password-protected profiles");
         }

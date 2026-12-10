@@ -21,12 +21,12 @@ final class BettingDecision {
         ResolvedActionType type = request.getType().resolvedType();
         long contributionAfter = actor.getRoundContribution() + chipsAdded;
         boolean becameAllIn = chipsAdded > 0 && chipsAdded == actor.getPlayer().getChipStack();
-        String handId = state.getHandId();
-        String playerId = actor.getPlayer().getId();
         BettingStreet street = state.getPhase().bettingStreet().orElseThrow();
-        StatsContext statisticsContext = contextFor(type);
-        return new AcceptedAction(handId, playerId, street, type, chipsAdded,
-                contributionAfter, becameAllIn, statisticsContext);
+        ResolvedAction action = new ResolvedAction(street, type, chipsAdded);
+        StatsAction observation = new StatsAction(StatsAction.Outcome.ACCEPTED, action,
+                contextFor(type));
+        return new AcceptedAction(state.getHandId(), actor.getPlayer().getId(), observation,
+                contributionAfter, becameAllIn);
     }
 
     private long chipsAdded(ActionRequest request) {
@@ -76,8 +76,9 @@ final class BettingDecision {
     }
 
     private boolean canWager() {
-        return !(state.getCurrentBet() == 0 && state.getPhase() == GamePhase.PREFLOP)
-                && hasWagerRights() && maximumTarget() > state.getCurrentBet();
+        boolean unopenedPreflop = state.getPhase() == GamePhase.PREFLOP
+                && state.getCurrentBet() == 0;
+        return !unopenedPreflop && hasWagerRights() && maximumTarget() > state.getCurrentBet();
     }
 
     private long maximumTarget() {
@@ -85,9 +86,9 @@ final class BettingDecision {
     }
 
     private boolean hasWagerRights() {
-        return state.getBettingProgress().getPlayersAllowedToRaise()
-                .contains(actor.getPlayer().getId())
-                && state.getPlayerStates().stream().filter(PlayerState::canAct).count() > 1;
+        boolean allowed = state.getBettingProgress().getPlayersAllowedToRaise()
+                .contains(actor.getPlayerId());
+        return allowed && state.getPlayerStates().stream().filter(PlayerState::canAct).count() > 1;
     }
 
     private StatsContext contextFor(ResolvedActionType type) {

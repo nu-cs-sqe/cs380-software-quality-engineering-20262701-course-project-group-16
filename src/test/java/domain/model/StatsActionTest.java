@@ -1,5 +1,6 @@
 package domain.model;
 
+import domain.model.StatsAction.Outcome;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -14,8 +15,12 @@ class StatsActionTest {
     @MethodSource("invalidActions")
     void rejectsInvalidActions(String id, BettingStreet street, ResolvedActionType type,
             long chips, StatsContext context) {
-        assertThrows(IllegalArgumentException.class,
-                () -> new StatsAction(true, street, type, chips, context), id);
+        for (Outcome outcome : Outcome.values()) {
+            assertThrows(IllegalArgumentException.class, () -> {
+                ResolvedAction action = new ResolvedAction(street, type, chips);
+                new StatsAction(outcome, action, context);
+            }, id + " " + outcome);
+        }
     }
 
     static Stream<Arguments> invalidActions() {
@@ -56,7 +61,9 @@ class StatsActionTest {
     @MethodSource("validActions")
     void retainsValidActions(String id, boolean accepted, BettingStreet street,
             ResolvedActionType type, long chips, StatsContext context) {
-        StatsAction action = new StatsAction(accepted, street, type, chips, context);
+        Outcome outcome = accepted ? Outcome.ACCEPTED : Outcome.REJECTED;
+        StatsAction action = new StatsAction(outcome,
+                new ResolvedAction(street, type, chips), context);
 
         assertEquals(accepted, action.isAccepted(), id);
         assertEquals(street, action.getStreet(), id);

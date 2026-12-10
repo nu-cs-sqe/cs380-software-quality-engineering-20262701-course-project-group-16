@@ -1,5 +1,6 @@
 package persistence;
 
+import domain.model.StatsAction.Outcome;
 import domain.model.*;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -80,20 +81,23 @@ class LifetimeStorageTest {
         PlayStats stats = new PlayStats();
         StatsContext none = new StatsContext(PreflopRaiseType.NONE, false, false, false);
         stats.beginHand("one", true);
-        stats.recordAction(new StatsAction(true, BettingStreet.PREFLOP,
-                ResolvedActionType.RAISE, 40,
+        stats.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.RAISE, 40),
                 new StatsContext(PreflopRaiseType.THREE_BET, true, false, false)));
-        stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.BET, 20,
+        stats.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.BET, 20),
                 new StatsContext(PreflopRaiseType.NONE, false, true, false)));
-        stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.RAISE, 40,
-                none));
-        stats.recordAction(new StatsAction(true, BettingStreet.TURN, ResolvedActionType.CALL, 20,
-                none));
+        stats.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.RAISE, 40), none));
+        stats.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.TURN, ResolvedActionType.CALL, 20), none));
         stats.completeHand("one", SHOWDOWN, 60, 10);
         stats.beginHand("two", true);
-        stats.recordAction(new StatsAction(true, BettingStreet.PREFLOP, ResolvedActionType.CALL, 20,
+        stats.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.CALL, 20),
                 new StatsContext(PreflopRaiseType.NONE, true, false, false)));
-        stats.recordAction(new StatsAction(true, BettingStreet.FLOP, ResolvedActionType.FOLD, 0,
+        stats.recordAction(new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.FOLD, 0),
                 new StatsContext(PreflopRaiseType.NONE, false, false, true)));
         stats.completeHand("two", FLOP_WITHOUT_SHOWDOWN, 0, 0);
         FileProfileRepository repo = new FileProfileRepository(directory);

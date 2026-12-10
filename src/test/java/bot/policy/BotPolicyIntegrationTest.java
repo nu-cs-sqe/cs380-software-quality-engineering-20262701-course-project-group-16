@@ -44,9 +44,13 @@ class BotPolicyIntegrationTest {
         }
         List<Card> reversed = new ArrayList<>(first.getRemainingDeck());
         Collections.reverse(reversed);
-        GameState second = GameState.create(first.getConfig(), first.getHandId(), first.getPhase(),
-                changed, first.getPositions(), first.getCurrentActorId(), first.getCommunityCards(),
-                reversed, first.getBettingProgress());
+        GameState second = new GameState(
+                new HandContext(first.getConfig(), first.getHandId(), first.getPositions()),
+                changed,
+                new BoardState(first.getCommunityCards(), reversed),
+                new RoundState(first.getPhase(), first.getCurrentActorId(),
+                        first.getBettingProgress()),
+                new BettingHistory());
         PolicyRequest one = estimate(first, 42);
         PolicyRequest two = estimate(second, 42);
         assertEquals(one.getCallValue().getEquity(), two.getCallValue().getEquity());
@@ -74,10 +78,13 @@ class BotPolicyIntegrationTest {
         fixture.hand[3] = 10;
         fixture.stacks[3] = 5985;
         GameState base = fixture.state();
-        GameState before = GameState.create(base.getConfig(), base.getHandId(), base.getPhase(),
-                base.getPlayerStates(), base.getPositions(), base.getCurrentActorId(),
-                base.getCommunityCards(), base.getRemainingDeck(),
-                new BettingProgress(20, 20, Set.of("p3"), Set.of()));
+        GameState before = new GameState(
+                new HandContext(base.getConfig(), base.getHandId(), base.getPositions()),
+                base.getPlayerStates(),
+                new BoardState(base.getCommunityCards(), base.getRemainingDeck()),
+                new RoundState(base.getPhase(), base.getCurrentActorId(),
+                        new BettingProgress(20, 20, Set.of("p3"), Set.of())),
+                new BettingHistory());
         BettingEngine engine = new BettingEngine();
         LegalActions legal = engine.getLegalActions(before);
         assertEquals(10, legal.getCallCost());

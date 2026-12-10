@@ -17,7 +17,7 @@ final class StatisticsProperties {
                 readCompletedIds(properties, prefix));
     }
 
-    private static Map<Statistic, Long> readCounters(Properties properties, String prefix) {
+    private Map<Statistic, Long> readCounters(Properties properties, String prefix) {
         Map<Statistic, Long> counts = new EnumMap<>(Statistic.class);
         for (Statistic counter : Statistic.values()) {
             String encoded = FileProfileRepository.requiredProperty(properties,
@@ -27,7 +27,7 @@ final class StatisticsProperties {
         return counts;
     }
 
-    private static Set<String> readCompletedIds(Properties properties, String prefix) {
+    private Set<String> readCompletedIds(Properties properties, String prefix) {
         int count = Integer.parseInt(FileProfileRepository.requiredProperty(properties,
                 prefix + ".completedCount"));
         if (count < 0) {

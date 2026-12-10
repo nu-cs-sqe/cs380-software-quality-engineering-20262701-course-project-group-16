@@ -1,6 +1,8 @@
 package domain.model;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 
 /** Immutable positions for one hand. In heads-up play the dealer is also the small blind. */
@@ -11,16 +13,17 @@ public final class HandPositions {
 
     /** @throws IllegalArgumentException for out-of-range or incompatible positions */
     public HandPositions(int dealer, int smallBlind, int bigBlind) {
-        requirePositions(dealer, smallBlind, bigBlind);
         this.dealerSeat = dealer;
         this.smallBlindSeat = smallBlind;
         this.bigBlindSeat = bigBlind;
+        requirePositions();
     }
 
-    private static void requirePositions(int dealer, int smallBlind, int bigBlind) {
-        if (!SeatOrder.isValidSeat(dealer) || !SeatOrder.isValidSeat(smallBlind)
-                || !SeatOrder.isValidSeat(bigBlind)
-                || bigBlind == smallBlind || bigBlind == dealer) {
+    private void requirePositions() {
+        boolean validSeats = SeatOrder.isValidSeat(dealerSeat)
+                && SeatOrder.isValidSeat(smallBlindSeat) && SeatOrder.isValidSeat(bigBlindSeat);
+        boolean distinctBigBlind = bigBlindSeat != smallBlindSeat && bigBlindSeat != dealerSeat;
+        if (!validSeats || !distinctBigBlind) {
             throw new IllegalArgumentException("Invalid six-seat hand positions.");
         }
     }
@@ -37,11 +40,23 @@ public final class HandPositions {
         return lastActiveSeat == seat;
     }
 
-    private static void requireDecisionSeats(int seat, Set<Integer> activeSeats) {
+    private void requireDecisionSeats(int seat, Set<Integer> activeSeats) {
         if (!SeatOrder.isValidSeat(seat)
                 || activeSeats.stream().anyMatch(actor -> !SeatOrder.isValidSeat(actor))) {
             throw new IllegalArgumentException("Decision seats must belong to the table.");
         }
+    }
+
+    /** Posts the two opening blinds and returns the players in physical seat order. */
+    public List<PlayerState> postBlinds(SeatOrder seats, GameConfig config) {
+        List<PlayerState> players = new ArrayList<>(seats.playersBySeat());
+        postBlind(players, smallBlindSeat, config.getSmallBlind());
+        postBlind(players, bigBlindSeat, config.getBigBlind());
+        return List.copyOf(players);
+    }
+
+    private void postBlind(List<PlayerState> players, int seat, long blind) {
+        players.set(seat, players.get(seat).postingBlind(blind));
     }
 
     public int getDealerSeat() { return dealerSeat; }

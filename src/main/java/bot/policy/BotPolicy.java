@@ -26,7 +26,7 @@ public final class BotPolicy {
         return new ActionDistribution(request.getHero().getId(), weights, target);
     }
 
-    private static Map<ActionType, Double> passiveWeights(PolicyRequest request,
+    private Map<ActionType, Double> passiveWeights(PolicyRequest request,
             BotPersonality personality, double pressure) {
         Map<ActionType, Double> weights = new EnumMap<>(ActionType.class);
         long grossCallCost = request.getLegalActions().getCallCost();
@@ -40,7 +40,7 @@ public final class BotPolicy {
         return weights;
     }
 
-    private static void addPaidCallOrFoldWeights(PolicyRequest request, BotPersonality personality,
+    private void addPaidCallOrFoldWeights(PolicyRequest request, BotPersonality personality,
             double pressure, Map<ActionType, Double> weights) {
         double equity = request.getCallValue().getEquity();
         // These are heuristic endpoints. A finite sample does not prove a river outcome.
@@ -53,7 +53,7 @@ public final class BotPolicy {
         }
     }
 
-    private static double callEdge(PolicyRequest request, BotPersonality personality,
+    private double callEdge(PolicyRequest request, BotPersonality personality,
             double pressure) {
         long cost = request.getLegalActions().getCallCost();
         double commitment = request.getCallValue().riskedChips(cost)
@@ -65,17 +65,17 @@ public final class BotPolicy {
         return positionAdjustedEdge - OPPONENT_PRESSURE * pressure - CALL_COMMITMENT * commitment;
     }
 
-    private static double breakEvenCallEquity(PolicyRequest request) {
+    private double breakEvenCallEquity(PolicyRequest request) {
         return request.getCallValue().breakEvenEquity(
                 request.getLegalActions().getCallCost()).orElse(0);
     }
 
-    private static double opponentPressure(PolicyRequest request) {
+    private double opponentPressure(PolicyRequest request) {
         return request.getActiveOpponents().stream()
                 .mapToDouble(opponent -> pressureFor(request, opponent)).average().orElse(0);
     }
 
-    private static double pressureFor(PolicyRequest request, PlayerView opponent) {
+    private double pressureFor(PolicyRequest request, PlayerView opponent) {
         if (!request.getOpponents().containsKey(opponent.getId())) {
             return 0;
         }
@@ -84,7 +84,7 @@ public final class BotPolicy {
         return (estimate.getProbability() - 0.5) * estimate.getEvidenceWeight();
     }
 
-    private static OptionalLong addWager(PolicyRequest request, BotPersonality personality,
+    private OptionalLong addWager(PolicyRequest request, BotPersonality personality,
             double pressure, Map<ActionType, Double> weights) {
         if (request.getLegalActions().getWager().isEmpty()
                 || request.getCallValue().getEquity() < breakEvenCallEquity(request)) {
@@ -97,7 +97,7 @@ public final class BotPolicy {
         return weight > 0 ? OptionalLong.of(target) : OptionalLong.empty();
     }
 
-    private static double wagerWeight(PolicyRequest request, BotPersonality personality,
+    private double wagerWeight(PolicyRequest request, BotPersonality personality,
             double pressure, long target) {
         double strength = request.getCallValue().getEquity()
                 - 1.0 / request.getParticipantCount() - VALUE_MARGIN + personality.equityBias()
@@ -110,7 +110,7 @@ public final class BotPolicy {
                 * (1 - WAGER_COMMITMENT * commitment);
     }
 
-    private static long wagerTarget(PolicyRequest request, BotPersonality personality,
+    private long wagerTarget(PolicyRequest request, BotPersonality personality,
             LegalActions.Wager limits) {
         if (limits.getShortAllInTarget().isPresent()) {
             return limits.getShortAllInTarget().getAsLong();
@@ -125,7 +125,7 @@ public final class BotPolicy {
         return Math.max(limits.getMinimumFullTarget().orElseThrow(), target);
     }
 
-    private static void addPositive(Map<ActionType, Double> weights, ActionType type,
+    private void addPositive(Map<ActionType, Double> weights, ActionType type,
             double weight) {
         if (weight > 0) {
             weights.put(type, weight);

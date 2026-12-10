@@ -109,8 +109,12 @@ class PotLayoutTest {
                     ? PlayerStatus.ACTIVE : PlayerStatus.FOLDED,
                     cards.subList(seat * 2, seat * 2 + 2), 0, contributions[seat]));
         }
-        return GameState.create(new GameConfig(), "layout", GamePhase.SHOWDOWN, players,
-                new HandPositions(0, 1, 2), Optional.empty(), cards.subList(12, 17),
-                List.of(), new BettingProgress(0, 20, Set.of(), Set.of()));
+        return new GameState(
+                new HandContext(new GameConfig(), "layout", new HandPositions(0, 1, 2)),
+                players,
+                new BoardState(cards.subList(12, 17), List.of()),
+                new RoundState(GamePhase.SHOWDOWN, Optional.empty(),
+                        new BettingProgress(0, 20, Set.of(), Set.of())),
+                new BettingHistory());
     }
 }

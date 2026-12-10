@@ -8,41 +8,48 @@ import java.util.OptionalLong;
 public final class ChipHistoryEntry {
     public enum Type { HAND_SETTLEMENT, RECOVERY_REWARD }
 
-    private final Optional<String> handId;
-    private final Optional<String> sessionId;
+    /** Identifies a paid hand and its cumulative contribution to the session total. */
+    public static final class SettledHand {
+        private final String handId;
+        private final String sessionId;
+        private final long sessionNet;
+
+        public SettledHand(String handId, String sessionId, long sessionNet) {
+            this.handId = handId;
+            this.sessionId = sessionId;
+            this.sessionNet = sessionNet;
+        }
+    }
+
     private final Instant timestamp;
-    private final Type type;
     private final long change;
     private final long balance;
-    private final OptionalLong sessionNet;
+    private final Optional<SettledHand> hand;
 
-    public ChipHistoryEntry(String handId, String sessionId, Instant timestamp,
-            long change, long balance, long sessionNet) {
-        this(Optional.of(handId), Optional.of(sessionId), timestamp, Type.HAND_SETTLEMENT,
-                change, balance, OptionalLong.of(sessionNet));
+    public ChipHistoryEntry(Instant timestamp, long change, long balance, SettledHand hand) {
+        this(timestamp, change, balance, Optional.of(hand));
     }
 
     public ChipHistoryEntry(Instant timestamp, long change, long balance) {
-        this(Optional.empty(), Optional.empty(), timestamp, Type.RECOVERY_REWARD,
-                change, balance, OptionalLong.empty());
+        this(timestamp, change, balance, Optional.empty());
     }
 
-    private ChipHistoryEntry(Optional<String> handId, Optional<String> sessionId,
-            Instant timestamp, Type type, long change, long balance, OptionalLong sessionNet) {
-        this.handId = handId;
-        this.sessionId = sessionId;
+    private ChipHistoryEntry(Instant timestamp, long change, long balance,
+            Optional<SettledHand> hand) {
         this.timestamp = timestamp;
-        this.type = type;
         this.change = change;
         this.balance = balance;
-        this.sessionNet = sessionNet;
+        this.hand = hand;
     }
 
-    public Optional<String> getHandId() { return handId; }
-    public Optional<String> getSessionId() { return sessionId; }
+    public Optional<String> getHandId() { return hand.map(settled -> settled.handId); }
+    public Optional<String> getSessionId() { return hand.map(settled -> settled.sessionId); }
     public Instant getTimestamp() { return timestamp; }
-    public Type getType() { return type; }
+    public Type getType() { return hand.isPresent() ? Type.HAND_SETTLEMENT : Type.RECOVERY_REWARD; }
     public long getChange() { return change; }
     public long getBalance() { return balance; }
-    public OptionalLong getSessionNet() { return sessionNet; }
+
+    public OptionalLong getSessionNet() {
+        return hand.stream().mapToLong(settled -> settled.sessionNet).findFirst();
+    }
 }

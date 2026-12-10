@@ -67,7 +67,7 @@ public final class MonteCarloEquityEstimator implements EquityEstimator {
         return comparisons;
     }
 
-    private static double heroPotShare(String hero, List<String> opponents, EquityPot pot,
+    private double heroPotShare(String hero, List<String> opponents, EquityPot pot,
             Map<String, Integer> comparisons) {
         if (!pot.getEligiblePlayers().contains(hero)) {
             return 0;
@@ -87,7 +87,7 @@ public final class MonteCarloEquityEstimator implements EquityEstimator {
         return 1.0 / tied;
     }
 
-    private static EquityEstimate summarize(EquityRequest request, Map<String, Double> totals) {
+    private EquityEstimate summarize(EquityRequest request, Map<String, Double> totals) {
         Map<String, Double> shares = new LinkedHashMap<>();
         totals.forEach((potId, totalShare) -> {
             double averageShare = totalShare / request.getSimulations();

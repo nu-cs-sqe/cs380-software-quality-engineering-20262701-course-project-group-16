@@ -293,13 +293,5 @@ class ProfileServiceTest {
             }
             data.add(profile);
         }
-
-        @Override public void save(List<StoredProfile> profiles) throws IOException {
-            if (failWrite) {
-                throw failure;
-            }
-            data.clear();
-            data.addAll(profiles);
-        }
     }
 }

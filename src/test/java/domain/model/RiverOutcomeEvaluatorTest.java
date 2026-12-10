@@ -62,7 +62,7 @@ class RiverOutcomeEvaluatorTest {
         "100,99,100,GUARANTEED_NON_LOSS", "100,101,101,GUARANTEED_LOSS",
         "100,99,101,UNCERTAIN", "100,100,101,UNCERTAIN"})
     void comparesOwnRankWithTheExactOpponentBounds(int own, int min, int max, Outcome expected) {
-        assertEquals(expected, RiverOutcomeEvaluator.classify(own,
+        assertEquals(expected, outcomes.classify(own,
                 IntStream.of(min, max).summaryStatistics()));
     }
 

@@ -23,16 +23,22 @@ final class PostflopFixtures {
     }
 
     static GameState build(FoundationFixtures.Fixture fixture, BettingHistory history) {
-        return GameState.create(fixture.config, fixture.hand, fixture.phase, fixture.players,
-                fixture.positions, fixture.actor, fixture.community, fixture.deck, fixture.betting,
-                    history);
+        return new GameState(
+                new HandContext(fixture.config, fixture.hand, fixture.positions),
+                fixture.players,
+                new BoardState(fixture.community, fixture.deck),
+                new RoundState(fixture.phase, fixture.actor, fixture.betting),
+                history);
     }
 
     static GameState withHistory(GameState before, BettingHistory history) {
-        return GameState.create(before.getConfig(), before.getHandId(), before.getPhase(),
-                before.getPlayerStates(), before.getPositions(), before.getCurrentActorId(),
-                before.getCommunityCards(), before.getRemainingDeck(), before.getBettingProgress(),
-                    history);
+        return new GameState(
+                new HandContext(before.getConfig(), before.getHandId(), before.getPositions()),
+                before.getPlayerStates(),
+                new BoardState(before.getCommunityCards(), before.getRemainingDeck()),
+                new RoundState(before.getPhase(), before.getCurrentActorId(),
+                        before.getBettingProgress()),
+                history);
     }
 
     static void close(FoundationFixtures.Fixture fixture) {

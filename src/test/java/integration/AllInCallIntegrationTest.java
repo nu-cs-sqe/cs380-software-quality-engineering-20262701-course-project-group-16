@@ -1,5 +1,8 @@
 package integration;
 
+import domain.model.BettingHistory;
+import domain.model.BoardState;
+import domain.model.HandContext;
 import static application.FundedTableFixture.dealtHand;
 
 import java.util.Set;
@@ -16,6 +19,7 @@ import domain.model.Player;
 import domain.model.PlayerState;
 import domain.model.PlayerStatus;
 import domain.model.ResolvedActionType;
+import domain.model.RoundState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -146,9 +150,13 @@ class AllInCallIntegrationTest {
         PlayerState donor = players.get(0);
         players.set(3, withStack(caller, 19));
         players.set(0, withStack(donor, 1981));
-        return GameState.create(before.getConfig(), before.getHandId(), before.getPhase(), players,
-                before.getPositions(), before.getCurrentActorId(),
-                before.getCommunityCards(), before.getRemainingDeck(), before.getBettingProgress());
+        return new GameState(
+                new HandContext(before.getConfig(), before.getHandId(), before.getPositions()),
+                players,
+                new BoardState(before.getCommunityCards(), before.getRemainingDeck()),
+                new RoundState(before.getPhase(), before.getCurrentActorId(),
+                        before.getBettingProgress()),
+                new BettingHistory());
     }
 
     private static PlayerState withStack(PlayerState before, long stack) {

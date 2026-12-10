@@ -101,10 +101,5 @@ public final class FundedTableFixture {
         public void insert(StoredProfile profile) {
             throw new AssertionError("These tests do not register profiles.");
         }
-
-        @Override
-        public void save(List<StoredProfile> profiles) {
-            throw new AssertionError("These tests do not edit profiles.");
-        }
     }
 }

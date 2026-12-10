@@ -16,6 +16,8 @@ public final class HandCompletionFixture {
             long net, CompletedStatistics stats) {
         long startingStack = net < 0 ? -net : 0;
         long endingStack = Math.max(0, net);
-        return new HandCompletion.AccountChange(id, balance, startingStack, endingStack, stats);
+        HandCompletion.StackChange stacks =
+                new HandCompletion.StackChange(startingStack, endingStack);
+        return new HandCompletion.AccountChange(id, balance, stacks, stats);
     }
 }

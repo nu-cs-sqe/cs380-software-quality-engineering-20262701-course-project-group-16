@@ -1,5 +1,6 @@
 package domain.model;
 
+import domain.model.StatsAction.Outcome;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.function.Function;
@@ -311,8 +312,8 @@ class PlayStatsTest {
     @DisplayName("PS-T08: rejected opportunity observations do not create a denominator")
     void ignoresRejectedOpportunities() {
         PlayStats stats = new PlayStats();
-        StatsAction rejected = new StatsAction(false, BettingStreet.PREFLOP,
-                ResolvedActionType.CALL, 20,
+        StatsAction rejected = new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.CALL, 20),
                 new StatsContext(PreflopRaiseType.NONE, true, false, false));
         playPreflop(stats, "1", rejected);
         assertAvailable(0.0, stats.getVpipPercent());
@@ -399,8 +400,8 @@ class PlayStatsTest {
         StatsAction call = post(BettingStreet.FLOP, ResolvedActionType.CALL, 20);
         StatsAction check = post(BettingStreet.FLOP, ResolvedActionType.CHECK, 0);
         StatsAction fold = post(BettingStreet.FLOP, ResolvedActionType.FOLD, 0);
-        StatsAction rejected = new StatsAction(false, BettingStreet.FLOP,
-                ResolvedActionType.RAISE, 40, noContext());
+        StatsAction rejected = new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.RAISE, 40), noContext());
         return Stream.of(
                 Arguments.of(
                     "PS-G01",
@@ -504,9 +505,9 @@ class PlayStatsTest {
 
     static Stream<Arguments> cBetCases() {
         StatsAction open = raise(PreflopRaiseType.OPENING_RAISE, 60);
-        StatsAction rejectedCBet = new StatsAction(false, BettingStreet.FLOP,
-                ResolvedActionType.BET, 20, new StatsContext(PreflopRaiseType.NONE,
-                        false, true, false));
+        StatsAction rejectedCBet = new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.BET, 20),
+                new StatsContext(PreflopRaiseType.NONE, false, true, false));
         return Stream.of(
                 Arguments.of(
                     "PS-C01",
@@ -567,9 +568,9 @@ class PlayStatsTest {
     }
 
     static Stream<Arguments> facedCBetCases() {
-        StatsAction rejectedFold = new StatsAction(false, BettingStreet.FLOP,
-                ResolvedActionType.FOLD, 0, new StatsContext(PreflopRaiseType.NONE,
-                        false, false, true));
+        StatsAction rejectedFold = new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.FOLD, 0),
+                new StatsContext(PreflopRaiseType.NONE, false, false, true));
         return Stream.of(
                 Arguments.of(
                     "PS-F01",
@@ -631,8 +632,8 @@ class PlayStatsTest {
 
     static Stream<Arguments> showdownCases() {
         StatsAction check = post(BettingStreet.FLOP, ResolvedActionType.CHECK, 0);
-        StatsAction rejectedFold = new StatsAction(false, BettingStreet.FLOP,
-                ResolvedActionType.FOLD, 0,
+        StatsAction rejectedFold = new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.FOLD, 0),
                 new StatsContext(PreflopRaiseType.NONE, false, false, true));
         return Stream.of(
                 Arguments.of(
@@ -908,9 +909,9 @@ class PlayStatsTest {
     @DisplayName("PS-D03: a rejected flop bet creates no c-bet denominator or aggression")
     void ignoresARejectedOnlyCBetOpportunity() {
         PlayStats stats = new PlayStats();
-        StatsAction rejected = new StatsAction(false, BettingStreet.FLOP,
-                ResolvedActionType.BET, 20, new StatsContext(PreflopRaiseType.NONE,
-                        false, true, false));
+        StatsAction rejected = new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.BET, 20),
+                new StatsContext(PreflopRaiseType.NONE, false, true, false));
         playPostflop(stats, "1", rejected);
         assertFalse(stats.getFlopCBetPercent().isPresent());
         assertFalse(stats.getAggressionFrequencyPercent().isPresent());
@@ -920,9 +921,9 @@ class PlayStatsTest {
     @DisplayName("PS-D04: a rejected response creates no faced-c-bet denominator")
     void ignoresARejectedOnlyFacedCBetOpportunity() {
         PlayStats stats = new PlayStats();
-        StatsAction rejected = new StatsAction(false, BettingStreet.FLOP,
-                ResolvedActionType.FOLD, 0, new StatsContext(PreflopRaiseType.NONE,
-                        false, false, true));
+        StatsAction rejected = new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.FLOP, ResolvedActionType.FOLD, 0),
+                new StatsContext(PreflopRaiseType.NONE, false, false, true));
         playPostflop(stats, "1", rejected);
         assertFalse(stats.getFoldToFlopCBetPercent().isPresent());
     }
@@ -986,12 +987,14 @@ class PlayStatsTest {
     }
 
     private static StatsAction cBetDecision(ResolvedActionType type, long chips) {
-        return new StatsAction(true, BettingStreet.FLOP, type, chips,
+        return new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.FLOP, type, chips),
                 new StatsContext(PreflopRaiseType.NONE, false, true, false));
     }
 
     private static StatsAction facedCBetDecision(ResolvedActionType type, long chips) {
-        return new StatsAction(true, BettingStreet.FLOP, type, chips,
+        return new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.FLOP, type, chips),
                 new StatsContext(PreflopRaiseType.NONE, false, false, true));
     }
 
@@ -1020,27 +1023,32 @@ class PlayStatsTest {
     }
 
     private static StatsAction pre(ResolvedActionType type, long chips) {
-        return new StatsAction(true, BettingStreet.PREFLOP, type, chips, noContext());
+        return new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.PREFLOP, type, chips), noContext());
     }
 
     private static StatsAction post(BettingStreet street, ResolvedActionType type, long chips) {
-        return new StatsAction(true, street, type, chips, noContext());
+        return new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(street, type, chips), noContext());
     }
 
     private static StatsAction raise(PreflopRaiseType type, long chips) {
         StatsContext context = new StatsContext(type, type == PreflopRaiseType.THREE_BET,
                 false, false);
-        return new StatsAction(true, BettingStreet.PREFLOP, ResolvedActionType.RAISE,
-                chips, context);
+        return new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.RAISE, chips),
+                context);
     }
 
     private static StatsAction opportunityResponse(ResolvedActionType type, long chips) {
-        return new StatsAction(true, BettingStreet.PREFLOP, type, chips,
+        return new StatsAction(Outcome.ACCEPTED,
+                new ResolvedAction(BettingStreet.PREFLOP, type, chips),
                 new StatsContext(PreflopRaiseType.NONE, true, false, false));
     }
 
     private static StatsAction rejectedRaise() {
-        return new StatsAction(false, BettingStreet.PREFLOP, ResolvedActionType.RAISE, 100,
+        return new StatsAction(Outcome.REJECTED,
+                new ResolvedAction(BettingStreet.PREFLOP, ResolvedActionType.RAISE, 100),
                 new StatsContext(PreflopRaiseType.OPENING_RAISE, false, false, false));
     }
 

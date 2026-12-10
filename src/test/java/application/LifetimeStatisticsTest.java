@@ -92,10 +92,5 @@ class LifetimeStatisticsTest {
         public void insert(StoredProfile profile) {
             data.add(profile);
         }
-
-        @Override public void save(List<StoredProfile> profiles) {
-            data.clear();
-            data.addAll(profiles);
-        }
     }
 }

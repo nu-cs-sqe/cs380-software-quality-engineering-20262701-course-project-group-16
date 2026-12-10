@@ -1,18 +1,7 @@
 package application;
 
-import domain.model.AcceptedAction;
-import domain.model.Card;
-import domain.model.GameConfig;
-import domain.model.GamePhase;
-import domain.model.GameState;
-import domain.model.PlayerState;
-import domain.model.Settlement;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import domain.model.*;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /** Append-only public facts. A reveal contains exactly the cards made public at that event. */
@@ -36,20 +25,16 @@ final class HandHistory {
     }
 
     private void recordOpening(GameState opening) {
-        Map<String, String> stacks = new LinkedHashMap<>();
-        List<String> dealt = new ArrayList<>();
-        for (PlayerState seat : opening.getPlayerStates()) {
-            long chips = Math.addExact(seat.getPlayer().getChipStack(), seat.getHandContribution());
-            stacks.put(seat.getPlayer().getId(), Long.toString(chips));
-            if (seat.isDealtSeat()) {
-                dealt.add(seat.getPlayer().getId());
-            }
-        }
-        append("OPEN", Map.of("stacks", Map.copyOf(stacks), "dealer", opening.getDealerSeat(),
-                "dealt", List.copyOf(dealt), "positions", positionLabels(opening)));
+        Map<String, String> stacks = amounts(TableRoster.startingStacks(opening));
+        List<String> dealt = opening.getPlayerStates().stream()
+                .filter(PlayerState::isDealtSeat)
+                .map(seat -> seat.getPlayer().getId())
+                .collect(Collectors.toUnmodifiableList());
+        append("OPEN", Map.of("stacks", stacks, "dealer", opening.getDealerSeat(),
+                "dealt", dealt, "positions", positionLabels(opening)));
     }
 
-    private static Map<String, String> positionLabels(GameState opening) {
+    private Map<String, String> positionLabels(GameState opening) {
         int dealer = opening.getDealerSeat();
         List<PlayerState> occupied = opening.getPlayerStates().stream()
                 .filter(PlayerState::isDealtSeat)
@@ -67,7 +52,7 @@ final class HandHistory {
         return Map.copyOf(positions);
     }
 
-    private static int distanceFromDealer(PlayerState player, int dealer) {
+    private int distanceFromDealer(PlayerState player, int dealer) {
         int seat = player.getPlayer().getSeat();
         return Math.floorMod(seat - dealer, GameConfig.SEAT_COUNT);
     }
@@ -128,14 +113,14 @@ final class HandHistory {
         Map<String, String> payouts = amounts(paid.getPayouts());
         Map<String, String> refunds = amounts(paid.getRefunds());
         List<Map<String, String>> potDistributions = paid.getPots().stream()
-                .map(HandHistory::amounts)
+                .map(this::amounts)
                 .collect(Collectors.toUnmodifiableList());
 
         append("AWARD", Map.of("payouts", payouts, "refunds", refunds,
                 "categories", categories, "pots", potDistributions));
     }
 
-    private static Map<String, String> amounts(Map<String, Long> values) {
+    private Map<String, String> amounts(Map<String, Long> values) {
         Map<String, String> chips = new LinkedHashMap<>();
         values.forEach((id, amount) -> chips.put(id, Long.toString(amount)));
         return Map.copyOf(chips);

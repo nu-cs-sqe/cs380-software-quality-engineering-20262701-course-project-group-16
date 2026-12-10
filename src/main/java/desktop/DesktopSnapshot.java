@@ -39,7 +39,7 @@ final class DesktopSnapshot {
                 .orElse(""));
         game.put("metrics", project(session.getStatistics(), DesktopAccounts::metrics));
         Map<String, TableFunds> funds = session.getTableFunds();
-        game.put("funds", project(funds, DesktopSnapshot::funds));
+        game.put("funds", project(funds, this::funds));
         Optional<String> blocked = continuationReason(funds, hasSignedInSeat);
         game.put("canNext", session.getSettlement().isPresent() && blocked.isEmpty());
         blocked.ifPresent(reason -> game.put("continuationReason", reason));
@@ -171,7 +171,7 @@ final class DesktopSnapshot {
         return Map.copyOf(options);
     }
 
-    private static long minimum(LegalActions.Wager limits) {
+    private long minimum(LegalActions.Wager limits) {
         return limits.getShortAllInTarget()
                 .orElseGet(() -> limits.getMinimumFullTarget().orElseThrow());
     }
@@ -224,22 +224,22 @@ final class DesktopSnapshot {
                 .collect(Collectors.toList())).orElse(result.getWinnerIds());
         return Map.of("winners", winners, "uncontested", result.isUncontested(),
                 "payouts", paid.map(value -> amounts(value.getPayouts())).orElse(Map.of()),
-                "pots", paid.map(value -> value.getPots().stream().map(DesktopSnapshot::amounts)
+                "pots", paid.map(value -> value.getPots().stream().map(this::amounts)
                         .collect(Collectors.toList())).orElse(List.of()),
                 "refunds", paid.map(value -> amounts(value.getRefunds())).orElse(Map.of()),
                 "before", before, "after", paid.map(value -> finalStacks(value)).orElse(Map.of()));
     }
 
-    private static Map<String, String> finalStacks(Settlement paid) {
+    private Map<String, String> finalStacks(Settlement paid) {
         return paid.getState().getPlayers().stream().collect(Collectors.toMap(Player::getId,
                 player -> Long.toString(player.getChipStack())));
     }
 
-    private static Map<String, String> amounts(Map<String, Long> amounts) {
+    private Map<String, String> amounts(Map<String, Long> amounts) {
         return project(amounts, value -> Long.toString(value));
     }
 
-    private static Map<String, Object> funds(TableFunds funds) {
+    private Map<String, Object> funds(TableFunds funds) {
         return Map.of("balance", Long.toString(funds.getBalance()),
                 "tableChips", Long.toString(funds.getTableChips()),
                 "available", Long.toString(funds.getAvailableChips()),
@@ -250,7 +250,7 @@ final class DesktopSnapshot {
                 "canTopUp", funds.getMaximumTopUp() > 0);
     }
 
-    private static <T, R> Map<String, R> project(Map<String, T> items, Function<T, R> convert) {
+    private <T, R> Map<String, R> project(Map<String, T> items, Function<T, R> convert) {
         Map<String, R> result = new LinkedHashMap<>();
         items.forEach((key, item) -> result.put(key, convert.apply(item)));
         return result;

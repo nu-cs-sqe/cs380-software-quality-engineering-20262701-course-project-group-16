@@ -58,7 +58,7 @@ public final class OpponentBeliefs {
         return next;
     }
 
-    private static void recordOpportunity(Map<OpponentTendency, TendencyEstimate> next,
+    private void recordOpportunity(Map<OpponentTendency, TendencyEstimate> next,
             OpponentTendency tendency, boolean eligible, boolean success) {
         if (eligible) {
             next.put(tendency, next.get(tendency).withOutcome(success));
@@ -87,13 +87,13 @@ public final class OpponentBeliefs {
         return new TendencyEstimate(successes, opportunities);
     }
 
-    private static boolean eligibleAggression(DecisionContext context, BettingStreet street) {
+    private boolean eligibleAggression(DecisionContext context, BettingStreet street) {
         return context.getStreet() == street
                 && (context.getLegalActions().contains(ResolvedActionType.BET)
                 || context.getLegalActions().contains(ResolvedActionType.RAISE));
     }
 
-    private static long aggressionCount(ActionPrediction prediction) {
+    private long aggressionCount(ActionPrediction prediction) {
         long bets = prediction.getCounts().getOrDefault(ResolvedActionType.BET, 0L);
         long raises = prediction.getCounts().getOrDefault(ResolvedActionType.RAISE, 0L);
         return Math.addExact(bets, raises);

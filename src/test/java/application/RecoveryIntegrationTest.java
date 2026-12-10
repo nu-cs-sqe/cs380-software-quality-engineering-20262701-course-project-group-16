@@ -105,10 +105,10 @@ class RecoveryIntegrationTest {
         assertEquals(BuyInLimits.MINIMUM, profiles.getChipBalance(account));
         assertTrue(profiles.getOverview(account).getHistory().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> repository.grantRecovery(
-                " ", "id", BEFORE_MIDNIGHT.atZone(LOCAL).toLocalDate(), BEFORE_MIDNIGHT));
+                new RecoveryClaim(" ", "id", BEFORE_MIDNIGHT.atZone(LOCAL))));
         assertThrows(IllegalArgumentException.class, () -> repository.grantRecovery(
-                account.getProfile().getProfileId(), " ",
-                BEFORE_MIDNIGHT.atZone(LOCAL).toLocalDate(), BEFORE_MIDNIGHT));
+                new RecoveryClaim(account.getProfile().getProfileId(), " ",
+                        BEFORE_MIDNIGHT.atZone(LOCAL))));
     }
 
     @Test

@@ -17,6 +17,10 @@ public final class RecoveryChallenge {
     public String getId() { return id; }
     public List<RecoveryQuestion> getQuestions() { return questions; }
 
+    boolean passed(List<Integer> answers) {
+        return score(answers) >= PASS_SCORE;
+    }
+
     public int score(List<Integer> answers) {
         if (answers.size() != questions.size()) {
             throw new IllegalArgumentException("Answer every recovery question.");
@@ -24,10 +28,7 @@ public final class RecoveryChallenge {
         int score = 0;
         for (int index = 0; index < questions.size(); index++) {
             int choice = answers.get(index);
-            if (choice < 0 || choice >= RecoveryQuestion.CHOICES) {
-                throw new IllegalArgumentException("Choose a listed answer.");
-            }
-            if (choice == questions.get(index).correctChoice()) {
+            if (questions.get(index).acceptsAnswer(choice)) {
                 score++;
             }
         }

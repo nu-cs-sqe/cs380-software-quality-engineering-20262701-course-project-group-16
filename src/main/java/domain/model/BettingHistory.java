@@ -30,19 +30,22 @@ public final class BettingHistory {
 
     public BettingHistory(Optional<String> aggressor, long flopCBetAmount,
             long preflopRaiseCount) {
-        requireAggression(aggressor, flopCBetAmount, preflopRaiseCount);
         finalPreflopAggressorId = aggressor;
         this.flopCBetAmount = flopCBetAmount;
         this.preflopRaiseCount = preflopRaiseCount;
+        validateAggression();
     }
 
-    private static void requireAggression(Optional<String> aggressor, long cBet, long raises) {
-        if (aggressor.filter(String::isBlank).isPresent() || cBet < 0
-                || (cBet > 0 && aggressor.isEmpty())) {
+    private void validateAggression() {
+        boolean hasAggressor = finalPreflopAggressorId.isPresent();
+        boolean blankId = finalPreflopAggressorId.filter(String::isBlank).isPresent();
+        boolean unraisedCBet = flopCBetAmount > 0 && !hasAggressor;
+        if (blankId || flopCBetAmount < 0 || unraisedCBet) {
             throw new IllegalArgumentException(
                     "A c-bet needs an aggressor; IDs and amounts must be valid.");
         }
-        if (raises < 0 || (raises == 0) != aggressor.isEmpty()) {
+        boolean hasRaises = preflopRaiseCount > 0;
+        if (preflopRaiseCount < 0 || hasRaises != hasAggressor) {
             throw new IllegalArgumentException("A positive raise count requires an aggressor.");
         }
     }
@@ -60,13 +63,11 @@ public final class BettingHistory {
     }
 
     BettingHistory after(AcceptedAction action) {
-        if (action.getStreet() == BettingStreet.PREFLOP
-                && action.getType() == ResolvedActionType.RAISE) {
-            return new BettingHistory(Optional.of(action.getPlayerId()), 0,
-                    Math.addExact(preflopRaiseCount, 1));
+        if (action.isPreflopRaise()) {
+            long nextRaiseCount = Math.addExact(preflopRaiseCount, 1);
+            return new BettingHistory(action.getPlayerId(), 0, nextRaiseCount);
         }
-        if (action.getStreet() == BettingStreet.FLOP && action.getType() == ResolvedActionType.BET
-                && action.getStatsContext().hasFlopCBetOpportunity()) {
+        if (action.isFlopContinuationBet()) {
             return new BettingHistory(finalPreflopAggressorId,
                     action.getRoundContributionAfter(), preflopRaiseCount);
         }

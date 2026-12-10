@@ -2,17 +2,9 @@ package application;
 
 import domain.model.ActionRequest;
 import java.util.Optional;
-import java.util.OptionalLong;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiFunction;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.LongSupplier;
+import java.util.function.*;
 
 /** One bounded background worker; all lifecycle calls and callbacks belong to the owner. */
 public final class BotWorker implements BotScheduler {
@@ -20,60 +12,39 @@ public final class BotWorker implements BotScheduler {
     private static final int QUEUE_CAPACITY = 1;
     private static final long DEFAULT_BUDGET = TimeUnit.SECONDS.toNanos(1);
     private final BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer;
-    private final Consumer<Runnable> execute;
-    private final Runnable shutdown;
-    private final Consumer<Runnable> owner;
-    private final LongSupplier nanoTime;
-    private final OptionalLong budget;
-    private Optional<AtomicBoolean> cancellation = Optional.empty();
-    private Object generation = new Object();
+    private final Dispatch dispatch;
+    private final DecisionBudget budget;
+    private Optional<Calculation> pending = Optional.empty();
     private volatile boolean closed;
 
     BotWorker(BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
-            Consumer<Runnable> execute, Runnable shutdown, Consumer<Runnable> owner,
-            LongSupplier nanoTime, long budget) {
-        this(computer, execute, shutdown, owner, nanoTime, positiveBudget(budget));
-    }
-
-    private BotWorker(BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
-            Consumer<Runnable> execute, Runnable shutdown, Consumer<Runnable> owner,
-            LongSupplier nanoTime, OptionalLong budget) {
+            Dispatch dispatch, DecisionBudget budget) {
         this.computer = computer;
-        this.execute = execute;
-        this.shutdown = shutdown;
-        this.owner = owner;
-        this.nanoTime = nanoTime;
+        this.dispatch = dispatch;
         this.budget = budget;
-    }
-
-    private static OptionalLong positiveBudget(long budget) {
-        if (budget <= 0) {
-            throw new IllegalArgumentException("A positive decision budget is required.");
-        }
-        return OptionalLong.of(budget);
     }
 
     public static BotWorker background(
             BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
             Consumer<Runnable> owner) {
-        return background(computer, owner, OptionalLong.of(DEFAULT_BUDGET));
+        return background(computer, owner, new DecisionBudget(System::nanoTime, DEFAULT_BUDGET));
     }
 
-    /** Desktop calculations use interruption and generation cancellation without a deadline. */
+    /** Desktop calculations use interruption and explicit cancellation without a deadline. */
     public static BotWorker interruptible(
             BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
             Consumer<Runnable> owner) {
-        return background(computer, owner, OptionalLong.empty());
+        return background(computer, owner, new DecisionBudget());
     }
 
     private static BotWorker background(
             BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
-            Consumer<Runnable> owner, OptionalLong budget) {
+            Consumer<Runnable> owner, DecisionBudget budget) {
         ThreadPoolExecutor pool = new ThreadPoolExecutor(WORKERS, WORKERS, 0,
                 TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY),
                 BotWorker::daemonThread, new ThreadPoolExecutor.DiscardOldestPolicy());
-        return new BotWorker(computer, pool::execute, pool::shutdownNow, owner,
-                System::nanoTime, budget);
+        Dispatch dispatch = new Dispatch(pool::execute, pool::shutdownNow, owner);
+        return new BotWorker(computer, dispatch, budget);
     }
 
     static Thread daemonThread(Runnable command) {
@@ -88,77 +59,103 @@ public final class BotWorker implements BotScheduler {
             throw new IllegalStateException("The bot worker is closed.");
         }
         cancel();
-        AtomicBoolean cancelled = new AtomicBoolean();
-        cancellation = Optional.of(cancelled);
-        Object expected = generation;
-        long started = nanoTime.getAsLong();
-        BooleanSupplier stop = () -> cancelled.get() || Thread.currentThread().isInterrupted()
-                || expired(started);
-        Runnable job = () -> calculate(turn, stop, started, expected, accepted, failed);
-        schedule(job, expected, failed);
+        Calculation job = new Calculation(turn, accepted, failed);
+        pending = Optional.of(job);
+        job.schedule();
     }
 
-    private void schedule(Runnable job, Object expected, Consumer<BotFailure> failed) {
-        try {
-            execute.accept(job);
-        } catch (RejectedExecutionException rejected) {
-            deliver(expected, () -> failed.accept(BotFailure.FAILED));
+    /** Routes jobs to the worker, results to the owner, and shuts down the worker. */
+    static final class Dispatch {
+        private final Consumer<Runnable> execute;
+        private final Runnable shutdown;
+        private final Consumer<Runnable> owner;
+
+        Dispatch(Consumer<Runnable> execute, Runnable shutdown, Consumer<Runnable> owner) {
+            this.execute = execute;
+            this.shutdown = shutdown;
+            this.owner = owner;
         }
     }
 
-    private void calculate(BotTurn turn, BooleanSupplier stop, long started, Object expected,
-            Consumer<ActionRequest> accepted, Consumer<BotFailure> failed) {
-        ActionRequest action;
-        try {
-            action = runningCalculation(turn, stop);
-        } catch (CancellationException cancelled) {
-            BotFailure reason = expired(started) ? BotFailure.TIMED_OUT : BotFailure.FAILED;
-            deliver(expected, () -> failed.accept(reason));
-            return;
-        } catch (RuntimeException failure) {
-            deliver(expected, () -> failed.accept(BotFailure.FAILED));
-            return;
+    private final class Calculation implements Runnable {
+        private final BotTurn turn;
+        private final Consumer<ActionRequest> accepted;
+        private final Consumer<BotFailure> failed;
+        private final BooleanSupplier timedOut = budget.startTimer();
+        private final AtomicBoolean cancelled = new AtomicBoolean();
+
+        Calculation(BotTurn turn, Consumer<ActionRequest> accepted, Consumer<BotFailure> failed) {
+            this.turn = turn;
+            this.accepted = accepted;
+            this.failed = failed;
         }
-        deliver(expected, () -> accepted.accept(action));
-    }
 
-    private ActionRequest runningCalculation(BotTurn turn, BooleanSupplier stop) {
-        requireRunning(stop);
-        ActionRequest action = computer.apply(turn, stop);
-        requireRunning(stop);
-        return action;
-    }
-
-    private static void requireRunning(BooleanSupplier stop) {
-        if (stop.getAsBoolean()) {
-            throw new CancellationException("This bot job is no longer current.");
-        }
-    }
-
-    private boolean expired(long started) {
-        return budget.isPresent() && nanoTime.getAsLong() - started >= budget.getAsLong();
-    }
-
-    private void deliver(Object expected, Runnable completion) {
-        try {
-            owner.accept(() -> {
-                if (!closed && generation == expected) {
-                    cancellation = Optional.empty();
-                    completion.run();
-                }
-            });
-        } catch (RejectedExecutionException stopped) {
-            if (!closed) {
-                throw stopped;
+        void schedule() {
+            try {
+                dispatch.execute.accept(this);
+            } catch (RejectedExecutionException rejected) {
+                fail(BotFailure.FAILED);
             }
+        }
+
+        @Override
+        public void run() {
+            ActionRequest action;
+            try {
+                requireRunning();
+                action = computer.apply(turn, this::shouldStop);
+                requireRunning();
+            } catch (CancellationException stopped) {
+                fail(timedOut.getAsBoolean() ? BotFailure.TIMED_OUT : BotFailure.FAILED);
+                return;
+            } catch (RuntimeException failure) {
+                fail(BotFailure.FAILED);
+                return;
+            }
+            deliver(() -> accepted.accept(action));
+        }
+
+        private void requireRunning() {
+            if (shouldStop()) {
+                throw new CancellationException("This bot job is no longer current.");
+            }
+        }
+
+        private boolean shouldStop() {
+            return cancelled.get() || Thread.currentThread().isInterrupted()
+                    || timedOut.getAsBoolean();
+        }
+
+        private void fail(BotFailure reason) {
+            deliver(() -> failed.accept(reason));
+        }
+
+        private void deliver(Runnable completion) {
+            try {
+                dispatch.owner.accept(() -> completeIfCurrent(completion));
+            } catch (RejectedExecutionException stopped) {
+                if (!closed) {
+                    throw stopped;
+                }
+            }
+        }
+
+        private void completeIfCurrent(Runnable completion) {
+            if (pending.filter(job -> job == this).isPresent()) {
+                pending = Optional.empty();
+                completion.run();
+            }
+        }
+
+        void cancel() {
+            cancelled.set(true);
         }
     }
 
     @Override
     public void cancel() {
-        cancellation.ifPresent(flag -> flag.set(true));
-        cancellation = Optional.empty();
-        generation = new Object();
+        pending.ifPresent(Calculation::cancel);
+        pending = Optional.empty();
     }
 
     @Override
@@ -166,7 +163,7 @@ public final class BotWorker implements BotScheduler {
         if (!closed) {
             closed = true;
             cancel();
-            shutdown.run();
+            dispatch.shutdown.run();
         }
     }
 }

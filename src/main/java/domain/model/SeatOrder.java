@@ -1,7 +1,5 @@
 package domain.model;
 
-import static domain.model.GameConfig.SEAT_COUNT;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -23,8 +21,8 @@ public final class SeatOrder {
         return bySeat;
     }
 
-    private static List<PlayerState> indexPlayers(List<PlayerState> players) {
-        if (players.size() != SEAT_COUNT) {
+    private List<PlayerState> indexPlayers(List<PlayerState> players) {
+        if (players.size() != GameConfig.SEAT_COUNT) {
             throw new IllegalArgumentException("Six stable seat records are required.");
         }
         Set<String> ids = new HashSet<>();
@@ -80,8 +78,8 @@ public final class SeatOrder {
 
     private OptionalInt nextAfter(int seat, Predicate<PlayerState> eligible) {
         requireSeat(seat);
-        for (int distance = 1; distance <= SEAT_COUNT; distance++) {
-            int next = (seat + distance) % SEAT_COUNT;
+        for (int distance = 1; distance <= GameConfig.SEAT_COUNT; distance++) {
+            int next = (seat + distance) % GameConfig.SEAT_COUNT;
             if (eligible.test(bySeat.get(next))) {
                 return OptionalInt.of(next);
             }
@@ -90,14 +88,14 @@ public final class SeatOrder {
     }
 
     static boolean isValidSeat(int seat) {
-        return seat >= 0 && seat < SEAT_COUNT;
+        return seat >= 0 && seat < GameConfig.SEAT_COUNT;
     }
 
     static int clockwiseOffsetAfter(int anchor, int seat) {
-        return Math.floorMod(seat - anchor - 1, SEAT_COUNT);
+        return Math.floorMod(seat - anchor - 1, GameConfig.SEAT_COUNT);
     }
 
-    private static void requireSeat(int seat) {
+    private void requireSeat(int seat) {
         if (!isValidSeat(seat)) {
             throw new IllegalArgumentException("Seat must be between zero and five.");
         }

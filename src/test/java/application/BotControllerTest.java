@@ -219,10 +219,11 @@ class BotControllerTest {
         }
 
         @Override public void invalidateBotTurns() {
-            current = current.map(value -> new BotTurn(value.getMatchId(),
-                    value.getRevision() + 1, value.getView(), value.getLegalActions(),
-                    value.getScenario(), value.getCallRefund(), value.getBeliefs(),
-                    value.getPersonality()));
+            current = current.map(value -> {
+                BotTurn.Decision next = new BotTurn.Decision(value.getMatchId(),
+                        value.getRevision() + 1, value.getView(), value.getLegalActions());
+                return new BotTurn(next, value.call(), value.getBeliefs(), value.getPersonality());
+            });
         }
 
         @Override public void refreshPrivateHandoff() {
