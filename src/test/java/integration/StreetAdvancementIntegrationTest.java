@@ -151,7 +151,7 @@ class StreetAdvancementIntegrationTest {
                 return 0;
             }
         };
-        return new GameInitializer(config, dealer, new Random(7)).start(2);
+        return new GameInitializer(config, dealer, new Random(7)).start(Set.of(0, 1));
     }
 
     private static GameState copyWith(GameState before, List<PlayerState> players,

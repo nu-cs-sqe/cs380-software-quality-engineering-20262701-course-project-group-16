@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class ShortBlindIntegrationTest {
     @Test
     void headsUpPlayerCanActuallyCallAShortBigBlind() {
-        GameState state = new NextHand(new Random(1)).start(completed(0, 15, 0, 0, 5985, 0, 0));
+        GameState paid = completed(0, 15, 0, 0, 5985, 0, 0);
+        GameState state = new NextHand(new Random(1)).dealNextRoster(paid, paid.getPlayers());
         BettingResult accepted = new BettingEngine().apply(state,
                 new ActionRequest("p3", ActionType.CALL));
         assertEquals(5, accepted.getAcceptedAction().getChipsAdded());
@@ -21,7 +22,8 @@ class ShortBlindIntegrationTest {
 
     @Test
     void multiwayShortBigBlindKeepsTheFullMinimumCall() {
-        GameState state = new NextHand(new Random(1)).start(completed(5, 5885, 100, 15, 0, 0, 0));
+        GameState paid = completed(5, 5885, 100, 15, 0, 0, 0);
+        GameState state = new NextHand(new Random(1)).dealNextRoster(paid, paid.getPlayers());
         assertEquals(20, state.getCurrentBet());
         BettingResult accepted = new BettingEngine().apply(state,
                 new ActionRequest("p0", ActionType.CALL));

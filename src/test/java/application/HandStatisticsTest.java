@@ -1,5 +1,6 @@
 package application;
 
+import java.util.Set;
 import domain.model.AcceptedAction;
 import domain.model.BettingStreet;
 import domain.model.GameSetup;
@@ -110,7 +111,7 @@ class HandStatisticsTest {
 
     @Test
     void startsCollectorsForEveryDealtPlayer() {
-        GameState state = new GameInitializer().start(2);
+        GameState state = new GameInitializer().start(Set.of(0, 1));
         Consumer<AcceptedAction> record = HandStatistics.start(state);
         for (var player : state.getPlayers()) {
             String id = player.getId();
@@ -124,7 +125,7 @@ class HandStatisticsTest {
 
     @Test
     void undealtSeatsCannotRecordVoluntaryActions() {
-        GameState state = new GameSetup().create(1);
+        GameState state = new GameSetup().create(Set.of(0));
         Consumer<AcceptedAction> record = HandStatistics.start(state);
         assertThrows(IllegalArgumentException.class, () -> record.accept(action(
                 state.getHandId(), state.getPlayers().get(0).getId(),

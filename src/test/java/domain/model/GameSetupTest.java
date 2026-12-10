@@ -26,7 +26,7 @@ class GameSetupTest {
 
     @Test
     void GU_01() {
-        GameState state = new GameSetup().create(2);
+        GameState state = new GameSetup().create(Set.of(0, 1));
 
         assertEquals(6, state.getPlayers().size());
         assertEquals(6000, state.getTotalChips());
@@ -39,7 +39,7 @@ class GameSetupTest {
         DealerRandom random = new DealerRandom(0);
         GameSetup setup = new GameSetup(new GameConfig(), random);
 
-        assertThrows(IllegalArgumentException.class, () -> setup.create(-1));
+        assertThrows(IllegalArgumentException.class, () -> setup.create(Set.of(-1)));
         assertEquals(0, random.calls);
     }
 
@@ -48,7 +48,7 @@ class GameSetupTest {
         DealerRandom random = new DealerRandom(0);
         GameSetup setup = new GameSetup(new GameConfig(), random);
 
-        assertThrows(IllegalArgumentException.class, () -> setup.create(0));
+        assertThrows(IllegalArgumentException.class, () -> setup.create(Set.of()));
         assertEquals(0, random.calls);
     }
 
@@ -57,7 +57,8 @@ class GameSetupTest {
         DealerRandom random = new DealerRandom(0);
         GameSetup setup = new GameSetup(new GameConfig(), random);
 
-        assertThrows(IllegalArgumentException.class, () -> setup.create(7));
+        Set<Integer> tooManySeats = Set.of(0, 1, 2, 3, 4, 5, 6);
+        assertThrows(IllegalArgumentException.class, () -> setup.create(tooManySeats));
         assertEquals(0, random.calls);
     }
 
@@ -66,13 +67,13 @@ class GameSetupTest {
         DealerRandom random = new DealerRandom(0);
         GameSetup setup = new GameSetup(new GameConfig(), random);
 
-        assertThrows(IllegalArgumentException.class, () -> setup.create(2147483647));
+        assertThrows(IllegalArgumentException.class, () -> setup.create(Set.of(2147483647)));
         assertEquals(0, random.calls);
     }
 
     @Test
     void GU_08() {
-        GameState state = setup(0).create(1);
+        GameState state = setup(0).create(Set.of(0));
 
         assertEquals(6, state.getPlayers().size());
         assertEquals(1, state.getPlayers().stream()
@@ -90,7 +91,7 @@ class GameSetupTest {
 
     @Test
     void GU_09() {
-        GameState state = setup(0).create(2);
+        GameState state = setup(0).create(Set.of(0, 1));
 
         assertEquals(6, state.getPlayers().size());
         assertEquals(2, state.getPlayers().stream()
@@ -108,7 +109,7 @@ class GameSetupTest {
 
     @Test
     void GU_10() {
-        GameState state = setup(0).create(5);
+        GameState state = setup(0).create(Set.of(0, 1, 2, 3, 4));
 
         assertEquals(6, state.getPlayers().size());
         assertEquals(5, state.getPlayers().stream()
@@ -126,7 +127,7 @@ class GameSetupTest {
 
     @Test
     void GU_11() {
-        GameState state = setup(0).create(6);
+        GameState state = setup(0).create(Set.of(0, 1, 2, 3, 4, 5));
 
         assertEquals(6, state.getPlayers().size());
         assertEquals(6, state.getPlayers().stream()
@@ -144,7 +145,7 @@ class GameSetupTest {
 
     @Test
     void GU_12() {
-        GameState state = setup(0).create(2);
+        GameState state = setup(0).create(Set.of(0, 1));
 
         assertEquals(0, state.getDealerSeat());
         assertEquals(1, state.getSmallBlindSeat());
@@ -167,7 +168,7 @@ class GameSetupTest {
     @Test
     void GU_13() {
         DealerRandom random = new DealerRandom(0);
-        GameState state = new GameSetup(new GameConfig(), random).create(2);
+        GameState state = new GameSetup(new GameConfig(), random).create(Set.of(0, 1));
 
         assertEquals(1, random.calls);
         assertEquals(6, random.bound);
@@ -180,7 +181,7 @@ class GameSetupTest {
     @Test
     void GU_14() {
         DealerRandom random = new DealerRandom(1);
-        GameState state = new GameSetup(new GameConfig(), random).create(2);
+        GameState state = new GameSetup(new GameConfig(), random).create(Set.of(0, 1));
 
         assertEquals(1, random.calls);
         assertEquals(6, random.bound);
@@ -193,7 +194,7 @@ class GameSetupTest {
     @Test
     void GU_15() {
         DealerRandom random = new DealerRandom(2);
-        GameState state = new GameSetup(new GameConfig(), random).create(2);
+        GameState state = new GameSetup(new GameConfig(), random).create(Set.of(0, 1));
 
         assertEquals(1, random.calls);
         assertEquals(6, random.bound);
@@ -206,7 +207,7 @@ class GameSetupTest {
     @Test
     void GU_16() {
         DealerRandom random = new DealerRandom(3);
-        GameState state = new GameSetup(new GameConfig(), random).create(2);
+        GameState state = new GameSetup(new GameConfig(), random).create(Set.of(0, 1));
 
         assertEquals(1, random.calls);
         assertEquals(6, random.bound);
@@ -219,7 +220,7 @@ class GameSetupTest {
     @Test
     void GU_17() {
         DealerRandom random = new DealerRandom(4);
-        GameState state = new GameSetup(new GameConfig(), random).create(2);
+        GameState state = new GameSetup(new GameConfig(), random).create(Set.of(0, 1));
 
         assertEquals(1, random.calls);
         assertEquals(6, random.bound);
@@ -232,7 +233,7 @@ class GameSetupTest {
     @Test
     void GU_18() {
         DealerRandom random = new DealerRandom(5);
-        GameState state = new GameSetup(new GameConfig(), random).create(2);
+        GameState state = new GameSetup(new GameConfig(), random).create(Set.of(0, 1));
 
         assertEquals(1, random.calls);
         assertEquals(6, random.bound);
@@ -244,7 +245,7 @@ class GameSetupTest {
 
     @Test
     void GU_19() {
-        GameState state = setup(0).create(2);
+        GameState state = setup(0).create(Set.of(0, 1));
 
         assertEquals(GamePhase.SETUP, state.getPhase());
         assertTrue(state.getCommunityCards().isEmpty());
@@ -263,7 +264,7 @@ class GameSetupTest {
     @Test
     void GU_20() {
         GameState state = new GameSetup(new GameConfig(2000, 20, 40),
-                new DealerRandom(0)).create(2);
+                new DealerRandom(0)).create(Set.of(0, 1));
         assertEquals(1980, state.getPlayers().get(1).getChipStack());
         assertEquals(1960, state.getPlayers().get(2).getChipStack());
         assertEquals(60, state.getPot());
@@ -274,7 +275,8 @@ class GameSetupTest {
 
     @Test
     void GU_21() {
-        GameState state = new GameSetup(new GameConfig(20, 10, 20), new DealerRandom(0)).create(1);
+        GameSetup setup = new GameSetup(new GameConfig(20, 10, 20), new DealerRandom(0));
+        GameState state = setup.create(Set.of(0));
         PlayerState bigBlind = state.getPlayerStates().get(2);
         assertEquals(0, bigBlind.getPlayer().getChipStack());
         assertEquals(PlayerStatus.ALL_IN, bigBlind.getStatus());
@@ -288,7 +290,8 @@ class GameSetupTest {
 
     @Test
     void GU_22() {
-        GameState state = new GameSetup(new GameConfig(2, 1, 2), new DealerRandom(0)).create(1);
+        GameSetup setup = new GameSetup(new GameConfig(2, 1, 2), new DealerRandom(0));
+        GameState state = setup.create(Set.of(0));
 
         assertEquals(1, state.getPlayers().get(1).getChipStack());
         assertEquals(0, state.getPlayers().get(2).getChipStack());
@@ -299,7 +302,8 @@ class GameSetupTest {
     @Test
     void GU_23() {
         long stack = Long.MAX_VALUE / 6;
-        GameState state = new GameSetup(new GameConfig(stack, 1, 2), new DealerRandom(0)).create(6);
+        GameSetup setup = new GameSetup(new GameConfig(stack, 1, 2), new DealerRandom(0));
+        GameState state = setup.create(Set.of(0, 1, 2, 3, 4, 5));
         long expectedTableTotal = stack * 6;
         long expectedSmallBlindStack = stack - 1;
         long expectedBigBlindStack = stack - 2;
@@ -313,8 +317,8 @@ class GameSetupTest {
     void GU_24() {
         DealerRandom random = new DealerRandom(0);
         GameSetup setup = new GameSetup(new GameConfig(), random);
-        GameState first = setup.create(2);
-        GameState second = setup.create(6);
+        GameState first = setup.create(Set.of(0, 1));
+        GameState second = setup.create(Set.of(0, 1, 2, 3, 4, 5));
 
         assertNotEquals(first.getHandId(), second.getHandId());
         Set<String> ids = new HashSet<>();
@@ -332,8 +336,8 @@ class GameSetupTest {
         GameSetup second = new GameSetup(new GameConfig(), new Random(2026));
 
         for (int match = 0; match < 12; match++) {
-            int firstDealerSeat = first.create(2).getDealerSeat();
-            int secondDealerSeat = second.create(2).getDealerSeat();
+            int firstDealerSeat = first.create(Set.of(0, 1)).getDealerSeat();
+            int secondDealerSeat = second.create(Set.of(0, 1)).getDealerSeat();
             assertEquals(firstDealerSeat, secondDealerSeat);
         }
     }
@@ -346,15 +350,6 @@ class GameSetupTest {
             assertThrows(IllegalArgumentException.class, () -> game.create(Set.of(seat)));
         }
         assertEquals(0, random.calls);
-    }
-
-    @Test
-    void firstSeatsAcceptsExactlyOneThroughSixHumans() {
-        assertThrows(IllegalArgumentException.class, () -> GameSetup.firstSeats(0));
-        assertEquals(Set.of(0), GameSetup.firstSeats(1));
-        assertEquals(Set.of(0, 1, 2, 3, 4, 5), GameSetup.firstSeats(GameConfig.SEAT_COUNT));
-        assertThrows(IllegalArgumentException.class,
-                () -> GameSetup.firstSeats(GameConfig.SEAT_COUNT + 1));
     }
 
     @Test

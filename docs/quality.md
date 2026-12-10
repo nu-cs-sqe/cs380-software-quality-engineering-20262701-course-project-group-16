@@ -8,6 +8,91 @@ no `ignoreFailures`, global suppression or baseline hiding existing warnings. Re
 CI uploads test, coverage, mutation and static-analysis reports even after a
 failed step.
 
+## Java-owned desktop controller
+
+The controller increment uses the accepted retirement tree
+`52d13e221911065d2652b9e00c3af4587b2c8e3e` for comparison. The Java suite
+passed 1,636 tests with zero failures, errors, or skips. Checkstyle and
+SpotBugs reported zero findings. The retained measurement scope produced
+JaCoCo counts of 4,271/4,273 lines, 2,039/2,044 branches, and 2,177/2,182
+complexity.
+
+PIT killed 2,584 of 2,608 mutants. All 23 baseline survivors matched by
+class, method descriptor, operator, and bytecode position. The remaining new
+survivor removes the fallback for a journal opened with fewer than two dealt
+seats. Supported openings pass `SeatOrder.positionsFor`, which requires at
+least two dealt seats before the journal is created. PIT reported zero
+uncovered mutants, timeouts, or run errors.
+
+The Java bridge tests exercise autonomous bot chains, a paused successor,
+explicit retries, and payment after both a rejected SQLite write and an
+ambiguous durable commit. An additional smoke run of the prepared Java 11
+engine stopped sending commands after a human fold. The engine recorded 16
+further public events and wrote one durable receipt while stdin was idle.
+Wager and replay checks now exercise the Java projections. A Java 11 smoke test
+also checked odd-pot preset rounding and both sides of the exact short all-in
+boundary. The desktop unit suite passed 33 tests after transferring the
+authoritative cases to Java.
+
+The renderer build, Java engine preparation, and signed Apple Silicon package
+passed. The ordinary native suite passed 13/13 twice. The final signed native
+run passed 13/13 with the Mac available in the foreground. An earlier signed
+run stalled on a registration balance before showdown. A focused rerun
+passed. Another run lost native keyboard focus before the last two runout
+tests and timed out in a separate side-pot private-card wait. The registration
+and private-card timeouts remain undiagnosed. The successful foreground run
+covers the same scenarios.
+
+## Electron frontend and localization retirement
+
+The Electron application is the supported UI. The Java engine continues to own
+account authorization, quiz scoring, funding, betting, hand settlement, and
+durable storage. React owns the locale catalog, quiz text, and display formatting.
+The results below record the accepted retirement and localization baseline.
+The course interpretation of the controller boundary and the funded table's
+per-hand win condition awaits instructor confirmation.
+
+The seven Swing classes and eight Swing test and fixture files retired. The
+Java suite replaces the two-seat continuation, asynchronous funded settlement
+retry, and empty legacy ledger scenarios with tests at the Java boundary.
+The desktop suite checks the exact localized fund labels, escaped display names,
+recovery choice identity and ordering, and lifetime statistics after restart.
+Renderer catalog tests cover missing and malformed messages, plural forms, and a
+third locale configured through resources. Historical Swing and Java catalog
+BVA, TDD, and verification entries below refer to their original checkpoints.
+
+The sole retired JaCoCo and PIT target is the Java `Localizations` class. Its
+baseline contributed 54 killed mutants. The Swing widget classes were outside
+that scope. The six SpotBugs filters for retired widgets were removed. The
+existing targets, exclusions, and thresholds for retained production code
+continue to apply. At that checkpoint, the test JDK supplied the event thread
+used by `BotBackgroundIntegrationTest`. The Java-owned controller replaced
+that test dependency with a single-thread executor. The packaged Java engine
+omits `java.desktop`.
+
+The Apple Silicon package passed signature verification and all 13 native
+Electron scenarios. The packaged Java 11 engine also passed a direct protocol
+smoke test with SQLite authentication and restart, recovery reward ownership,
+private seat handoff, five pots, failed settlement and retry, and paid-only
+history. The ordinary native run passed 12 of 13 cases. Its English startup
+case timed out while waiting for the first account balance and passed on a
+focused rerun. The cause of that intermittent timeout was undetermined.
+
+The full Java suite passed 1,624 tests with no failures, errors, or skips.
+The previous 1,775 included 105 Swing and 49 Java catalog invocations.
+The migration adds three Java regressions. The renderer suite passed 38 tests,
+up from 33 before the catalog changes. Checkstyle and SpotBugs reported zero
+findings. Scoped JaCoCo measured 4,219/4,220 lines, 2,006/2,010 branches,
+and 2,147/2,151 complexity. The remaining misses are the existing enum
+switch default and JDBC cleanup cases described below. These counts report
+instrumented coverage and do not establish independent path coverage.
+
+PIT killed 2,550 of 2,573 mutants, compared with 2,604 of 2,627 before
+retirement. The 54 removed mutants all belonged to the retired Java catalog.
+The same 23 mutants survived, matched by class, method descriptor, operator,
+and bytecode position. PIT reported no uncovered mutants, timeouts, or run
+errors. The prior survivor classifications remain applicable.
+
 ## Exact river bot decisions
 
 The reported river was J♦ Q♠ A♠ 10♦ K♣. Every possible holding plays the

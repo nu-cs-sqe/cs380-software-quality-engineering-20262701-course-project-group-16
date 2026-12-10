@@ -1,6 +1,53 @@
 # System design
 
-## Hand settlement and continuation
+## Supported application
+
+React/Electron provides the graphical interface. Electron starts
+`desktop.DesktopMain` with the staged Java 11 runtime and transports requests
+over private pipes. The Java bridge authenticates accounts and authorizes
+private views. `SetupSession.startSeatedTable` opens the funded roster, and the
+Java model and controller own betting, disclosure, settlement, and persistence.
+The renderer displays Java projections, translates content, and formats exact
+chip strings and timestamps. Electron also enforces native focus for private
+operations. See [desktop localization](localization.md).
+
+Java progresses bot turns and settles eligible hands on a single owner
+executor. Bot calculation and settlement writes return their outcomes to
+that executor. The desktop worker uses 512 trials and cooperative
+cancellation, preserving its interruption-only computation policy.
+Java waits for required disclosure before preparing payment. A failed bot job
+or settlement save waits for the player's explicit retry. Closing the child
+cancels bot work and lets an in-flight settlement finish.
+
+The renderer polls Java for public state. Snapshot sequence orders status
+changes separately from the hand revision used to validate actions. Private
+cards are delivered only in authorized reveal and inspect replies. Table
+options that previously paused bots send pause and resume intentions. A pause
+allows the current calculation to finish and delays starting its successor.
+As the renderer animates the public runout, Java can write and publish
+settlement independently.
+
+The funded account table is the sole supported mode. Explicit seat selection,
+authenticated accounts and chosen buy-ins all enter through
+`SetupSession.startSeatedTable`. It validates the roster and reads balances before
+publishing the opening hand. The same funded roster path carries stacks and
+top-ups into the next hand, with bot replacements for departed humans and busted
+bots. Random dealer selection and the opening and continuation deal sequences
+are preserved.
+
+Every payment freezes one account completion and one paid table. The save
+records balances, completed lifetime statistics and the receipt atomically.
+The single Java owner publishes paid chips and session statistics after that
+save. An ambiguous commit retries the identical receipt. Ending a paid table
+releases its reserved funds. Java still imports older profile catalogs and
+opens existing SQLite schemas.
+
+The instructor confirmed that per-hand winner determination and payouts meet
+the course win-condition requirement. Instructor confirmation remains pending
+on the React View boundary. Historical sections below describe earlier modes
+and interfaces.
+
+## Historical hand settlement and continuation
 
 Departed seats keep their stacks and receive no later cards or blinds. An
 all-in departure retains eligibility for the current hand. Two funded

@@ -29,7 +29,7 @@ class BotPlayedIntegrationTest {
 
     @Test
     void bp02CappedAllInCallExcludesIneligibleSidePotsAndMatchesSettlement() {
-        GameState base = BotFixtures.initializer().start(1);
+        GameState base = BotFixtures.initializer().start(Set.of(0));
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState old : base.getPlayerStates()) {
             int seat = old.getPlayer().getSeat();
@@ -48,9 +48,7 @@ class BotPlayedIntegrationTest {
                 base.getRemainingDeck().subList(0, 3),
                 base.getRemainingDeck().subList(3, base.getRemainingDeck().size()),
                 new BettingProgress(100, 20, Set.of(hero), Set.of(hero)));
-        SetupSession session = new SetupSession(
-                new GameInitializer(count -> raised, state -> state));
-        session.start(1);
+        SetupSession session = FundedTableFixture.at(raised);
         BotTurn turn = session.getBotTurn(64).orElseThrow();
         assertEquals(10, turn.getLegalActions().getCallCost());
         assertEquals(0, turn.getCallRefund());

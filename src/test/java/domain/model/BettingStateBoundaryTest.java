@@ -1,7 +1,6 @@
 package domain.model;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,21 +8,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BettingStateBoundaryTest {
-    @Test
-    void departedSeatsCannotRetainCardsOrCommitChipsInLaterHands() {
-        Player player = new Player("p", 0, PlayerType.HUMAN, 1000);
-        Card[] deck = FoundationFixtures.cards();
-        assertThrows(IllegalArgumentException.class, () ->
-                new PlayerState(player, PlayerStatus.DEPARTED, List.of(deck[0], deck[1]), 0, 0));
-        assertThrows(IllegalArgumentException.class, () ->
-                new PlayerState(player, PlayerStatus.DEPARTED, List.of(), 0, 1));
-        PlayerState departed = new PlayerState(player, PlayerStatus.DEPARTED, List.of(), 0, 0);
-        assertSame(player, departed.getPlayer());
-        assertFalse(departed.canAct());
-        assertFalse(departed.isParticipating());
-        assertFalse(departed.isDealtSeat());
-    }
-
     @Test
     void unfinishedPositionsRequireTwoDealtSeatsAndTheCorrectBigBlind() {
         FoundationFixtures.Fixture wrongBlind = FoundationFixtures.fixture();

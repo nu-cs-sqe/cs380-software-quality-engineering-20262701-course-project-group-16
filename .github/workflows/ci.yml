@@ -31,7 +31,12 @@ jobs:
         run: >-
           bash ./gradlew --no-daemon
           -Porg.gradle.java.installations.fromEnv=JAVA_HOME_11_X64,JAVA_HOME
-          clean build
+          clean build installDist
+
+      - name: Smoke-test the installed Java engine on Java 11
+        run: >-
+          JAVA_HOME="$JAVA_HOME_11_X64" python3 .github/scripts/smoke_engine.py
+          build/install/sqe-course-project/bin/sqe-course-project
 
       - name: Mutation testing for measured backend components
         run: >-

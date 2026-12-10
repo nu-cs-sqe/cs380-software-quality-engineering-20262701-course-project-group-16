@@ -44,11 +44,14 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
-    systemProperty("java.awt.headless", "true")
 }
 
 application {
-    mainClass.set("ui.Main")
+    mainClass.set("desktop.DesktopMain")
+}
+
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }
 
 // Shared scope includes betting, settlement, statistics and stable-seat continuation.
@@ -58,7 +61,6 @@ val measuredClasses = listOf(
     "domain.model.PlayerProfile",
     "domain.model.CompletedStatistics",
     "application.AuthenticatedProfile",
-    "application.ProfileMatch",
     "persistence.StatisticsProperties",
     "domain.model.PasswordHash",
     "domain.model.StoredProfile",
@@ -110,7 +112,6 @@ val measuredClasses = listOf(
     "application.SetupView",
     "application.ReviewedHand",
     "application.HandHistory",
-    "localization.Localizations",
     "bot.EquityPot",
     "bot.EquityRequest",
     "bot.EquityEstimate",
@@ -221,7 +222,7 @@ pitest {
     targetTests.set(setOf(
         "domain.model.*Test", "application.*Test", "integration.*Test",
         "persistence.*Test", "security.*Test",
-        "localization.LocalizationsTest", "bot.*Test", "bot.learning.*Test", "bot.policy.*Test"
+        "bot.*Test", "bot.learning.*Test", "bot.policy.*Test"
     ))
     threads.set(2)
     mutators.set(setOf("DEFAULTS"))

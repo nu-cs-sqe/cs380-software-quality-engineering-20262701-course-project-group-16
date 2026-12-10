@@ -10,7 +10,10 @@ each hand and saves account balances and statistics in SQLite.
 On an Apple Silicon Mac, open `desktop/release/River Room-darwin-arm64/River Room.app`
 after building the app. The package includes its Java runtime, fonts and artwork.
 
-To run from source, install Node.js 24, JDK 17 and JDK 11. From the repository root:
+React/Electron is the supported graphical application. To run from source, install
+Node.js 24, JDK 11, and JDK 17 or 25 for Gradle. On macOS the engine preparation
+script defaults to JDK 17 for Gradle. Set `GRADLE_JAVA_HOME` to use JDK 25.
+From the repository root:
 
 ```sh
 cd desktop
@@ -47,16 +50,13 @@ Run `npm test` for desktop unit tests. After building the renderer and engine,
 run `npm run test:desktop` for Electron tests with temporary accounts, or
 `npm run package` to create the desktop application in `desktop/release`.
 GitHub CI runs the desktop unit tests and React build alongside the Java checks.
-The original Swing interface is available through `bash ./gradlew run` from the
-repository root.
 See the [account-table contract](docs/design/shared-contract.md#week-8-account-table-api).
 
 Live bots combine Monte Carlo equity, learned public tendencies and varied legal
-decisions in a cancellable background worker.
+decisions in the separate Java engine process.
 
 Bot inputs contain only their own cards and public information. Match/hand/state
-checks reject old results. This is an adaptive heuristic; equity uses uniform
-opponent hands. See [quality checks and measurement scope](docs/quality.md).
+checks reject old results. The adaptive heuristic samples uniform opponent hands when an outcome requires estimation. See [quality checks and measurement scope](docs/quality.md).
 
 ## Contributors
 
@@ -105,69 +105,26 @@ installation directory and add
 
 Test reports appear at `build/reports/tests/test/index.html`.
 
-## Run the original Swing interface
+## Java engine launcher
 
-With the JDKs configured above, run `bash ./gradlew run` (Windows:
-`.\gradlew.bat run`) on a computer with a desktop display. Choose English or
-Chinese, then use **Profiles** to create a name/password account. Enter its
-password under **Sign in**, choose **Sign in and add**, and repeat for 1–6 humans.
-Select a player in the roster to edit their **Buy-in**. Choose a whole amount
-from 400 through their saved balance or leave it blank to use up to 1,000 chips.
-Then choose **Start Game**. Bots fill the remaining seats. The roster and buy-in
-choices apply to the next table. Bots act automatically while
-a thinking status appears. If calculation fails or times out, choose **Retry bot**.
-English is the default. Add future languages through resources/configuration;
-see [localization](docs/design/localization.md).
+`bash ./gradlew installDist` prepares the Java engine and its dependencies.
+The installed launcher at `build/install/sqe-course-project/bin/sqe-course-project`
+starts `desktop.DesktopMain`, which reads and writes line-delimited JSON.
+`bash ./gradlew run` also starts that engine and forwards standard input.
+Use the desktop npm commands above for the graphical application.
 
-Use **Fold**, **Check** or **Call**, or enter a round total and choose **Bet** or
-**Raise**. Engine-provided limits determine the allowed wagers. Pass the computer
-to the selected human before choosing **Reveal cards**. Switching humans/tabs,
-changing language, restarting or leaving the window hides cards and clears password
-fields. Profile authentication identifies accounts; private-card access still relies
-on shared-computer handoffs.
-
-After a result, choose **Settle hand**, then **Next hand**. **Statistics** shows
-current-table totals. **Profiles → Chip history** shows the selected signed-in
-account's saved balance, table chips, available funds and session gain/loss.
-Lifetime statistics have a separate tab. N/A means no qualifying opportunity.
-Between paid hands, use **Top up** to reserve more of the selected player's
-available funds or **End table** to release reservations. Closing the window
-discards unfinished play. Saved
-accounts/statistics are local in `~/.cs380-holdem/profiles.db`; they reopen after
-password verification. The first database open imports an existing
-`profiles.properties` catalog and leaves the original file in place.
-Storage errors leave settlement retryable.
-
-Use **Profiles → Chip recovery** to practice the rules in either language.
-A selected account below 400 chips can earn 200 chips by answering at least
-four of five questions correctly, up to three successful rewards per local
-calendar day. A seated player can claim after the current hand is paid.
-Successful rewards appear in **Chip history** and can be used for a buy-in
-or a between-hand top-up.
-
-Select a human and choose **Leave table** to retire their seat. Active humans fold
-immediately, including out-of-turn departures. Another pending player keeps their
-turn while betting remains open. All-in eligibility lasts through settlement.
-Account tables settle each hand and save the resulting account balances. See
-[quality results](docs/quality.md) for verification and acceptance status.
-Tests run headlessly with temporary catalogs, without creating real profiles.
-
-## Application initialization
-
-`new application.GameInitializer().start(humanCount)` starts a new match for
-1-6 humans with bots filling six seats. It initializes chips, dealer, blinds
-and first actor, shuffles a fresh deck, deals two cards per seat, and returns
-a PREFLOP GameState with 40 cards remaining. The Swing screen uses
-`application.SetupSession` and its immutable `SetupView`, which expose public
-player information and only the selected human's cards after explicit reveal.
-All domain classes are under `domain.model`; coordinators stay in `application`
-and Swing classes stay in `ui`.
+The lobby uses explicit seats and chosen buy-ins. The Java controller validates
+the roster and opens the game through `SetupSession.startSeatedTable`. The
+funded account table is the sole supported mode. Each completed hand
+determines its winners and pays its pots, as accepted by the instructor for
+the course win condition.
+`SetupView` and the bridge provide public snapshots and authorized private data.
 
 ## Local account backend
 
 `ProfileService` provides `create(name, password)`, `list()`, `find(profileId)` and
 `authenticate(profileId, password)`. `login` returns a verified account handle
-for lifetime statistics and `SetupSession.startProfiles`. Passwords are caller-owned `char[]` values;
+for lifetime statistics and funded table startup. Passwords are caller-owned `char[]` values;
 new registration requires 6–15 characters. Existing longer account passwords still verify. Only authentication verifies
 access; list/find expose public selection metadata. IDs are generated separately
 from match participants and seats.
@@ -182,12 +139,12 @@ statistics. New and imported accounts receive 2,000 virtual chips once.
 include table chips. Completed-hand results update balances, history and lifetime
 statistics in one transaction. Profile history shows the saved result.
 Read failures reject corrupt data without resetting it.
-The application must serialize writes. Profile-bound matches save completed raw
-counters and duplicate-prevention IDs before publishing settlement; failed saves
-remain retryable. Lifetime data survives restarts while new matches reset stacks
-and match totals. Unfinished matches are never saved. The desktop Profiles tab
-uses these APIs; account/password work runs off Swing's event thread. The optional
-`cs380.profileDirectory` JVM property selects another local data directory.
+The Java engine serializes account operations. Funded tables save the completed
+hand receipt before publishing settlement. Failed saves remain retryable.
+Lifetime data survives restarts. Closing the app discards unfinished play.
+The optional `cs380.profileDirectory` JVM property selects another local data
+directory. The recovery quiz is available in the signed-in account dashboard
+and the paid table's funding controls. Its rewards appear in chip history.
 See [account design](docs/design/README.md#local-password-accounts).
 ## Standalone equity API
 
@@ -205,13 +162,14 @@ opponent learning is in `bot.learning`, varied action selection is in
 
 The [CI workflow](.github/workflows/ci.yml) runs the build, JUnit tests,
 Checkstyle, SpotBugs, JaCoCo and PIT on pushes and PRs targeting `main`. It uses
-JDK 25 for Gradle and JDK 11 for compilation/tests, and uploads quality reports.
+JDK 25 for Gradle and JDK 11 for compilation, tests, and an installed-engine
+startup smoke test. It also uploads quality reports.
 Check the actual workflow result on your PR before merging; remote execution
 and required status-check enforcement still need verification after push.
 
 Run `bash ./gradlew build` for tests/static checks/coverage and
 `bash ./gradlew pitest` for mutation testing. The team suite and shared static
-checks run across the project; coverage/PIT use 66 documented parent components,
+checks run across the project. Coverage and PIT use the documented Java inventory,
 including betting/state, dealing, settlement, continuation, PlayStats, profiles,
 password/storage services and bot components. These are scoped metrics. The build
 also checks named table-rule constants and production formatting; see the quality
@@ -237,7 +195,7 @@ exceptions. There is no invented metric threshold that hides findings.
 
 ### Code Coverage
 
-Coverage uses the documented 66-component scope, including betting, InitialDeal and the
+Coverage uses the documented Java scope, including betting, InitialDeal and the
 shared session/view, statistics collectors and settlement. The rubric targets 100%
 cyclomatic coverage, with View/Main/Enum exemptions. JaCoCo line, branch
 and covered-complexity counters are reported separately; these do not prove
@@ -247,7 +205,7 @@ cover components outside that measurement scope.
 
 ### Mutation Testing
 
-PIT uses the DEFAULTS operator group on the documented 66-component scope. The target
+PIT uses the DEFAULTS operator group on the documented Java scope. The target
 is to kill every non-equivalent mutant. Actual raw scores and each surviving
 mutant's reasoning remain visible in [quality.md](docs/quality.md), including
 the unresolved acceptance of a contract-preserving constant hash. Survivor reasoning and acceptance limits are documented alongside the raw score.

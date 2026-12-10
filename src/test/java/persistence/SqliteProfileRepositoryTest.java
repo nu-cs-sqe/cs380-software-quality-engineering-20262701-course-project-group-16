@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SqliteProfileRepositoryTest {
+    private static final String READ_SCHEMA_VERSION = SqlSource.read("profiles/read-version");
     private static final String SALT = "AAECAwQFBgcICQoLDA0ODw==";
     private static final String HASH = "7xdxRO7JQgy8EJPSqLNEqSvFBtDU7JwCjdGfgyTYweY=";
     private static final String PASSWORD = "PokerPlayer123";
@@ -82,6 +83,20 @@ class SqliteProfileRepositoryTest {
     }
 
     @Test
+    void aFreshCatalogPublishesSchemaVersionFour() throws IOException, SQLException {
+        SqliteProfileRepository repository = new SqliteProfileRepository(directory);
+        repository.load();
+
+        String url = "jdbc:sqlite:" + directory.resolve("profiles.db");
+        try (Connection connection = DriverManager.getConnection(url);
+                Statement query = connection.createStatement();
+                java.sql.ResultSet version = query.executeQuery(READ_SCHEMA_VERSION)) {
+            assertTrue(version.next());
+            assertEquals(4, version.getInt(1));
+        }
+    }
+
+    @Test
     void rejectsRegistrationWithAnExistingIdAndKeepsTheSavedProfile() throws IOException {
         SqliteProfileRepository first = new SqliteProfileRepository(directory);
         StoredProfile existing = profile("existing", 2_150);
@@ -121,8 +136,7 @@ class SqliteProfileRepositoryTest {
         SqliteProfileRepository repository = new SqliteProfileRepository(directory);
         StoredProfile existing = profile("existing", 1_200);
         repository.save(List.of(existing));
-        execute("CREATE TRIGGER reject_account BEFORE INSERT ON profiles "
-                + "WHEN NEW.id = 'blocked' BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+        executeFixture(SqlFixture.REJECT_ACCOUNT);
         StoredProfile updated = new StoredProfile(existing.getProfile(), existing.getPasswordHash(),
                 completed("would-rollback"), 0);
         assertThrows(IOException.class,
@@ -147,10 +161,10 @@ class SqliteProfileRepositoryTest {
     void refusesToInitializeAnEmptyDatabaseMarkedWithAnUnsupportedVersion()
             throws IOException, SQLException {
         SqliteProfileRepository repository = new SqliteProfileRepository(directory);
-        execute("PRAGMA user_version = 99");
+        executeFixture(SqlFixture.SCHEMA_UNSUPPORTED);
         assertThrows(IOException.class, repository::load);
         assertThrows(IOException.class, () -> repository.save(List.of(profile("new", 0))));
-        execute("PRAGMA user_version = 0");
+        executeFixture(SqlFixture.SCHEMA_UNINITIALIZED);
         assertTrue(repository.load().isEmpty());
     }
 
@@ -160,14 +174,14 @@ class SqliteProfileRepositoryTest {
         SqliteProfileRepository repository = new SqliteProfileRepository(directory);
         StoredProfile player = profile("original", 0);
         repository.save(List.of(player));
-        execute("ALTER TABLE profiles RENAME TO original_profiles");
-        execute("CREATE TABLE profiles AS SELECT * FROM original_profiles");
-        execute("UPDATE profiles SET completed_statistics = 'profile.stats.HANDS=oops'");
+        executeFixture(SqlFixture.RENAME_PROFILES);
+        executeFixture(SqlFixture.COPY_UNCONSTRAINED_PROFILES);
+        executeFixture(SqlFixture.CORRUPT_STATISTICS);
         assertThrows(IOException.class, repository::load);
-        execute("UPDATE profiles SET completed_statistics = NULL");
+        executeFixture(SqlFixture.CLEAR_STATISTICS);
         assertThrows(IOException.class, repository::load);
-        execute("DROP TABLE profiles");
-        execute("ALTER TABLE original_profiles RENAME TO profiles");
+        executeFixture(SqlFixture.DROP_PROFILES);
+        executeFixture(SqlFixture.RESTORE_PROFILES);
         assertEquals(0, repository.load().get(0).getChipBalance());
     }
 
@@ -183,7 +197,7 @@ class SqliteProfileRepositoryTest {
         assertEquals("legacy", legacy.load().get(0).getProfile().getProfileId());
     }
 
-    private void execute(String sql) throws SQLException {
+    private void executeFixture(String sql) throws SQLException {
         try (Connection connection =
                      DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("profiles.db"));
                 Statement statement = connection.createStatement()) {

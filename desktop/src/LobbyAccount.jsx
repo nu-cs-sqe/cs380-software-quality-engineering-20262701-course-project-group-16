@@ -4,35 +4,35 @@ import { localeCatalog } from './locales.mjs';
 import Recovery from './Recovery.jsx';
 
 export function AccessForm({t, slot, seat, profiles, busy, onAuth}) {
-  const [mode, setMode] = useState(profiles.length || seat.id ? 'login' : 'register');
+  const [mode, setMode] = useState(profiles.length || seat.accountId ? 'login' : 'register');
   const [choice, setChoice] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const login = mode === 'login' || Boolean(seat.id);
-  const id = seat.id || choice || profiles[0]?.id || '';
+  const login = mode === 'login' || Boolean(seat.accountId);
+  const id = seat.accountId || choice || profiles[0]?.accountId || '';
   const allow = password.length && (login ? id : name.trim());
 
   function submit(event) {
     event.preventDefault();
     if (!allow || busy) return;
-    const fields = login ? {id, password} : {name:name.trim(), password};
+    const fields = login ? {accountId:id, password} : {name:name.trim(), password};
     setPassword('');
     onAuth(login ? 'login' : 'register', fields);
   }
   return <>
     <div className="rr-eyebrow">{t.slot(slot + 1)}</div>
-    <h2>{seat.id ? seat.name : t.access}</h2>
-    {seat.id ? <p className="rr-muted">{t.locked}</p> :
+    <h2>{seat.accountId ? seat.name : t.access}</h2>
+    {seat.accountId ? <p className="rr-muted">{t.locked}</p> :
       <div className="rr-segments" role="group" aria-label={t.access}>
         {[['login', t.signIn], ['register', t.register]].map(([value, label]) =>
           <button key={value} type="button" aria-pressed={mode === value}
             onClick={() => { setMode(value); setPassword(''); }}>{label}</button>)}
       </div>}
     <form onSubmit={submit} className="rr-auth">
-      {login && !seat.id && <label>{t.account}
+      {login && !seat.accountId && <label>{t.account}
         <select value={id} onChange={event => setChoice(event.target.value)} disabled={busy || !profiles.length}>
           {!profiles.length && <option value="">{t.choose}</option>}
-          {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.label}</option>)}
+          {profiles.map(profile => <option key={profile.accountId} value={profile.accountId}>{profile.label}</option>)}
         </select>
       </label>}
       {!login && <label>{t.displayName}
@@ -44,9 +44,9 @@ export function AccessForm({t, slot, seat, profiles, busy, onAuth}) {
           placeholder={t.passwordPlaceholder} onChange={event => setPassword(event.target.value)}/>
       </label>
       {!login && <small>{t.policy}</small>}
-      {login && !seat.id && !profiles.length && <small>{t.noProfiles}</small>}
+      {login && !seat.accountId && !profiles.length && <small>{t.noProfiles}</small>}
       <button type="submit" className="rr-primary" disabled={busy || !allow}>
-        {seat.id ? t.unlock : login ? t.signIn : t.register}<span aria-hidden="true"> →</span>
+        {seat.accountId ? t.unlock : login ? t.signIn : t.register}<span aria-hidden="true"> →</span>
       </button>
     </form>
     <p className="rr-private-note"><span aria-hidden="true">◇</span>{t.shared}</p>
@@ -102,7 +102,7 @@ export function PrivateAccount({lang, account, seat, slot, request, onAccount, o
       <button type="button" className="rr-text" onClick={onLock}>{t.lock}</button></div>
     <h2>{account.name}</h2>
     {tab === 'recovery' ?
-      <Recovery id={account.id} lang={lang} request={request} onAccount={onAccount}
+      <Recovery id={account.accountId} lang={lang} request={request} onAccount={onAccount}
         onClose={() => setTab('dashboard')}/> : <>
         <div className="rr-tabs" role="group" aria-label={t.private}>
           {['dashboard', 'statistics', 'history'].map(key => <button key={key} type="button"
@@ -125,7 +125,7 @@ export function PrivateAccount({lang, account, seat, slot, request, onAccount, o
         {tab === 'statistics' && <Statistics account={account} lang={lang} t={t}/>}
         {tab === 'history' && <History account={account} lang={lang} t={t}/>}
       </>}
-    <div className="rr-signout"><small>{t.accountId} · {account.id}</small><button type="button" className="rr-text" onClick={onLeave}
+    <div className="rr-signout"><small>{t.accountId} · {account.accountId}</small><button type="button" className="rr-text" onClick={onLeave}
       disabled={busy}>{t.leave}</button></div>
   </>;
 }

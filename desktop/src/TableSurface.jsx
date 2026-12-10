@@ -111,8 +111,8 @@ function sumChips(amounts) {
 export function PotBreakdown({ pots, players, copy, lang }) {
   return <dl className="rr-pot-breakdown">{pots.map((shares, i) =>
     <div key={i}><dt>{i === 0 ? copy.mainPot : copy.sidePot(i)} · {chipText(sumChips(shares), lang)}</dt>
-      <dd>{players.filter(p => p.id in shares)
-        .map(p => p.name + ' +' + chipText(shares[p.id], lang)).join(' · ')}</dd></div>)}</dl>;
+      <dd>{players.filter(p => p.playerId in shares)
+        .map(p => p.name + ' +' + chipText(shares[p.playerId], lang)).join(' · ')}</dd></div>)}</dl>;
 }
 
 export function SettlementSummary({ game, copy, lang }) {
@@ -159,13 +159,13 @@ export function TableSurface({ game, lang, copy, ownerSeat }) {
         <StreetProgress game={game} copy={copy} />
         {publicWinners.length > 1 && <label className="rr-winning-focus">{copy.highlight}
           <select value={selected} onChange={e => setPreferred(e.target.value)}>
-            {game.players.filter(p => publicWinners.includes(p.id)).map(p =>
-              <option key={p.id} value={p.id}>{p.name}</option>)}
+            {game.players.filter(p => publicWinners.includes(p.playerId)).map(p =>
+              <option key={p.playerId} value={p.playerId}>{p.name}</option>)}
           </select></label>}
       </div>
-      {Array.from({ length: 6 }, (_, index) => {
+      {Array.from({ length: game.capacity }, (_, index) => {
         const player = game.players.find(p => p.seat === index);
-        const id = player?.id;
+        const id = player?.playerId;
         const folded = game.paid && game.folded.includes(id);
         return <Seat key={index} index={index} personal={index === ownerSeat}
           player={folded ? { ...player, status: 'FOLDED' } : player}
@@ -194,7 +194,7 @@ export function Results({ game, copy, lang }) {
         : <><th scope="col">{copy.hands}</th>{Object.entries(metrics).map(([key, name]) =>
           <th key={key} scope="col" title={copy.metric[key]}>{name}</th>)}</>}</tr></thead>
       <tbody>{game.players.map(player => {
-        const id = player.id;
+        const id = player.playerId;
         const result = game.result;
         const delta = BigInt(result.after[id]) - BigInt(result.before[id]);
         const stats = game.metrics[id] || { handsPlayed: 0, rates: {} };

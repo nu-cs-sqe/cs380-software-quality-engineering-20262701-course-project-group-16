@@ -14,46 +14,34 @@ import java.util.List;
 
 /** Hand identities and chip events written inside the caller's SQLite transaction. */
 final class SqliteChipLedger {
-    private static final String CREATE_HANDS = "CREATE TABLE settled_hands ("
-            + "hand_id TEXT NOT NULL PRIMARY KEY, session_id TEXT NOT NULL, "
-            + "settled_at TEXT NOT NULL, receipt TEXT NOT NULL) STRICT";
-    private static final String CREATE_HISTORY = "CREATE TABLE chip_history ("
-            + "profile_id TEXT NOT NULL REFERENCES profiles(id), "
-            + "hand_id TEXT NOT NULL REFERENCES settled_hands(hand_id), "
-            + "event_type TEXT NOT NULL, chip_change INTEGER NOT NULL, "
-            + "balance INTEGER NOT NULL CHECK (balance >= 0), "
-            + "PRIMARY KEY (profile_id, hand_id)) STRICT";
-    private static final String INSERT_HAND = "INSERT INTO settled_hands "
-            + "(hand_id, session_id, settled_at, receipt) VALUES (?, ?, ?, ?) "
-            + "ON CONFLICT(hand_id) DO NOTHING";
-    private static final String INSERT_EVENT = "INSERT INTO chip_history "
-            + "(profile_id, hand_id, event_type, chip_change, balance) VALUES (?, ?, ?, ?, ?)";
-    private static final String SELECT_HISTORY = "SELECT h.hand_id, h.session_id, h.settled_at, "
-            + "c.event_type, c.chip_change, c.balance, SUM(c.chip_change) OVER "
-            + "(PARTITION BY h.session_id ORDER BY h.rowid) AS session_net "
-            + "FROM chip_history c JOIN settled_hands h ON c.hand_id = h.hand_id "
-            + "WHERE c.profile_id = ? ORDER BY h.rowid DESC";
+
+    private static final String CREATE_SETTLED_HANDS = SqlSource.read("settlement/create-hands");
+    private static final String CREATE_CHIP_HISTORY = SqlSource.read("settlement/create-history");
+    private static final String ADD_RECEIPT = SqlSource.read("settlement/add-receipt");
+    private static final String RECORD_HAND = SqlSource.read("settlement/record-hand");
+    private static final String FIND_RECEIPT = SqlSource.read("settlement/find-receipt");
+    private static final String RECORD_CHIP_CHANGE = SqlSource.read("settlement/record-change");
+    private static final String READ_HAND_HISTORY = SqlSource.read("settlement/history");
 
     private SqliteChipLedger() { }
 
     static void createTables(Connection connection) throws SQLException {
         try (Statement schema = connection.createStatement()) {
-            schema.executeUpdate(CREATE_HANDS);
-            schema.executeUpdate(CREATE_HISTORY);
+            schema.executeUpdate(CREATE_SETTLED_HANDS);
+            schema.executeUpdate(CREATE_CHIP_HISTORY);
         }
     }
 
     static void upgradeReceipts(Connection connection) throws SQLException {
         try (Statement schema = connection.createStatement()) {
-            schema.executeUpdate("ALTER TABLE settled_hands ADD COLUMN receipt TEXT NOT NULL "
-                    + "DEFAULT ''");
+            schema.executeUpdate(ADD_RECEIPT);
         }
     }
 
     static boolean recordHand(Connection connection, HandCompletion hand, Instant timestamp)
             throws SQLException, IOException {
         String receipt = HandReceipt.encode(hand);
-        try (PreparedStatement insert = connection.prepareStatement(INSERT_HAND)) {
+        try (PreparedStatement insert = connection.prepareStatement(RECORD_HAND)) {
             insert.setString(1, hand.getHandId());
             insert.setString(2, hand.getSessionId());
             insert.setString(3, timestamp.toString());
@@ -68,8 +56,7 @@ final class SqliteChipLedger {
 
     private static void requireIdenticalRetry(Connection connection, String handId, String receipt)
             throws SQLException, IOException {
-        try (PreparedStatement query = connection.prepareStatement(
-                "SELECT receipt FROM settled_hands WHERE hand_id = ?")) {
+        try (PreparedStatement query = connection.prepareStatement(FIND_RECEIPT)) {
             query.setString(1, handId);
             try (ResultSet row = query.executeQuery()) {
                 boolean hasRecordedHand = row.next();
@@ -84,7 +71,7 @@ final class SqliteChipLedger {
 
     static void recordChange(Connection connection, String profileId, String handId, long change,
             long balance) throws SQLException {
-        try (PreparedStatement insert = connection.prepareStatement(INSERT_EVENT)) {
+        try (PreparedStatement insert = connection.prepareStatement(RECORD_CHIP_CHANGE)) {
             insert.setString(1, profileId);
             insert.setString(2, handId);
             insert.setString(3, ChipHistoryEntry.Type.HAND_SETTLEMENT.name());
@@ -97,7 +84,7 @@ final class SqliteChipLedger {
     static List<ChipHistoryEntry> readHistory(Connection connection, String profileId)
             throws SQLException {
         List<ChipHistoryEntry> entries = new ArrayList<>();
-        try (PreparedStatement query = connection.prepareStatement(SELECT_HISTORY)) {
+        try (PreparedStatement query = connection.prepareStatement(READ_HAND_HISTORY)) {
             query.setString(1, profileId);
             try (ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {

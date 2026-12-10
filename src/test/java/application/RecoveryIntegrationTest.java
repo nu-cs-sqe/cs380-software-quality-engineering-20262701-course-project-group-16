@@ -1,5 +1,6 @@
 package application;
 
+import persistence.SqlFixture;
 import domain.model.StoredProfile;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -13,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import localization.Localizations;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import persistence.SqliteProfileRepository;
@@ -70,13 +70,12 @@ class RecoveryIntegrationTest {
         setBalance(repository, 0);
         RecoveryService recovery = service(profiles, repository, BEFORE_MIDNIGHT);
         RecoveryChallenge challenge = recovery.begin();
-        execute("CREATE TRIGGER drop_claim BEFORE INSERT ON recovery_claims "
-                + "BEGIN SELECT RAISE(IGNORE); END");
+        executeFixture(SqlFixture.IGNORE_CLAIM);
         assertThrows(IOException.class, () -> recovery.claim(account, challenge,
                 answers(challenge, 0)));
         assertEquals(0, profiles.getChipBalance(account));
         assertTrue(profiles.getOverview(account).getHistory().isEmpty());
-        execute("DROP TRIGGER drop_claim");
+        executeFixture(SqlFixture.DROP_IGNORE_CLAIM);
         assertEquals(RecoveryOutcome.AWARDED,
                 recovery.claim(account, challenge, answers(challenge, 0)));
         AuthenticatedProfile other = create(profiles);
@@ -97,8 +96,8 @@ class RecoveryIntegrationTest {
         ProfileService profiles = new ProfileService(repository);
         AuthenticatedProfile account = create(profiles);
         setBalance(repository, BuyInLimits.MINIMUM);
-        execute("DROP TABLE recovery_claims");
-        execute("PRAGMA user_version = 3");
+        executeFixture(SqlFixture.DROP_RECOVERY_CLAIMS);
+        executeFixture(SqlFixture.SCHEMA_V3);
         RecoveryService recovery = service(profiles, repository, BEFORE_MIDNIGHT);
         assertEquals(RecoveryOutcome.FUNDED, claimNew(recovery, account));
         assertEquals(BuyInLimits.MINIMUM, profiles.getChipBalance(account));
@@ -111,19 +110,11 @@ class RecoveryIntegrationTest {
     }
 
     @Test
-    void bankHasTenDistinctLocalizedQuestionsAndValidatesAnswerShape() {
-        Localizations messages = Localizations.load();
+    void bankHasTenDistinctQuestionIdsAndValidatesAnswerShape() {
         assertEquals(10, RecoveryQuestion.BANK.size());
         Set<String> questionIds = new java.util.HashSet<>();
         for (RecoveryQuestion question : RecoveryQuestion.BANK) {
             assertTrue(questionIds.add(question.getId()));
-            String key = "recovery.question." + question.getId();
-            for (String language : messages.languages()) {
-                assertFalse(messages.text(language, key).isBlank());
-                for (int choice = 0; choice < RecoveryQuestion.CHOICES; choice++) {
-                    assertFalse(messages.text(language, key + "." + choice).isBlank());
-                }
-            }
         }
         RecoveryChallenge quiz = new RecoveryChallenge(RecoveryQuestion.BANK.subList(0, 5));
         assertEquals(5, quiz.score(answers(quiz, 0)));
@@ -152,7 +143,7 @@ class RecoveryIntegrationTest {
         }
     }
 
-    private void execute(String sql) throws SQLException {
+    private void executeFixture(String sql) throws SQLException {
         try (var connection = DriverManager.getConnection(
                 "jdbc:sqlite:" + directory.resolve("profiles.db"));
                 var statement = connection.createStatement()) {

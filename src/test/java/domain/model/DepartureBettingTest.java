@@ -1,5 +1,6 @@
 package domain.model;
 
+import java.util.Set;
 import application.GameInitializer;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
@@ -79,7 +80,7 @@ class DepartureBettingTest {
 
     @Test
     void db06DepartureRequiresADealtBettingStreet() {
-        GameState setup = new GameSetup().create(6);
+        GameState setup = new GameSetup().create(Set.of(0, 1, 2, 3, 4, 5));
         assertThrows(UnsupportedOperationException.class,
                 () -> engine.foldDepartingPlayer(setup, setup.getPlayers().get(3).getId()));
     }
@@ -136,6 +137,6 @@ class DepartureBettingTest {
                 return 0;
             }
         };
-        return new GameInitializer(config, dealer, new Random(380)).start(6);
+        return new GameInitializer(config, dealer, new Random(380)).start(Set.of(0, 1, 2, 3, 4, 5));
     }
 }

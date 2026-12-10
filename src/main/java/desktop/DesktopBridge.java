@@ -1,6 +1,7 @@
 package desktop;
 
 import application.AuthenticatedProfile;
+import application.BotScheduler;
 import application.ProfileService;
 import application.RecoveryOutcome;
 import application.RecoveryService;
@@ -18,6 +19,7 @@ import java.time.Instant;
 import java.util.function.Supplier;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadLocalRandom;
 import persistence.SqliteProfileRepository;
 
@@ -29,17 +31,18 @@ final class DesktopBridge {
     private final DesktopTable table;
     private final ProfileService profiles;
 
-    DesktopBridge(Path directory) {
-        this(directory, Instant::now);
-    }
-
-    DesktopBridge(Path directory, Supplier<Instant> now) {
+    DesktopBridge(Path directory, Supplier<Instant> now, BotScheduler scheduler,
+            Executor storage, Executor owner) {
         SqliteProfileRepository store = new SqliteProfileRepository(directory);
         profiles = new ProfileService(store);
         accounts = new DesktopAccounts(profiles, now);
         recovery = new DesktopRecovery(new RecoveryService(profiles, store,
                 Clock.systemDefaultZone(), ThreadLocalRandom.current().nextLong()));
-        table = new DesktopTable(profiles, store, accounts);
+        table = new DesktopTable(profiles, store, accounts, scheduler, storage, owner);
+    }
+
+    void close() {
+        table.stop();
     }
 
     String respond(String line) {
@@ -52,6 +55,9 @@ final class DesktopBridge {
             return error("Could not complete the local account operation.");
         } catch (ArithmeticException outsideRange) {
             return error("The amount is outside the supported range.");
+        } catch (DesktopTable.StaleCommand stale) {
+            return JSON.toJson(Map.of("ok", false, "error", stale.getMessage(),
+                    "code", "STALE_COMMAND"));
         } catch (DesktopAccounts.AuthenticationRequired required) {
             return JSON.toJson(Map.of(
                     "ok", false, "error", required.getMessage(), "code", "AUTH_REQUIRED"));
@@ -82,11 +88,11 @@ final class DesktopBridge {
             case "login":
                 return accounts.login(request);
             case "overview":
-                return accounts.overview(accounts.require(request.text("id")));
+                return accounts.overview(accounts.require(request.text("accountId")));
             case "logout":
-                return logout(request.text("id"));
+                return logout(request.text("accountId"));
             case "recovery":
-                return recovery.begin(accounts.require(request.text("id")), request.text("locale"));
+                return recovery.begin(accounts.require(request.text("accountId")));
             case "claim":
                 return claim(request);
             case "lobby":
@@ -96,7 +102,9 @@ final class DesktopBridge {
             case "start":
                 return table.start(request);
             case "state":
-                return table.state();
+                return table.observe(request);
+            case "openTable":
+                return table.openTable();
             case "hide":
                 return table.hide();
             default:
@@ -114,7 +122,7 @@ final class DesktopBridge {
     }
 
     private Map<String, Object> claim(DesktopRequest request) throws IOException {
-        String id = request.text("id");
+        String id = request.text("accountId");
         AuthenticatedProfile account = accounts.require(id);
         table.requireRecoverable(id);
         RecoveryOutcome outcome = recovery.claim(account, request);

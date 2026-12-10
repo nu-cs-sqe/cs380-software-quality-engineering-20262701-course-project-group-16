@@ -1,5 +1,6 @@
 package application;
 
+import java.util.Set;
 import domain.model.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +45,10 @@ class ShortAllInIntegrationTest {
         assertEquals(2897, view(session).getPlayers().get(5).getChipStack());
         assertTrue(session.getStatistics().values().stream()
                 .allMatch(s -> s.getHandsPlayed() == 1));
+        String paidHandId = view(session).getHandId();
         session.nextHand();
+        assertNotEquals(paidHandId, view(session).getHandId());
+        assertEquals(1, view(session).getPositions().getDealerSeat());
         assertEquals(GamePhase.PREFLOP, view(session).getPhase());
         assertTrue(session.getAcceptedActions().isEmpty());
         assertEquals(6000, total(session));
@@ -128,9 +132,8 @@ class ShortAllInIntegrationTest {
         GameInitializer initializer =
                 new GameInitializer(humans -> restack(setup.create(humans), stacks),
                 new InitialDeal(deck)::deal);
-        SetupSession session = new SetupSession(initializer);
-        session.start(6);
-        return session;
+        GameState hand = initializer.start(Set.of(0, 1, 2, 3, 4, 5));
+        return FundedTableFixture.at(hand);
     }
 
     private static GameState restack(GameState state, long[] stacks) {

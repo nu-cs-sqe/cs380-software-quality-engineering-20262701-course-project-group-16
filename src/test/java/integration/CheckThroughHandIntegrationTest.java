@@ -1,5 +1,6 @@
 package integration;
 
+import java.util.Set;
 import application.GameInitializer;
 import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
@@ -28,7 +29,8 @@ class CheckThroughHandIntegrationTest {
     void setupAndPlayerActionsReachShowdownWithConservedChips(String caseId,
             boolean foldOnFlop, int expectedActions) {
         Random dealer = new SeatZeroRandom();
-        GameState initial = new GameInitializer(new GameConfig(), dealer, new Random(7)).start(2);
+        GameInitializer opening = new GameInitializer(new GameConfig(), dealer, new Random(7));
+        GameState initial = opening.start(Set.of(0, 1));
         GameState state = initial;
         List<AcceptedAction> accepted = new ArrayList<>();
         int[] preflopSeats = {3, 4, 5, 0, 1, 2};

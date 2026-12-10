@@ -18,15 +18,6 @@
         <Field name="random"/>
         <Bug pattern="EI_EXPOSE_REP2"/>
     </Match>
-    <!-- The UI deliberately controls and observes the same injected live session.
-         Copying it would disconnect actions from application state. It is confined
-         to Swing's event thread; this is a collaborator, not an immutable value. -->
-    <Match>
-        <Class name="ui.GamePanel"/>
-        <Method name="&lt;init&gt;"/>
-        <Field name="session"/>
-        <Bug pattern="EI_EXPOSE_REP2"/>
-    </Match>
     <!-- ProfileService uses the caller's repository for account and settlement I/O.
          It owns no repository state and never exposes the reference. A copy would
          break the shared storage boundary and the injected repository tests. -->
@@ -80,36 +71,5 @@
         <Class name="domain.model.PlayerView"/>
         <Method name="getHoleCards"/>
         <Bug pattern="EI_EXPOSE_REP"/>
-    </Match>
-    <!-- Swing inherits Serializable; GamePanel is a live UI, never persisted or
-         deserialized. Do not mark live state transient or pretend it serializes. -->
-    <Match>
-        <Class name="ui.GamePanel"/>
-        <Field name="session"/>
-        <Bug pattern="SE_BAD_FIELD"/>
-    </Match>
-    <!-- Same live-only Swing contract: the worker/controller is closed, never serialized. -->
-    <Match>
-        <Class name="ui.GamePanel"/>
-        <Field name="bots"/>
-        <Bug pattern="SE_BAD_FIELD"/>
-    </Match>
-    <Match>
-        <Class name="ui.GamePanel"/>
-        <Field name="messages"/>
-        <Bug pattern="SE_BAD_FIELD"/>
-    </Match>
-    <Match>
-        <Class name="ui.GamePanel"/>
-        <Field name="humanViewers"/>
-        <Bug pattern="SE_BAD_FIELD"/>
-    </Match>
-    <!-- ProfilePanel.model is live UI state: services, authenticated handles and
-         callbacks. Like GamePanel's session, it is never serialized or restored.
-         Persistence writes explicit profile/statistics properties only. -->
-    <Match>
-        <Class name="ui.ProfilePanel"/>
-        <Field name="model"/>
-        <Bug pattern="SE_BAD_FIELD"/>
     </Match>
 </FindBugsFilter>

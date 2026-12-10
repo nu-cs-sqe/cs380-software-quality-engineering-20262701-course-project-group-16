@@ -23,7 +23,7 @@ class NextHandTest {
     @Test
     void rotatesDealerAndDealsOnlySurvivingFixedSeatsWithCarriedStacks() {
         GameState before = completed(1000, 1000, 1000, 1000, 1000, 1000);
-        GameState next = new NextHand(new Random(1)).start(before);
+        GameState next = new NextHand(new Random(1)).dealNextRoster(before, before.getPlayers());
         assertEquals(1, next.getDealerSeat());
         assertEquals(2, next.getSmallBlindSeat());
         assertEquals(3, next.getBigBlindSeat());
@@ -64,7 +64,8 @@ class NextHandTest {
 
     @Test
     void headsUpShortSmallBlindRunsOutWithoutInventingAnAction() {
-        GameState next = new NextHand(new Random(1)).start(completed(5995, 0, 0, 5, 0, 0));
+        GameState paid = completed(5995, 0, 0, 5, 0, 0);
+        GameState next = new NextHand(new Random(1)).dealNextRoster(paid, paid.getPlayers());
         assertEquals(3, next.getDealerSeat());
         assertEquals(3, next.getSmallBlindSeat());
         assertEquals(0, next.getBigBlindSeat());
@@ -79,7 +80,8 @@ class NextHandTest {
 
     @Test
     void loneActiveSmallBlindStillRespondsToShortAllInBigBlind() {
-        GameState next = new NextHand(new Random(1)).start(completed(15, 0, 0, 5985, 0, 0));
+        GameState paid = completed(15, 0, 0, 5985, 0, 0);
+        GameState next = new NextHand(new Random(1)).dealNextRoster(paid, paid.getPlayers());
         assertEquals(3, next.getCurrentActorSeat().orElseThrow());
         assertEquals(15, next.getCurrentBet());
         assertTrue(next.getBettingProgress().getPlayersAllowedToRaise().isEmpty());
@@ -87,12 +89,11 @@ class NextHandTest {
     }
 
     @Test
-    void refusesUnfinishedHandAndFinishedMatch() {
+    void cannotAssignPositionsWithOnlyOneFundedSeat() {
         NextHand service = new NextHand(new Random(1));
+        GameState paid = completed(6000, 0, 0, 0, 0, 0);
         assertThrows(IllegalStateException.class,
-                () -> service.start(new domain.model.GameSetup().create(1)));
-        assertThrows(IllegalStateException.class,
-                () -> service.start(completed(6000, 0, 0, 0, 0, 0)));
+                () -> service.dealNextRoster(paid, paid.getPlayers()));
     }
 
     private static GameState completed(long... stacks) {

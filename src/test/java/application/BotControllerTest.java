@@ -1,19 +1,69 @@
 package application;
 
-import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import java.util.*;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BotControllerTest {
     @Test
+    void pauseKeepsAnActiveTurnAndResumeStartsItsSuccessorOnce() {
+        Harness harness = new Harness();
+        harness.session.next = Optional.of(turn());
+        harness.controller.continuePlay();
+
+        harness.controller.pause();
+        harness.controller.continuePlay();
+        assertTrue(harness.controller.isPaused());
+        assertTrue(harness.controller.isThinking());
+        assertEquals(0, harness.scheduler.cancels);
+        assertEquals(1, harness.scheduler.jobs.size());
+        int updatesBeforeCompletion = harness.changed;
+
+        harness.scheduler.succeed(0);
+        assertEquals(1, harness.session.applied);
+        assertFalse(harness.controller.isThinking());
+        assertEquals(1, harness.scheduler.jobs.size());
+        assertEquals(updatesBeforeCompletion + 1, harness.changed);
+        assertEquals("idle", harness.states.get(harness.states.size() - 1));
+
+        harness.controller.resume();
+        harness.controller.resume();
+        assertFalse(harness.controller.isPaused());
+        assertEquals(2, harness.scheduler.jobs.size());
+    }
+
+    @Test
+    void rejectedBotSubmissionWaitsForExplicitRetry() {
+        Harness harness = new Harness();
+        harness.scheduler.reject = true;
+
+        harness.controller.continuePlay();
+        harness.controller.continuePlay();
+        assertEquals(Optional.of(BotFailure.FAILED), harness.controller.getFailure());
+        assertFalse(harness.controller.isThinking());
+        assertEquals(0, harness.session.applied);
+
+        harness.scheduler.reject = false;
+        harness.controller.continuePlay();
+        assertTrue(harness.scheduler.jobs.isEmpty());
+        harness.controller.advance();
+        assertEquals(1, harness.scheduler.jobs.size());
+
+        harness.controller.close();
+        harness.controller.continuePlay();
+        assertEquals(1, harness.scheduler.jobs.size());
+    }
+
+    @Test
     void ct01WaitsForAJobThenContinuesOnlyForAnotherBot() {
         Harness harness = new Harness();
         harness.session.current = Optional.empty();
         harness.controller.advance();
+        assertEquals(1, harness.session.handoffRefreshes);
         assertFalse(harness.controller.isThinking());
         assertTrue(harness.scheduler.jobs.isEmpty());
         harness.session.current = Optional.of(turn());
@@ -141,6 +191,7 @@ class BotControllerTest {
     }
 
     private static final class FakeSession implements BotSession {
+        private int handoffRefreshes;
         Optional<BotTurn> current = Optional.of(turn());
         Optional<BotTurn> next = Optional.empty();
         boolean badCapture;
@@ -174,8 +225,8 @@ class BotControllerTest {
                     value.getPersonality()));
         }
 
-        @Override public List<AcceptedAction> playDepartureTurns() {
-            return List.of();
+        @Override public void refreshPrivateHandoff() {
+            handoffRefreshes++;
         }
     }
 
@@ -185,9 +236,13 @@ class BotControllerTest {
         final List<Consumer<BotFailure>> failures = new ArrayList<>();
         int closes;
         int cancels;
+        boolean reject;
 
         @Override public void start(BotTurn turn, Consumer<ActionRequest> action,
                 Consumer<BotFailure> failed) {
+            if (reject) {
+                throw new RejectedExecutionException("Scheduler unavailable");
+            }
             turns.add(turn);
             jobs.add(action);
             failures.add(failed);

@@ -1,5 +1,9 @@
 # Game Setup Design
 
+River Room starts funded tables from the Electron lobby through
+`DesktopTable` and `SetupSession.startSeatedTable`. Players choose physical
+seats before the first deal. The Swing preview below is a historical checkpoint.
+
 ## Goal and status
 
 Initialize a Texas Hold'em game so it is ready for the first preflop turn. This document separates the completed Member A components from the remaining setup integration.

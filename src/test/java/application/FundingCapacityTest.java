@@ -1,5 +1,6 @@
 package application;
 
+import java.util.Set;
 import domain.model.GameConfig;
 import domain.model.GameState;
 import domain.model.Player;
@@ -51,7 +52,7 @@ class FundingCapacityTest {
 
     @Test
     void openingRosterAcceptsTheExactChipLimitButRejectsOverflow() {
-        GameState opening = BotFixtures.initializer().start(1);
+        GameState opening = BotFixtures.initializer().start(Set.of(0));
         String player = opening.getPlayers().get(0).getId();
         Map<String, String> accounts = Map.of(player, "account");
         long botChips = (GameConfig.SEAT_COUNT - 1) * TableRoster.DEFAULT_BUY_IN;

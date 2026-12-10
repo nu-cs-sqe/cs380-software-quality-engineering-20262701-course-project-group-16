@@ -1,5 +1,44 @@
 # Foundation contract
 
+## Desktop command and state contract
+
+The Java child flushes one response per UTF-8 JSON line. Electron pairs replies
+with requests in submission order. Java dispatches commands and applies worker
+completions on the table owner even while stdin waits for another request.
+
+- `state` returns a public snapshot. Send its `engineId` and `sequence` with
+  the next read to receive `unchanged` if the view is still current.
+  `openTable` lets a newly attached renderer find the current open table.
+- Mutating play commands identify the observed `handId` and `revision`. Java
+  advances the revision for autonomous actions and published settlement.
+  Status and private-owner changes can advance the snapshot sequence
+  independently. The renderer accepts only current snapshots and validates
+  private replies against the current engine, hand, request, and visibility.
+- Account commands and lobby seats identify a persistent `accountId`. Table seats
+  and history events identify a match `playerId`. An authorized actor can issue
+  `foldAndShow` to record the fold and disclosure preference together.
+  Stale commands return `STALE_COMMAND`. Native focus rejection returns
+  `FOCUS_REQUIRED`. Expired account access returns `AUTH_REQUIRED`.
+- Java starts bot turns and settlement automatically. `retryBot` and
+  `retrySettlement` are explicit intentions accepted in the corresponding
+  failed state. `pauseBots` and `resumeBots` refer to the current hand.
+  Opening relevant table options permits an active bot job to finish.
+  Java waits to launch its successor until the options close. A successful
+  next deal clears the previous hand's pause. The next-hand capability requires
+  an active seated login, which polling checks without renewing.
+- `wagerQuote` uses the observed engine, hand and revision and an exact
+  decimal target string. Java returns the additional cost and remaining stack
+  as decimal strings. Java revalidates the target when the player acts.
+- Public snapshots carry public action and disclosure events. The completed
+  history includes the current hand after durable payment is published.
+  The renderer can still animate an earlier public prefix after payment.
+  Public snapshots omit private card fields. An authorized `reveal` reply
+  separates the public `game` snapshot from `cards` and `validForMillis`.
+  An authorized `inspect` reply binds its private cards to the observed turn.
+  Recovery question and choice identifiers carry no answer key.
+
+## Game model foundation
+
 This contract covers immutable state, match initialization, seat order, action messages and
 player-specific views. `GameSetup` prepares the table; Member A supplies the shared card/deck model and shuffling/dealing primitives.
 The application initializer and Swing setup session now connect setup and dealing. Hand evaluation and closed-state winner/tie resolution are implemented through the
@@ -378,11 +417,12 @@ restart while preserving the prior hand and hiding cards. The three-argument
 entry point keeps a 1,000-chip default when affordable; 400–999 balances use their
 remaining amount. There is no fixed upper buy-in cap.
 
-The desktop reads current balances on its profile worker, resolves blank
-choices to the account default, then passes one amount per selected account
-to `startTableWithLoadedBalances` on the Swing thread. The roster keeps choices
-by account ID when changing the selected player or language. Chip history
-shows current table reservations and session gains alongside saved changes.
+The Electron lobby uses Java's buy-in quote to resolve blank choices to the
+account default. `DesktopLobby` validates submitted physical seats and buy-ins,
+and `DesktopTable` calls `startSeatedTable`, which loads current saved balances.
+The roster keeps choices by account ID when changing the selected player or
+language. Chip history shows saved changes, and the table funding view shows
+current reservations and session gains.
 
 `BuyInLimits.MINIMUM`/`DEFAULT` expose the policy values. `TableFunds` supplies
 `getMinimumTopUp()` and `getMaximumTopUp()` for between-hand controls. The maximum

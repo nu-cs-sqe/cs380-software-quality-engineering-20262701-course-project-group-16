@@ -37,7 +37,7 @@ final class DesktopLobby {
     }
 
     private void add(DesktopRequest seat, DesktopAccounts accounts) {
-        String id = seat.text("id");
+        String id = seat.text("accountId");
         int index = availableSeat(seat);
         if (buyIns.containsKey(id)) {
             throw new IllegalArgumentException("Choose each account only once.");
@@ -65,7 +65,8 @@ final class DesktopLobby {
         List<Map<String, Object>> seats = new ArrayList<>();
         humans.forEach((index, player) -> {
             String id = player.getProfile().getProfileId();
-            seats.add(Map.of("seat", index, "id", id, "buyIn", Long.toString(buyIns.get(id))));
+            String buyIn = Long.toString(buyIns.get(id));
+            seats.add(Map.of("seat", index, "accountId", id, "buyIn", buyIn));
         });
         return Map.of("seats", seats, "capacity", GameConfig.SEAT_COUNT,
                 "bots", GameConfig.SEAT_COUNT - seats.size(), "canStart", !seats.isEmpty());

@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handPositions, replayAt, runoutEvents, streetHistory } from '../src/hand-history.mjs';
+import { replayAt, runoutEvents, streetHistory } from '../src/hand-history.mjs';
 
 test('rewinding an award and a voluntary show restores the public information at that step', () => {
   const cards = [{ rank: 'ACE', suit: 'CLUBS' }, { rank: 'KING', suit: 'SPADES' }];
   const events = [
     { kind: 'OPEN', stacks: { a: '9007199254740993', b: '20' }, dealer: 0, dealt: ['a','b'] },
-    { kind: 'SMALL_BLIND', id: 'a', amount: '10' },
-    { kind: 'BIG_BLIND', id: 'b', amount: '20' },
-    { kind: 'FOLD', id: 'a', amount: '0' },
+    { kind: 'SMALL_BLIND', playerId: 'a', amount: '10' },
+    { kind: 'BIG_BLIND', playerId: 'b', amount: '20' },
+    { kind: 'FOLD', playerId: 'a', amount: '0' },
     { kind: 'SHOWDOWN' },
     { kind: 'AWARD', payouts: { a: '0', b: '20' }, refunds: { a: '0', b: '10' },
       categories: {}, pots: [{ b: '20' }] },
-    { kind: 'VOLUNTARILY_SHOWN', id: 'a', cards },
-    { kind: 'MUCKED', id: 'b' },
+    { kind: 'VOLUNTARILY_SHOWN', playerId: 'a', cards },
+    { kind: 'MUCKED', playerId: 'b' },
   ];
   assert.deepEqual(replayAt(events, 7).shown, { a: cards });
   assert.equal(replayAt(events, 7).statuses.a, 'FOLD');
@@ -42,11 +42,11 @@ test('every all-in replay step conserves chips and reveals only the board dealt 
   const pots = [{a:'150'},{b:'100'}];
   const events = [
     {kind:'OPEN', dealer:0, stacks:{a:'50',b:'100',c:'150'}, dealt:['a','b','c']},
-    {kind:'SMALL_BLIND', id:'b', amount:'10'}, {kind:'BIG_BLIND', id:'c', amount:'20'},
-    {kind:'RAISE', id:'a', amount:'50', target:'50', allIn:true},
-    {kind:'RAISE', id:'b', amount:'90', target:'100', allIn:true},
-    {kind:'CALL', id:'c', amount:'80', target:'100'},
-    ...Object.entries(pockets).map(([id,cards]) => ({kind:'SHOWDOWN_REVEALED',id,cards})),
+    {kind:'SMALL_BLIND', playerId:'b', amount:'10'}, {kind:'BIG_BLIND', playerId:'c', amount:'20'},
+    {kind:'RAISE', playerId:'a', amount:'50', target:'50', allIn:true},
+    {kind:'RAISE', playerId:'b', amount:'90', target:'100', allIn:true},
+    {kind:'CALL', playerId:'c', amount:'80', target:'100'},
+    ...Object.entries(pockets).map(([id,cards]) => ({kind:'SHOWDOWN_REVEALED',playerId:id,cards})),
     ...['FLOP','TURN','RIVER'].map((street,i) => ({kind:'DEAL',street,board:board.slice(0,i+3)})),
     {kind:'SHOWDOWN', street:'SHOWDOWN'},
     {kind:'AWARD', street:'SHOWDOWN', pots, payouts:{a:'150',b:'100',c:'0'},
@@ -81,13 +81,6 @@ test('inline history groups blinds and preserves the pot at each street boundary
   assert.deepEqual(streets.flatMap(group => group.events),events);
   assert.deepEqual(streets.map(group => [group.street,group.pot]),
     [['blinds',30n],['PREFLOP',40n],['FLOP',80n],['SHOWDOWN',0n]]);
-});
-
-test('action positions rotate around occupied chairs, including heads-up', () => {
-  const players = [0,1,2,3,4,5].map(seat => ({seat,id:String(seat)}));
-  assert.deepEqual(handPositions(players,{dealer:4,dealt:['1','4']}),{'1':'BB','4':'BTN/SB'});
-  assert.deepEqual(handPositions(players,{dealer:4,dealt:players.map(p => p.id)}),
-    {'0':'BB','1':'UTG','2':'HJ','3':'CO','4':'BTN','5':'SB'});
 });
 
 test('a deferred folded show cannot enter the live runout presentation early', () => {

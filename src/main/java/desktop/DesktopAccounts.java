@@ -53,7 +53,7 @@ final class DesktopAccounts {
     Map<String, Object> login(DesktopRequest request) throws IOException, GeneralSecurityException {
         char[] password = request.text("password").toCharArray();
         try {
-            String id = request.text("id");
+            String id = request.text("accountId");
             return signIn(id, password);
         } finally {
             Arrays.fill(password, '\0');
@@ -109,7 +109,7 @@ final class DesktopAccounts {
     }
 
     Map<String, String> quote(DesktopRequest request) throws IOException {
-        String accountId = request.text("id");
+        String accountId = request.text("accountId");
         AuthenticatedProfile account = require(accountId);
         long balance = profiles.getChipBalance(account);
         long amount = request.text("buyIn").isEmpty()
@@ -141,7 +141,7 @@ final class DesktopAccounts {
     }
 
     private static Map<String, String> identity(PlayerProfile profile) {
-        return Map.of("id", profile.getProfileId(), "name", profile.getDisplayName());
+        return Map.of("accountId", profile.getProfileId(), "name", profile.getDisplayName());
     }
 
     private static Map<String, Object> entry(ChipHistoryEntry entry) {

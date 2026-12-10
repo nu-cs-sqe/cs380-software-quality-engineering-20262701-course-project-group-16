@@ -117,7 +117,8 @@ class StreetAdvancementTest {
     @ValueSource(ints = {1, 6})
     void aPendingDecisionPreventsAdvancement(int pending) {
         Random dealer = new SeatZeroRandom();
-        GameState state = new GameInitializer(new GameConfig(), dealer, new Random(7)).start(2);
+        GameInitializer opening = new GameInitializer(new GameConfig(), dealer, new Random(7));
+        GameState state = opening.start(Set.of(0, 1));
         if (pending == 1) {
             for (int seat : new int[]{3, 4, 5, 0, 1}) {
                 state = engine.apply(state, new ActionRequest(state.getPlayers().get(seat).getId(),

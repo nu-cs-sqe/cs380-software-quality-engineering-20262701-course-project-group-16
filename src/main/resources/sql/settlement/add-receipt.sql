@@ -1,0 +1,1 @@
+ALTER TABLE settled_hands ADD COLUMN receipt TEXT NOT NULL DEFAULT ''

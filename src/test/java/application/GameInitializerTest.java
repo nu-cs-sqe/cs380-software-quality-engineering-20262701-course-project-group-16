@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Isolates orchestration from setup, randomness and card dealing. */
@@ -26,7 +25,7 @@ class GameInitializerTest {
     @ParameterizedTest
     @MethodSource("openingSeats")
     void passesRequestedSeatsToSetupAndTheCreatedTableToDealing(
-            int humanCount, Set<Integer> expectedHumanSeats) {
+            Set<Integer> expectedHumanSeats) {
         GameState table = table("table");
         GameState result = table("result");
         AtomicInteger setupCalls = new AtomicInteger();
@@ -41,27 +40,28 @@ class GameInitializerTest {
             return result;
         });
 
-        assertSame(result, initializer.start(humanCount));
+        assertSame(result, initializer.start(expectedHumanSeats));
         assertEquals(1, setupCalls.get());
         assertEquals(1, dealCalls.get());
     }
 
     private static Stream<Arguments> openingSeats() {
-        return Stream.of(Arguments.of(1, Set.of(0)), Arguments.of(2, Set.of(0, 1)),
-                Arguments.of(5, Set.of(0, 1, 2, 3, 4)),
-                Arguments.of(6, Set.of(0, 1, 2, 3, 4, 5)));
+        return Stream.of(Arguments.of(Set.of(0)), Arguments.of(Set.of(0, 5)),
+                Arguments.of(Set.of(0, 1, 2, 3, 4)),
+                Arguments.of(Set.of(0, 1, 2, 3, 4, 5)));
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = {Integer.MIN_VALUE, 0, 7, Integer.MAX_VALUE})
-    void setupRejectionStopsBeforeDealing(int humans) {
+    @Test
+    void setupRejectionStopsBeforeDealing() {
+        IllegalArgumentException invalidSeat = new IllegalArgumentException("Invalid seat");
         GameInitializer initializer = new GameInitializer(seats -> {
-            throw new AssertionError("Invalid count reached setup");
+            throw invalidSeat;
         }, created -> {
             throw new AssertionError("Rejected setup must not deal cards");
         });
 
-        assertThrows(IllegalArgumentException.class, () -> initializer.start(humans));
+        assertSame(invalidSeat, assertThrows(IllegalArgumentException.class,
+                () -> initializer.start(Set.of(-1))));
     }
 
     @Test
@@ -73,8 +73,8 @@ class GameInitializerTest {
         GameInitializer initializer = new GameInitializer(
                 seats -> tables.get(calls.getAndIncrement()), created -> created);
 
-        assertSame(first, initializer.start(1));
-        assertSame(second, initializer.start(6));
+        assertSame(first, initializer.start(Set.of(0)));
+        assertSame(second, initializer.start(Set.of(0, 1, 2, 3, 4, 5)));
         assertEquals(2, calls.get());
     }
 
@@ -86,7 +86,9 @@ class GameInitializerTest {
             throw failure;
         });
 
-        assertSame(failure, assertThrows(IllegalStateException.class, () -> initializer.start(2)));
+        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+                () -> initializer.start(Set.of(0, 1)));
+        assertSame(failure, thrown);
     }
 
     // Supplies immutable table states without running a real dealer or shuffling.

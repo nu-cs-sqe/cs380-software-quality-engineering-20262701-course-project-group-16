@@ -32,14 +32,17 @@ class SqliteTableIntegrationTest {
         AuthenticatedProfile first = createAccount(service, "First");
         AuthenticatedProfile second = createAccount(service, "Second");
         SetupSession session = new SetupSession();
-        session.startTable(service, List.of(first, second), repository);
+        Map<Integer, AuthenticatedProfile> seats = Map.of(0, first, 1, second);
+        Map<String, Long> buyIns = Map.of(first.getProfile().getProfileId(), 1000L,
+                second.getProfile().getProfileId(), 1000L);
+        session.startSeatedTable(service, seats, repository, buyIns);
         while (session.getResult().isEmpty()) {
             SetupView view = session.getView().orElseThrow();
             session.submitAction(new ActionRequest(
                     view.getPlayers().get(view.getCurrentActorSeat()).getId(), ActionType.FOLD));
         }
         PreparedSettlement prepared = session.prepareSettlement();
-        HandCompletion hand = prepared.getHandCompletion().orElseThrow();
+        HandCompletion hand = prepared.completion();
         prepared.save();
         assertTrue(session.getSettlement().isEmpty());
         session.publishSettlement(prepared);
@@ -184,40 +187,40 @@ class SqliteTableIntegrationTest {
     }
 
     @Test
-    void usesLoadedBalancesWithoutReadingStoreOnTheOwner()
+    void explicitOpeningReadsSelectedBalancesOnceAndReservesOnlyTheBuyIn()
             throws IOException, GeneralSecurityException {
         SqliteProfileRepository repository = new SqliteProfileRepository(directory);
         ProfileService service = new ProfileService(repository);
         AuthenticatedProfile account = createAccount(service, "Player");
         String id = account.getProfile().getProfileId();
         SetupSession session = new SetupSession();
-        TableAccountStore store = new NoIoStore();
-        session.startTableWithLoadedBalances(service, List.of(account), store, Map.of(id, 400L));
-        assertEquals(400, session.getTableFunds().get(id).getTableChips());
-        String handId = session.getView().orElseThrow().getHandId();
-        assertThrows(IllegalArgumentException.class, () -> session.startTableWithLoadedBalances(
-                service, List.of(account), store, Map.of(id, 399L)));
-        assertEquals(handId, session.getView().orElseThrow().getHandId());
+        Map<Integer, AuthenticatedProfile> seats = Map.of(5, account);
+        OpeningBalanceStore store = new OpeningBalanceStore(id);
 
-        Map<String, Long> loaded = Map.of(id, 500L);
-        assertThrows(IllegalArgumentException.class, () -> session.startTableWithLoadedBalances(
-                service, List.of(account), store, loaded, Map.of(id, 501L)));
-        assertEquals(handId, session.getView().orElseThrow().getHandId());
-        session.startTableWithLoadedBalances(service, List.of(account), store,
-                loaded, Map.of(id, 450L));
+        session.startSeatedTable(service, seats, store, Map.of(id, 450L));
+
+        assertEquals(1, store.reads);
         assertEquals(450, session.getTableFunds().get(id).getTableChips());
         assertEquals(50, session.getTableFunds().get(id).getAvailableChips());
     }
+    private static final class OpeningBalanceStore implements TableAccountStore {
+        private final String accountId;
+        private int reads;
 
-    private static final class NoIoStore implements TableAccountStore {
+        private OpeningBalanceStore(String accountId) {
+            this.accountId = accountId;
+        }
+
         @Override
-        public Map<String, Long> getBalances(Set<String> ids) {
-            return fail("The owner must not reload balances.");
+        public Map<String, Long> getBalances(Set<String> accountIds) {
+            assertEquals(Set.of(accountId), accountIds);
+            reads++;
+            return Map.of(accountId, 500L);
         }
 
         @Override
         public void save(HandCompletion hand) {
-            fail("Opening the table must not save a hand.");
+            fail("An opening must never write a payment.");
         }
     }
 

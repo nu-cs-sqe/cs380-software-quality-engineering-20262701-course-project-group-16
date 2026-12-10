@@ -10,11 +10,11 @@ export function replayAt(events, index) {
       for (const [id, chips] of Object.entries(event.stacks)) frame.stacks[id] = BigInt(chips);
     } else if (event.amount !== undefined) {
       const chips = BigInt(event.amount);
-      frame.stacks[event.id] -= chips;
+      frame.stacks[event.playerId] -= chips;
       frame.pot += chips;
-      frame.statuses[event.id] = event.allIn ? 'ALL_IN' : event.kind;
+      frame.statuses[event.playerId] = event.allIn ? 'ALL_IN' : event.kind;
       if (event.kind === 'SMALL_BLIND' || event.kind === 'BIG_BLIND') {
-        frame.blinds[event.id] = event.kind;
+        frame.blinds[event.playerId] = event.kind;
       }
     } else if (event.kind === 'DEAL') {
       frame.board = event.board;
@@ -34,9 +34,9 @@ export function replayAt(events, index) {
         frame.pot -= creditedChips;
       }
     } else if (event.cards || event.kind === 'MUCKED') {
-      frame.visibility[event.id] = event.kind;
-      if (event.cards) frame.shown[event.id] = event.cards;
-      if (event.category) frame.categories[event.id] = event.category;
+      frame.visibility[event.playerId] = event.kind;
+      if (event.cards) frame.shown[event.playerId] = event.cards;
+      if (event.category) frame.categories[event.playerId] = event.category;
     }
   }
   return frame;
@@ -65,18 +65,4 @@ export function runoutEvents(events, boardSize) {
   };
   const end = events.findIndex(endsVisibleRunout);
   return end < 0 ? events : events.slice(0,end);
-}
-
-// Positions follow dealt seats clockwise. A player's physical chair never changes.
-export function handPositions(players, opening) {
-  if (!opening) return {};
-  const dealt = players.filter(p => opening.dealt.includes(p.id))
-    .sort((a,b) => a.seat - b.seat);
-  const button = dealt.findIndex(p => p.seat === opening.dealer);
-  const order = [...dealt.slice(button), ...dealt.slice(0,button)];
-  const names = {
-    2: ['BTN/SB','BB'], 3: ['BTN','SB','BB'], 4: ['BTN','SB','BB','CO'],
-    5: ['BTN','SB','BB','HJ','CO'], 6: ['BTN','SB','BB','UTG','HJ','CO'],
-  }[order.length] || [];
-  return Object.fromEntries(order.map((player,i) => [player.id,names[i]]));
 }

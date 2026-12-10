@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -7,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
 import { lobbyLanguage } from '../src/lobby-language.mjs';
+import { localeCatalog } from '../src/locales.mjs';
 import { tableCopy } from '../src/table-copy.mjs';
 import { blurWindow, focusWindow, useNativeWindowFocus } from './window-focus.mjs';
 
@@ -17,6 +19,11 @@ const recoveryAnswers = {
   blinds: 1, fold: 2, private: 0, board: 1, allIn: 2,
   refund: 0, sidePot: 1, tie: 2, quit: 0, topUp: 1,
 };
+
+function fixtureSql(name) {
+  return readFileSync(new URL('../../src/test/resources/sql/fixture/' + name + '.sql',
+    import.meta.url), 'utf8');
+}
 
 async function open(data, { timeZone = '', installFixture } = {}) {
   const javaOptions = '-Dcs380.profileDirectory=' + data
@@ -91,7 +98,7 @@ function withDatabase(data, task) {
 function settledHandCount(data, handId) {
   return withDatabase(data, database => {
     const query = database.prepare(
-      'SELECT COUNT(*) AS count FROM settled_hands WHERE hand_id = ?'
+      fixtureSql('count-hand')
     );
     return query.get(handId).count;
   });
@@ -106,12 +113,19 @@ async function signIn(page, id, copy) {
   await form.locator('.rr-balance').waitFor();
 }
 
+async function unlockSeat(page, copy) {
+  const form = page.locator('.rr-account form');
+  await form.getByLabel(copy.password,{exact:true}).fill(password);
+  await button(form,copy.unlock).click();
+  await page.locator('.rr-account .rr-balance').waitFor();
+}
+
 async function lowBalanceAccount(page, data, name, copy) {
   await register(page,name,copy);
   await button(page,copy.leave).click();
   const id = withDatabase(data, database => {
-    const account = database.prepare('SELECT id FROM profiles WHERE display_name=?').get(name);
-    const update = database.prepare('UPDATE profiles SET chip_balance=250 WHERE id=?');
+    const account = database.prepare(fixtureSql('find-account-by-name')).get(name);
+    const update = database.prepare(fixtureSql('set-low-balance'));
     assert.equal(update.run(account.id).changes,1);
     return account.id;
   });
@@ -134,10 +148,45 @@ async function answerRecoveryQuiz(page, copy, outcome) {
     const choices = questions.nth(index).getByRole('radio');
     const answer = recoveryAnswers[await choices.first().getAttribute('name')];
     assert.ok(Number.isInteger(answer));
-    await choices.nth(index === 0 ? (answer + 1) % 3 : answer).check();
+    const choiceId = index === 0 ? (answer + 1) % 3 : answer;
+    await choices.and(questions.nth(index).locator(`input[value="${choiceId}"]`)).check();
   }
   await button(quiz,copy.submit).click();
   await quiz.getByText(copy.results[outcome],{exact:true}).waitFor();
+}
+
+async function expectQuizText(page, lang, challenge) {
+  const { lobby, quiz } = localeCatalog.get(lang);
+  const questions = page.getByRole('region', {name:lobby.recovery}).locator('fieldset');
+  for (const [index, {id, choiceIds}] of challenge.questions.entries()) {
+    const question = questions.nth(index);
+    await question.getByText(`${index + 1}. ${quiz[id].prompt}`, {exact:true}).waitFor();
+    const choices = question.getByRole('radio');
+    assert.deepEqual(await choices.evaluateAll(radios => radios.map(radio => Number(radio.value))),
+      choiceIds);
+    for (const choiceId of choiceIds) {
+      const choice = choices.and(question.locator(`input[value="${choiceId}"]`));
+      assert.equal((await choice.locator('..').innerText()).trim(), quiz[id].choices[choiceId]);
+    }
+  }
+}
+
+async function verifyQuizLanguageAndConcealment(page, id, lang) {
+  const readChallenge = () => page.evaluate(id => window.poker.request('recovery', {accountId:id}), id);
+  const challenge = await readChallenge();
+  await expectQuizText(page, lang, challenge);
+  await page.locator('.rr-quiz').getByRole('radio').first().check();
+  const other = lang === 'en' ? 'zh' : 'en';
+  await button(page, localeCatalog.get(other).label).click();
+  await page.locator('.rr-quiz').waitFor({state:'detached'});
+  await unlockSeat(page, lobbyLanguage[other]);
+  await button(page, lobbyLanguage[other].recoverLink).click();
+  assert.deepEqual(await readChallenge(), challenge);
+  await expectQuizText(page, other, challenge);
+  assert.equal(await page.locator('.rr-quiz').getByRole('radio', {checked:true}).count(), 0);
+  await button(page, localeCatalog.get(lang).label).click();
+  await unlockSeat(page, lobbyLanguage[lang]);
+  await button(page, lobbyLanguage[lang].recoverLink).click();
 }
 
 async function foldToSettlement(page, copy, lang) {
@@ -174,6 +223,14 @@ async function openSeatFunds(page, name, copy) {
   return dialog;
 }
 
+async function expectFunds(dialog, lang, values) {
+  const labels = lang === 'en'
+    ? ['Table chips', 'Available balance', 'Account balance', 'Session net']
+    : ['桌上筹码', '可用余额', '账户余额', '本场净变化'];
+  assert.deepEqual(await dialog.locator('.rr-funds dt').allTextContents(), labels);
+  assert.deepEqual(await dialog.locator('.rr-funds dd').allTextContents(), values);
+}
+
 async function tableState(page) {
   return page.evaluate(() => window.poker.request('state'));
 }
@@ -192,7 +249,8 @@ for (const language of ['en', 'zh']) {
       await register(page, 'Morgan', copy);
       await page.getByRole('button', {name:new RegExp(copy.slot(2) + '.*' + copy.waiting)}).click();
       await page.locator('[data-position="4"]').click();
-      await register(page, 'Casey', copy);
+      const displayName = '<b>Casey</b>';
+      await register(page, displayName, copy);
       assert.equal((await page.locator('.rr-balance strong').innerText()).trim(),
         '2,000 ' + copy.chips);
       const amount = page.getByLabel(copy.buyIn);
@@ -211,17 +269,20 @@ for (const language of ['en', 'zh']) {
       await page.getByTestId('poker-table').waitFor();
       const game = await tableState(page);
       const player = game.players[4];
-      assert.equal(player.name, 'Casey');
+      assert.equal(player.name, displayName);
+      const seatName = page.getByTestId('seat-4').locator('.rr-seat-text strong');
+      assert.equal(await seatName.textContent(), displayName);
+      assert.equal(await seatName.locator('b').count(), 0);
       assert.equal(game.funds[player.accountId].tableChips, expectedBuyIn);
       assert.equal(game.players.filter(player => player.type === 'BOT').length, 5);
       const visitor = await page.evaluate(async () => {
         const profiles = await window.poker.request('profiles');
-        const {id} = profiles.find(profile => profile.name === 'Morgan');
-        return window.poker.request('overview', {id});
+        const {accountId} = profiles.find(profile => profile.name === 'Morgan');
+        return window.poker.request('overview', {accountId});
       });
       assert.equal(visitor.balance, '2000');
       assert.equal(visitor.history.length, 0);
-      assert.ok(game.players.every(seat => seat.accountId !== visitor.id));
+      assert.ok(game.players.every(seat => seat.accountId !== visitor.accountId));
       assert.deepEqual(room.errors, []);
     } finally {
       if (room) await room.app.close().catch(() => {});
@@ -245,6 +306,7 @@ for (const lang of ['en','zh']) {
         await button(page,'2').click();
         const id = await lowBalanceAccount(page,data,name,lobby);
         await button(page,lobby.recoverLink).click();
+        await verifyQuizLanguageAndConcealment(page,id,lang);
         await answerRecoveryQuiz(page,lobby,'AWARDED');
         await button(page,lobby.back).click();
         await expectBalance(page,450,lobby);
@@ -262,6 +324,8 @@ for (const lang of ['en','zh']) {
         const paid = (await tableState(page)).funds[id];
         assert.equal(paid.available,'50');
         let dialog = await openSeatFunds(page,name,table);
+        const net = BigInt(paid.balance) - 450n;
+        await expectFunds(dialog,lang,[paid.tableChips,'50',paid.balance,String(net)]);
         await dialog.getByLabel(table.amount).fill('50');
         await button(dialog,table.topup).click();
         await dialog.waitFor({state:'detached'});
@@ -287,6 +351,9 @@ for (const lang of ['en','zh']) {
         await selectLanguage(room.page,lang);
         await signIn(room.page,id,lobby);
         await expectBalance(room.page,paid.balance,lobby);
+        await button(room.page,lobby.statistics).click();
+        const hands = room.page.locator('.rr-metrics dl div').filter({hasText:lobby.hands});
+        assert.equal(await hands.locator('dd').textContent(),'1');
         await button(room.page,lobby.history).click();
         const history = room.page.locator('.rr-history article');
         await history.filter({hasText:lobby.reward}).getByText('+200',{exact:true}).waitFor();
@@ -319,7 +386,7 @@ test('the packaged recovery quiz blocks a fourth reward and pays on the next loc
       room = await open(data, { timeZone: zone(offset) });
       const id = await lowBalanceAccount(room.page,data,'Daily Cap',copy);
       withDatabase(data, database => {
-        const seed = database.prepare('INSERT INTO recovery_claims VALUES (?, ?, ?, ?, 200, 450)');
+        const seed = database.prepare(fixtureSql('seed-daily-claim'));
         for (let index = 1; index <= 3; index++) {
           seed.run('fixture-' + index,id,today,now.toISOString());
         }
@@ -337,7 +404,7 @@ test('the packaged recovery quiz blocks a fourth reward and pays on the next loc
       await button(room.page,copy.back).click();
       await expectBalance(room.page,450,copy);
       const dates = withDatabase(data, database => database.prepare(
-        'SELECT local_date FROM recovery_claims WHERE profile_id=? ORDER BY local_date'
+        fixtureSql('claim-dates')
       ).all(id).map(row => row.local_date));
       assert.deepEqual(dates,[today,today,today,localDay(offset + 24)]);
       assert.deepEqual(room.errors,[]);
@@ -384,14 +451,16 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
           await hole.waitFor();
           await blurWindow(room.window, 'deliberate shared-seat blur');
           await hole.waitFor({state:'detached'});
+          const denied = await page.evaluate(() => window.poker.requestReply('foldAndShow'));
+          assert.equal(denied.ok, false);
+          assert.equal(denied.code, 'FOCUS_REQUIRED');
           await focusWindow(room.window, 'shared-seat refocus');
           await reveal.click();
           await hole.waitFor();
         }
         if (turn === 4) {
           withDatabase(data, database => database.exec(
-            "CREATE TRIGGER reject_hand BEFORE INSERT ON settled_hands "
-            + "BEGIN SELECT RAISE(ABORT, 'test save failure'); END"));
+            fixtureSql('reject-hand')));
         }
         await button(page,'Fold').click();
         await hole.waitFor({state:'detached'});
@@ -406,14 +475,14 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
         window.poker.request('history', { handId, revision }), unpaid);
       assert.deepEqual(hands, []);
       assert.equal(settledHandCount(data, unpaid.handId), 0);
-      withDatabase(data, database => database.exec('DROP TRIGGER reject_hand'));
+      withDatabase(data, database => database.exec(fixtureSql('drop-reject-hand')));
       await retry.click();
       await button(page,tableCopy.en.details).waitFor();
       const finalState = await tableState(page);
       assert.equal(finalState.handId, unpaid.handId);
       assert.equal(finalState.events.filter(event => event.kind === 'AWARD').length, 1);
       assert.equal(settledHandCount(data, unpaid.handId), 1);
-      const folder = finalState.players.find(p => finalState.folded.includes(p.id)
+      const folder = finalState.players.find(p => finalState.folded.includes(p.playerId)
         && p.accountId !== finalState.privateOwner);
       await button(page,tableCopy.en.sharedCards).click();
       const cards = page.getByRole('dialog', {name:tableCopy.en.sharedCards});
@@ -446,7 +515,8 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
       assert.equal(await page.getByTestId('awarded-chips').innerText(),awarded.toLocaleString('en-US'));
       await button(page,tableCopy.en.backToTable).click();
       assert.deepEqual(await tableState(page),state);
-      assert.deepEqual(state.hole,[]);
+      assert.equal(Object.hasOwn(state, "cards"), false);
+      assert.equal(Object.hasOwn(state, "hole"), false);
       const accounts = state.players.map(player => player.accountId);
       const balances = Object.values(state.funds).map(funds=>BigInt(funds.balance));
       assert.equal(balances.reduce((sum,value)=>sum+value,0n),12000n);
@@ -471,7 +541,7 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
       await room.app.close();
       room = await open(data);
       const account = await room.page.evaluate(({id,password}) =>
-        window.poker.request('login',{id,password}),{id:accounts[0],password});
+        window.poker.request('login',{accountId:id,password}),{id:accounts[0],password});
       assert.equal(account.history.filter(row=>row.type==='HAND_SETTLEMENT').length,1);
       assert.equal(account.balance,state.funds[accounts[0]].balance);
       assert.deepEqual(room.errors,[]);
@@ -483,7 +553,7 @@ test('six shared seats play a hand, hide private cards and keep the paid result 
 
 async function installSoloWagerFixture(app) {
   const account = {
-    id: 'layout-account', name: 'Robin', balance: '2000', history: [],
+    accountId: 'layout-account', name: 'Robin', balance: '2000', history: [],
     openingBuyIn: '1000',
     metrics: { handsPlayed: 0, rates: {} },
   };
@@ -491,20 +561,32 @@ async function installSoloWagerFixture(app) {
   const roundContributions = [0, 10, 20, 0, 0, 0];
   const roles = ['BTN', 'SB', 'BB', '', '', ''];
   const players = roundContributions.map((round, seat) => ({
-    id: 'layout-player-' + seat, seat, status: 'ACTIVE', role: roles[seat],
+    playerId: 'layout-player-' + seat, seat, status: 'ACTIVE', role: roles[seat],
     round: String(round), stack: String((seat === humanSeat ? 400 : 1000) - round),
     ...(seat === humanSeat
-      ? { type: 'HUMAN', name: account.name, accountId: account.id }
+      ? { type: 'HUMAN', name: account.name, accountId: account.accountId }
       : { type: 'BOT', name: 'Bot ' + (seat + 1) }),
   }));
+  const identity = { engineId: 'layout-engine', handId: 'layout-hand', revision: 1 };
+  const minQuote = { cost: '40', remaining: '360' };
+  const presets = [
+    { label: 'halfPot', target: '45', quote: { cost: '45', remaining: '355' } },
+    { label: 'threeQuarterPot', target: '57', quote: { cost: '57', remaining: '343' } },
+    { label: 'fullPot', target: '70', quote: { cost: '70', remaining: '330' } },
+    { label: 'ALL_IN', target: '400', quote: { cost: '400', remaining: '0' } },
+  ];
   const game = {
-    handId: 'layout-hand', handNumber: 1, revision: 1, phase: 'PREFLOP', actor: humanSeat,
+    ...identity, handNumber: 1, sequence: 1, mode: 'SOLO', capacity: 6,
+    phase: 'PREFLOP', actor: humanSeat,
     paid: false, pot: '30', smallBlind: '10', bigBlind: '20', players,
-    legal: { actions: ['FOLD', 'CALL', 'RAISE'], call: '20', min: '40', max: '400' },
-    privateOwner: account.id, visibility: { [players[humanSeat].id]: 'HIDDEN' },
+    legal: { actions: ['FOLD', 'CALL', 'RAISE'], call: '20', min: '40', max: '400',
+      minQuote, presets },
+    privateOwner: account.accountId, visibility: { [players[humanSeat].playerId]: 'HIDDEN' },
+    seatOptions: { [players[humanSeat].playerId]: { canInspect: true } },
     board: [], folded: [], shown: {},
   };
   const holding = {
+    ...identity,
     cards: [{ rank: 'ACE', suit: 'HEARTS' }, { rank: 'KING', suit: 'SPADES' }],
     validForMillis: 1_800_000,
   };
@@ -527,7 +609,8 @@ async function installSoloWagerFixture(app) {
       if (!Object.hasOwn(replies, op)) throw new Error('Unexpected layout request: ' + op);
       return { ok: true, data: replies[op] };
     });
-  }, { profiles: [], register: account, start: game, inspect: holding, hide: game });
+  }, { profiles: [], openTable: {}, register: account, start: game, inspect: holding,
+    hide: game, state: { unchanged: true } });
 }
 
 async function boundsInViewport(locator, label, viewport) {
@@ -651,7 +734,7 @@ test('solo seat selection keeps cards private and blocks the next hand after dep
       await room.app.close();
       room = await open(data);
       const account = await room.page.evaluate(({id,password}) =>
-        window.poker.request('login',{id,password}),{id:robin,password});
+        window.poker.request('login',{accountId:id,password}),{id:robin,password});
       assert.equal(account.balance,settled.funds[robin].balance);
       assert.equal(account.history.filter(row => row.type === 'HAND_SETTLEMENT').length,1);
     } finally {
@@ -692,7 +775,7 @@ test('a raised six-player hand reaches showdown, saves the pot and returns to th
         }
         const previous = game.lastAction;
         if (previous && game.streetActions[previous.playerId]) {
-          const seat = game.players.find(player => player.id === previous.playerId);
+          const seat = game.players.find(player => player.playerId === previous.playerId);
           const badge = page.getByTestId('seat-' + seat.seat).locator('.rr-seat-status');
           assert.ok((await badge.innerText()).startsWith(tableCopy.en[previous.action]));
         }
@@ -725,7 +808,7 @@ test('a raised six-player hand reaches showdown, saves the pot and returns to th
           SEVEN:'7',SIX:'6',FIVE:'5',FOUR:'4',THREE:'3',TWO:'2'};
         assert.deepEqual(selected, result.winningCards[id].map(card =>
           tableCopy.en.card(rank[card.rank], tableCopy.en[card.suit])).sort());
-        const player = result.players.find(p => p.id === id);
+        const player = result.players.find(p => p.playerId === id);
         const seat = page.getByTestId('seat-' + player.seat);
         assert.equal(await seat.locator('.rr-award').innerText(),
           '+' + BigInt(result.result.payouts[id]).toLocaleString('en-US'));
@@ -804,16 +887,16 @@ test('optional shared showdown hands the device to each claimant without asking 
       }
       // Advance one disclosure at the bridge while the renderer holds the older turn.
       const before = await tableState(page);
-      const outgoing = before.players.find(player => player.id === before.showActor);
-      const handedOff = await page.evaluate(({ handId, revision, id }) =>
-        window.poker.request('handoff', { handId, revision, id }), {
-        handId: before.handId, revision: before.revision, id: outgoing.accountId,
+      const outgoing = before.players.find(player => player.playerId === before.showActor);
+      const handedOff = await page.evaluate(({ handId, revision, accountId }) =>
+        window.poker.request('handoff', { handId, revision, accountId }), {
+        handId: before.handId, revision: before.revision, accountId: outgoing.accountId,
       });
-      const after = await page.evaluate(({ handId, revision, id }) =>
-        window.poker.request('disclose', { handId, revision, id, choice: 'MUCK' }), {
-        handId: handedOff.handId, revision: handedOff.revision, id: outgoing.accountId,
+      const after = await page.evaluate(({ handId, revision, accountId }) =>
+        window.poker.request('disclose', { handId, revision, accountId, choice: 'MUCK' }), {
+        handId: handedOff.handId, revision: handedOff.revision, accountId: outgoing.accountId,
       });
-      const next = after.players.find(player => player.id === after.showActor);
+      const next = after.players.find(player => player.playerId === after.showActor);
       await choose.click();
       await page.getByRole('heading', { name: copy.pass(next.name) }).waitFor();
       assert.equal(await page.getByRole('dialog', { name: copy.sharedCards }).count(), 0);
@@ -928,9 +1011,9 @@ async function verifyAcceptedRaise(page, before, target) {
     (await window.poker.request('state')).revision > revision, before.revision);
   const after = await tableState(page);
   const actor = before.players.find(p => p.seat === before.actor);
-  const accepted = after.players.find(player => player.id === actor.id);
+  const accepted = after.players.find(player => player.playerId === actor.playerId);
   const added = target - BigInt(actor.round);
-  assert.equal(after.lastAction.playerId, actor.id);
+  assert.equal(after.lastAction.playerId, actor.playerId);
   assert.equal(after.lastAction.action, 'RAISE');
   assert.equal(after.lastAction.target, String(target));
   assert.equal(after.lastAction.amount, String(added));
@@ -1062,8 +1145,8 @@ for (const immediate of [false,true]) {
       }
       await button(page,tableCopy.en.details).waitFor();
       const settled = await tableState(page);
-      assert.equal(settled.shown[folder.id].length,2);
-      assert.equal(settled.result.payouts[folder.id],'0');
+      assert.equal(settled.shown[folder.playerId].length,2);
+      assert.equal(settled.result.payouts[folder.playerId],'0');
       await button(page,'中文').click();
       const copy = tableCopy.zh;
       await button(page,copy.history).click();

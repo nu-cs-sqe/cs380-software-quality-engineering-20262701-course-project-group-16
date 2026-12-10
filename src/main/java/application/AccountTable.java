@@ -51,7 +51,10 @@ final class AccountTable {
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
-        return open(store, accounts, initial, balances);
+        validateOpeningBalances(accounts, balances);
+        String sessionId = UUID.randomUUID().toString();
+        Map<String, Long> initialNetChanges = Map.of();
+        return new AccountTable(store, sessionId, accounts, balances, initialNetChanges, initial);
     }
 
     AccountTable withRecoveredBalance(GameState paid, Set<String> departed,
@@ -62,15 +65,6 @@ final class AccountTable {
         }
         loaded.put(accountId, balance);
         return refreshWithBalances(paid, departed, loaded);
-    }
-
-    static AccountTable open(TableAccountStore store, Map<String, String> accountIdsByPlayerId,
-            GameState initialGameState, Map<String, Long> balancesByAccountId) {
-        validateOpeningBalances(accountIdsByPlayerId, balancesByAccountId);
-        String sessionId = UUID.randomUUID().toString();
-        Map<String, Long> initialNetChangesByAccountId = Map.of();
-        return new AccountTable(store, sessionId, accountIdsByPlayerId, balancesByAccountId,
-                initialNetChangesByAccountId, initialGameState);
     }
 
     private static void validateOpeningBalances(Map<String, String> accountIdsByPlayerId,
@@ -117,13 +111,6 @@ final class AccountTable {
     }
 
     Map<String, Long> sessionNetChanges() { return netChanges; }
-
-    Map<String, Long> defaultBuyIns() {
-        Map<String, Long> choices = new LinkedHashMap<>();
-        accounts.values().forEach(id ->
-                choices.put(id, BuyInLimits.defaultAmount(balances.get(id))));
-        return Map.copyOf(choices);
-    }
 
     List<Player> openingRoster(GameState initial, Map<String, Long> buyIns) {
         BuyInLimits.requireOpening(buyIns, balances);

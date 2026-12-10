@@ -12,7 +12,7 @@ class OpponentLearningIntegrationTest {
     @Test
     void olC01RealEngineRejectionProducesNoObservationAndAcceptedCallLearnsOnce() {
         GameState state = new GameInitializer(new GameConfig(), new Random(1),
-                new Random(2)).start(6);
+                new Random(2)).start(Set.of(0, 1, 2, 3, 4, 5));
         String actor = state.getCurrentActorId().orElseThrow();
         String observer = state.getPlayers().stream().map(Player::getId)
                 .filter(id -> !id.equals(actor)).findFirst().orElseThrow();
