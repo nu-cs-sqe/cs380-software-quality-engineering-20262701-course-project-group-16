@@ -4,6 +4,7 @@ import application.BotFailure;
 import application.BotScheduler;
 import application.BotTurn;
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import domain.model.ActionRequest;
@@ -18,6 +19,7 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import persistence.SqliteProfileRepository;
 import org.junit.jupiter.api.Tag;
@@ -47,6 +49,44 @@ class DesktopTableLifecycleIntegrationTest {
         assertEquals(game, ok("state", oldPoll));
         assertError("Unknown desktop operation.", current("unknown", game, Map.of()));
         assertEquals(game, ok("state", Map.of()));
+    }
+
+    @Test
+    void onlyAnAcceptedBettingActionAdvancesTheRevisionAndSupersedesTheTurn() {
+        JsonObject opening = openHumanTable("400");
+        String id = actor(opening).get("accountId").getAsString();
+        JsonObject privateReply = data(current("reveal", opening, Map.of("accountId", id)));
+        JsonObject unlocked = privateReply.getAsJsonObject("game");
+        assertEquals(opening.get("revision"), unlocked.get("revision"));
+        assertTrue(unlocked.get("sequence").getAsLong() > opening.get("sequence").getAsLong());
+        assertEquals(unlocked, pollFrom(opening));
+
+        Map<String, String> illegalCheck = Map.of("accountId", id, "action", "CHECK");
+        assertError("Choose a legal action.", current("act", unlocked, illegalCheck));
+        JsonObject unchanged = new JsonObject();
+        unchanged.addProperty("unchanged", true);
+        assertEquals(unchanged, pollFrom(unlocked));
+
+        Map<String, String> call = Map.of("accountId", id, "action", "CALL");
+        JsonObject accepted = data(current("act", unlocked, call));
+        long nextRevision = unlocked.get("revision").getAsLong() + 1;
+        assertEquals(nextRevision, accepted.get("revision").getAsLong());
+        // The action and handoff invalidate the same view before a new snapshot is built.
+        long nextSequence = unlocked.get("sequence").getAsLong() + 1;
+        assertEquals(nextSequence, accepted.get("sequence").getAsLong());
+        assertEquals("CALL", accepted.getAsJsonObject("lastAction").get("action").getAsString());
+        assertEquals(accepted, pollFrom(unlocked));
+
+        JsonObject repeated = current("act", unlocked, call);
+        assertEquals("STALE_COMMAND", repeated.get("code").getAsString());
+        assertEquals(unchanged, pollFrom(accepted));
+        assertEquals(accepted, ok("state", Map.of()));
+    }
+
+    private JsonObject pollFrom(JsonObject snapshot) {
+        Map<String, ?> cursor = Map.of("engineId", snapshot.get("engineId"),
+                "sequence", snapshot.get("sequence"));
+        return ok("state", cursor);
     }
 
     @Test
@@ -104,6 +144,40 @@ class DesktopTableLifecycleIntegrationTest {
     }
 
     @Test
+    void aFailedSecondPaymentKeepsTheFirstReplayUntilRetryPublishesBothInOrder() {
+        AtomicBoolean rejectNextSave = new AtomicBoolean();
+        JsonObject opening = startSolo(new FoldingBots(Runnable::run), work -> {
+            if (rejectNextSave.getAndSet(false)) {
+                throw new RejectedExecutionException("Storage unavailable");
+            }
+            payments.add(work);
+        });
+        finishWithBotFolds(opening);
+        payments.remove().run();
+        JsonObject paid = ok("state", Map.of());
+        JsonArray firstReplay = completedHands(paid);
+        assertEquals(1, firstReplay.size());
+        assertEquals(opening.get("handId"), firstReplay.get(0).getAsJsonObject().get("handId"));
+
+        rejectNextSave.set(true);
+        JsonObject next = data(current("next", paid, Map.of()));
+        JsonObject failed = finishWithBotFolds(next);
+        assertEquals("SETTLEMENT_FAILED", failed.get("lifecycle").getAsString());
+        assertError("Finish the prepared settlement before changing play.",
+                current("end", failed, Map.of()));
+        assertEquals(firstReplay, completedHands(failed));
+        JsonObject retrying = data(current("retrySettlement", failed, Map.of()));
+        assertEquals(firstReplay, completedHands(retrying));
+
+        payments.remove().run();
+        JsonObject secondPaid = ok("state", Map.of());
+        JsonArray hands = completedHands(secondPaid);
+        assertEquals(2, hands.size());
+        assertEquals(firstReplay.get(0), hands.get(0));
+        assertEquals(next.get("handId"), hands.get(1).getAsJsonObject().get("handId"));
+    }
+
+    @Test
     void invalidSettlementStateBlocksPaymentAndDisablesRetry() {
         JsonObject game = startSolo(new FoldingBots(Runnable::run), work -> {
             throw new IllegalStateException("Invalid settlement state");
@@ -114,6 +188,34 @@ class DesktopTableLifecycleIntegrationTest {
         assertError("The current payment has not failed.",
                 current("retrySettlement", blocked, Map.of()));
         assertTrue(data(current("history", blocked, Map.of())).getAsJsonArray("hands").isEmpty());
+    }
+
+    @Test
+    void aPendingSnapshotReadDuringRetryIsSupersededWhenPaymentBecomesBlocked() {
+        AtomicBoolean firstAttempt = new AtomicBoolean(true);
+        AtomicReference<JsonObject> saving = new AtomicReference<>();
+        JsonObject game = startSolo(new FoldingBots(Runnable::run), work -> {
+            if (firstAttempt.getAndSet(false)) {
+                throw new RejectedExecutionException("Storage unavailable");
+            }
+            saving.set(ok("state", Map.of()));
+            throw new IllegalStateException("Invalid settlement state");
+        });
+        JsonObject failed = finishWithBotFolds(game);
+        assertEquals("SETTLEMENT_FAILED", failed.get("lifecycle").getAsString());
+
+        JsonObject blocked = data(current("retrySettlement", failed, Map.of()));
+
+        assertEquals("SETTLEMENT_PENDING", saving.get().get("lifecycle").getAsString());
+        long savingSequence = saving.get().get("sequence").getAsLong();
+        assertEquals(failed.get("sequence").getAsLong() + 1, savingSequence);
+        assertEquals(savingSequence + 1, blocked.get("sequence").getAsLong());
+        assertEquals(failed.get("revision"), saving.get().get("revision"));
+        assertEquals(failed.get("revision"), blocked.get("revision"));
+        assertEquals("SETTLEMENT_BLOCKED", blocked.get("lifecycle").getAsString());
+        Map<String, ?> lastPoll = Map.of("engineId", saving.get().get("engineId"),
+                "sequence", saving.get().get("sequence"));
+        assertEquals(blocked, ok("state", lastPoll));
     }
 
     @Test
@@ -190,6 +292,7 @@ class DesktopTableLifecycleIntegrationTest {
     @Test
     void completedHandsSeparateReservedFundsFromChipBalancesAndResetUponReopen() {
         JsonObject game = openHumanTable("2000");
+        assertTrue(completedHands(game).isEmpty());
         assertFalse(game.has("continuationReason"));
         for (JsonElement value : game.getAsJsonObject("funds").asMap().values()) {
             assertFalse(value.getAsJsonObject().get("canTopUp").getAsBoolean());
@@ -213,24 +316,46 @@ class DesktopTableLifecycleIntegrationTest {
         JsonObject paid = ok("state", Map.of());
         assertTrue(options(paid, remaining).get("canLeave").getAsBoolean());
         assertEquals("OPTIONAL", options(paid, remaining).get("disclosure").getAsString());
-        JsonObject second = data(current("next", paid, Map.of()));
+        String returningAccount = remaining.get("accountId").getAsString();
+        JsonObject unlocked = data(current("switchOwner", paid,
+                Map.of("accountId", returningAccount, "password", "poker123")));
+        assertEquals(returningAccount, unlocked.get("privateOwner").getAsString());
+
+        JsonObject second = data(current("next", unlocked, Map.of()));
         assertEquals(2, second.get("handNumber").getAsInt());
         assertFalse(second.has("privateOwner"));
+        assertError("Switch to this seat before viewing its hand.",
+                current("inspect", second, Map.of("accountId", returningAccount)));
         for (int fold = 0; fold < 5 && !second.get("result").isJsonObject(); fold++) {
             second = sharedAction(second, Map.of("action", "FOLD"));
         }
         payments.remove().run();
         JsonObject end = ok("state", Map.of());
-        assertEquals(2, data(current("history", end, Map.of())).getAsJsonArray("hands").size());
+        assertEquals(2, completedHands(end).size());
         data(current("end", end, Map.of()));
+        assertError("Start a table first.", current("end", end, Map.of()));
         assertError("Start a table first.", call("state", Map.of()));
         assertError("Start a table first.", current("history", end, Map.of()));
+        Map<String, ?> underfunded = Map.of("accountId", departedId, "buyIn", "399");
+        assertError("Buy-in must be at least 400 and fit the balance.",
+                call("start", Map.of("seats", List.of(underfunded))));
+        assertEquals(new JsonObject(), ok("openTable", Map.of()));
         JsonObject fresh = ok("start", Map.of("seats",
                 List.of(Map.of("accountId", departedId, "buyIn", "400"))));
-        assertTrue(data(current("history", fresh, Map.of())).getAsJsonArray("hands").isEmpty());
+        assertTrue(completedHands(fresh).isEmpty());
+        assertEquals(end.get("engineId"), fresh.get("engineId"));
+        assertTrue(fresh.get("sequence").getAsLong() > end.get("sequence").getAsLong());
+        assertEquals(fresh, pollFrom(end));
         Map<String, ?> staleHand = Map.of("handId", end.get("handId"),
                 "revision", fresh.get("revision"));
         assertEquals("STALE_COMMAND", call("history", staleHand).get("code").getAsString());
+        assertEquals("STALE_COMMAND", call("end", staleHand).get("code").getAsString());
+        assertEquals(fresh, ok("state", Map.of()));
+    }
+
+    private JsonArray completedHands(JsonObject game) {
+        JsonObject history = data(current("history", game, Map.of()));
+        return history.getAsJsonArray("hands");
     }
 
     @Test

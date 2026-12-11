@@ -6,11 +6,18 @@ The Java child flushes one response per UTF-8 JSON line. Electron pairs replies
 with requests in submission order. Java dispatches commands and applies worker
 completions on the table owner even while stdin waits for another request.
 
-- `state` returns a public snapshot. Send its `engineId` and `sequence` with
-  the next read to receive `unchanged` if the view is still current.
-  `openTable` lets a newly attached renderer find the current open table.
+- `state` returns a public snapshot. Its `sequence` advances once when Java
+  builds a fresh snapshot. Several changes before that read share one build.
+  If a read occurs between two changes, each published snapshot has its own
+  sequence. Cached reads keep the same sequence. Send its `engineId` and
+  `sequence` with the next read to receive `unchanged` if both still match.
+  A renderer may miss intermediate snapshots. It ignores older sequences from
+  the same engine. Reopening a table continues the sequence. Restarting Java
+  creates a new engine ID with its own sequence. `openTable` lets a newly
+  attached renderer obtain the current open table.
 - Mutating play commands identify the observed `handId` and `revision`. Java
-  advances the revision for autonomous actions and published settlement.
+  advances the revision once per accepted human or bot action and separately
+  on publication of settlement. Rejected and stale actions preserve the turn.
   Status and private-owner changes can advance the snapshot sequence
   independently. The renderer accepts only current snapshots and validates
   private replies against the current engine, hand, request, and visibility.

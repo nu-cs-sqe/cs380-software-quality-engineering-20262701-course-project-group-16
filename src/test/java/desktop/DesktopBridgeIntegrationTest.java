@@ -22,6 +22,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
+import domain.model.Card;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -269,6 +270,37 @@ class DesktopBridgeIntegrationTest {
         assertFalse(failed.get("ok").getAsBoolean());
         assertFalse(failed.toString().contains("secret-too-long-xxx"));
         assertTrue(call("profiles").getAsJsonArray("data").isEmpty());
+    }
+
+    @Test
+    void privateReplyUsesTheActingSeatsCardsAndImmediatelyConcealsTheSession()
+            throws IOException, GeneralSecurityException {
+        SqliteProfileRepository database = new SqliteProfileRepository(directory);
+        ProfileService profiles = controllerProfiles(database);
+        DesktopAccounts accounts = new DesktopAccounts(profiles, Instant::now);
+        SetupSession session = BotFixtures.seededTableSession();
+        DesktopTable table = new DesktopTable(session, profiles, database, accounts,
+                botJobs, payments::add, Runnable::run);
+        Map<String, Object> started = table.start(sixHumanSeats(accounts));
+        JsonObject game = JSON.toJsonTree(started).getAsJsonObject();
+        JsonObject actor = actor(game);
+        String playerId = actor.get("playerId").getAsString();
+        String accountId = actor.get("accountId").getAsString();
+        JsonArray players = game.getAsJsonArray("players");
+        int otherSeat = (game.get("actor").getAsInt() + 1) % players.size();
+        String previousViewer = players.get(otherSeat).getAsJsonObject().get("playerId")
+                .getAsString();
+        session.selectViewer(previousViewer);
+        List<Card> expectedCards = session.currentReview().ownerCards(playerId);
+
+        DesktopRequest reveal = currentRequest(game, Map.of("accountId", accountId));
+        Map<String, Object> reply = table.handle("reveal", reveal);
+
+        assertTrue(session.getView().orElseThrow().getHoleCards().isEmpty());
+        assertEquals(JSON.toJsonTree(expectedCards), JSON.toJsonTree(reply.get("cards")));
+        JsonObject publicGame = JSON.toJsonTree(reply.get("game")).getAsJsonObject();
+        assertFalse(publicGame.has("cards"));
+        assertFalse(publicGame.has("hole"));
     }
 
     @Test
@@ -664,11 +696,14 @@ class DesktopBridgeIntegrationTest {
         JsonObject wagered = humanAction(game, "RAISE", "target", "40");
         JsonObject paused = turn(wagered, "pauseBots");
         assertTrue(paused.get("botsPaused").getAsBoolean());
+        assertEquals(wagered.get("revision"), paused.get("revision"));
+        assertTrue(paused.get("sequence").getAsLong() > wagered.get("sequence").getAsLong());
 
         botJobs.runNext();
         assertTrue(botJobs.isIdle());
         JsonObject stopped = ok("state");
         assertEquals(wagered.get("revision").getAsLong() + 1, stopped.get("revision").getAsLong());
+        assertTrue(stopped.get("sequence").getAsLong() > paused.get("sequence").getAsLong());
         assertEquals("BOT", actor(stopped).get("type").getAsString());
         assertFalse(turn(stopped, "resumeBots").get("botsPaused").getAsBoolean());
         assertFalse(botJobs.isIdle());
@@ -818,6 +853,31 @@ class DesktopBridgeIntegrationTest {
         JsonObject reopened = ok("login", "accountId", id, "password", "poker123");
         assertEquals(beforeRestart.get("balance"), reopened.get("balance"));
         assertEquals(beforeRestart.get("history"), reopened.get("history"));
+    }
+
+    @Test
+    void restartingAnOpenTableDropsItsReplaysAndPreservesTheAccountLedger() {
+        JsonObject paid = payUncontestedHand();
+        JsonObject next = turn(paid, "next");
+        String id = actor(next).get("accountId").getAsString();
+        JsonObject ledger = ok("overview", "accountId", id);
+        JsonArray replays = turn(next, "history").getAsJsonArray("hands");
+        assertEquals(1, replays.size());
+        assertEquals(paid.get("handId"), replays.get(0).getAsJsonObject().get("handId"));
+
+        bridge.close();
+        connect();
+
+        assertEquals(new JsonObject(), ok("openTable"));
+        JsonObject restored = ok("login", "accountId", id, "password", "poker123");
+        assertEquals(ledger.get("history"), restored.get("history"));
+        assertEquals(ledger.get("balance"), restored.get("balance"));
+        Map<String, String> seat = Map.of("accountId", id, "buyIn", "400");
+        JsonObject fresh = ok("start", "seats", List.of(seat));
+        assertNotEquals(next.get("engineId"), fresh.get("engineId"));
+        assertEquals(fresh, ok("state", "engineId", next.get("engineId"),
+                "sequence", fresh.get("sequence")));
+        assertTrue(turn(fresh, "history").getAsJsonArray("hands").isEmpty());
     }
 
     @Test
@@ -1121,15 +1181,9 @@ class DesktopBridgeIntegrationTest {
         DesktopAccounts accounts = new DesktopAccounts(profiles, Instant::now);
         AmbiguousSaveStore ambiguous = new AmbiguousSaveStore(database);
         ArrayDeque<Runnable> completions = new ArrayDeque<>();
-        DesktopTable table = new DesktopTable(profiles, ambiguous, accounts,
+        DesktopTable table = new DesktopTable(new SetupSession(), profiles, ambiguous, accounts,
                 botJobs, payments::add, completions::add);
-        List<Map<String, String>> seats = new ArrayList<>();
-        for (int seat = 0; seat < 6; seat++) {
-            DesktopRequest signup = request(Map.of("name", "Seat " + seat, "password", "secret9"));
-            String id = (String) accounts.register(signup).get("accountId");
-            seats.add(Map.of("accountId", id, "buyIn", "400"));
-        }
-        DesktopRequest opening = request(Map.of("seats", seats));
+        DesktopRequest opening = sixHumanSeats(accounts);
         Map<String, Object> started = table.start(opening);
         JsonObject game = JSON.toJsonTree(started).getAsJsonObject();
         for (int fold = 0; fold < 5; fold++) {
@@ -1169,6 +1223,17 @@ class DesktopBridgeIntegrationTest {
             assertEquals(1, saved.getAsJsonArray("history").size());
             assertEquals(1, saved.getAsJsonObject("metrics").get("handsPlayed").getAsInt());
         }
+    }
+
+    private static DesktopRequest sixHumanSeats(DesktopAccounts accounts)
+            throws IOException, GeneralSecurityException {
+        List<Map<String, String>> seats = new ArrayList<>();
+        for (int seat = 0; seat < 6; seat++) {
+            DesktopRequest signup = request(Map.of("name", "Seat " + seat, "password", "secret9"));
+            String id = (String) accounts.register(signup).get("accountId");
+            seats.add(Map.of("accountId", id, "buyIn", "400"));
+        }
+        return request(Map.of("seats", seats));
     }
 
     private static DesktopRequest currentRequest(JsonObject game, Map<String, ?> fields) {
@@ -1218,6 +1283,9 @@ class DesktopBridgeIntegrationTest {
         try (BufferedReader reader = new BufferedReader(new StringReader(register + register));
                 BufferedWriter writer = new BufferedWriter(sink)) {
             serve(desktop, reader, writer);
+
+            assertEquals(2L, sink.toString().lines().count(),
+                    "Both replies must reach the caller while the output pipe is open.");
         }
 
         assertEquals(2, commandThreads.size());

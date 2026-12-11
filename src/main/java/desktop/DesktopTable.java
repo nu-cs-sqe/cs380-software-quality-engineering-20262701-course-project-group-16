@@ -11,7 +11,7 @@ import java.util.concurrent.*;
 final class DesktopTable {
     private enum Payment { IDLE, SAVING, FAILED, BLOCKED }
 
-    private final SetupSession session = new SetupSession();
+    private final SetupSession session;
     private final BotController bots;
     private final ProfileService profiles;
     private final TableAccountStore store;
@@ -33,8 +33,10 @@ final class DesktopTable {
     private Optional<Map<String, Object>> publicSnapshot = Optional.empty();
     private Optional<String> projectedOwner = Optional.empty();
 
-    DesktopTable(ProfileService profiles, TableAccountStore store, DesktopAccounts accounts,
-            BotScheduler scheduler, Executor storage, Executor tableOwner) {
+    DesktopTable(SetupSession session, ProfileService profiles, TableAccountStore store,
+            DesktopAccounts accounts, BotScheduler scheduler, Executor storage,
+            Executor tableOwner) {
+        this.session = session;
         this.profiles = profiles;
         this.store = store;
         this.accounts = accounts;
@@ -51,14 +53,11 @@ final class DesktopTable {
         reviewRules = ReviewedHand.Rule.forTable(request.flag("immediateFold"),
                 request.flag("showBots"), !request.flag("manualShowdown"));
         seatAccounts(request);
-        pastHands.clear();
         open = true;
         handNumber = 0;
         beginHand();
         revision++;
-        invalidateSnapshot();
         bots.resume();
-        settleIfEligible();
         return state();
     }
 
@@ -66,7 +65,6 @@ final class DesktopTable {
         DesktopLobby roster = DesktopLobby.forStart(request, accounts);
         session.startSeatedTable(profiles, roster.humans(), store, roster.buyIns());
         shared = roster.humans().size() > 1;
-        owner = shared ? Optional.empty() : roster.buyIns().keySet().stream().findFirst();
     }
 
     Map<String, Object> lobby(DesktopRequest request) throws IOException {
@@ -77,9 +75,7 @@ final class DesktopTable {
     }
 
     private void beginHand() {
-        if (shared) {
-            owner = Optional.empty();
-        }
+        owner = shared ? Optional.empty() : session.getProfileIds().values().stream().findFirst();
         session.beginReview(reviewRules);
         handNumber++;
         payment = Payment.IDLE;
@@ -103,7 +99,9 @@ final class DesktopTable {
             invalidateSnapshot();
         }
         if (publicSnapshot.isEmpty()) {
-            publicSnapshot = Optional.of(buildSnapshot());
+            long nextSequence = snapshotSequence + 1;
+            publicSnapshot = Optional.of(buildSnapshot(nextSequence));
+            snapshotSequence = nextSequence;
         }
         return publicSnapshot.orElseThrow();
     }
@@ -121,7 +119,7 @@ final class DesktopTable {
         return open ? Map.of("game", state()) : Map.of();
     }
 
-    private Map<String, Object> buildSnapshot() {
+    private Map<String, Object> buildSnapshot(long sequence) {
         DesktopSnapshot snapshot = new DesktopSnapshot(session, accounts);
         Map<String, Object> response =
                 snapshot.render(revision, handNumber, projectedDealAuthorization);
@@ -143,7 +141,7 @@ final class DesktopTable {
         response.put("seatOptions", seatOptions(hand));
         response.put("lifecycle", lifecycle());
         response.put("engineId", engineId);
-        response.put("sequence", snapshotSequence);
+        response.put("sequence", sequence);
         response.put("botsPaused", bots.isPaused());
         bots.getFailure().ifPresent(failure -> response.put("botFailure", failure.name()));
         return Map.copyOf(response);
@@ -168,7 +166,6 @@ final class DesktopTable {
     }
 
     private void invalidateSnapshot() {
-        snapshotSequence++;
         publicSnapshot = Optional.empty();
     }
 
@@ -324,8 +321,8 @@ final class DesktopTable {
         pastHands.clear();
         owner = Optional.empty();
         open = false;
-        bots.cancel();
         invalidateSnapshot();
+        bots.cancel();
     }
 
     void stop() {
