@@ -52,6 +52,24 @@ class BotWorkerTest {
     }
 
     @Test
+    void replacingAQueuedBotTurnSkipsItsComputation() {
+        Harness harness = new Harness(10);
+        harness.start();
+        harness.start();
+
+        harness.runJob();
+        harness.runOwner();
+        assertEquals(0, harness.computations);
+        assertTrue(harness.actions.isEmpty());
+        assertTrue(harness.errors.isEmpty());
+
+        harness.runJob();
+        harness.runOwner();
+        assertEquals(1, harness.computations);
+        assertEquals(1, harness.actions.size());
+    }
+
+    @Test
     void bw03CancellationDuringComputationIsAlsoIgnored() {
         Harness harness = new Harness(10);
         harness.cancelInside = true;

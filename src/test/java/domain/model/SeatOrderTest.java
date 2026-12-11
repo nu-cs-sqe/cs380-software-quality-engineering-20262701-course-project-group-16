@@ -280,11 +280,11 @@ class SeatOrderTest {
 
     @Test
     void SO_32() {
-        assertThrows(IllegalArgumentException.class, () -> {
-            List<PlayerState> players = table(0, 1, 2, 3, 4, 5);
-            players.set(1, players.get(0));
-            new SeatOrder(players);
-        });
+        List<PlayerState> players = table(0, 1, 2, 3, 4, 5);
+        Player secondPlayer = new Player("p1", 0, PlayerType.HUMAN, 1000);
+        players.set(1, new PlayerState(secondPlayer, PlayerStatus.ACTIVE, List.of(), 0, 0));
+
+        assertThrows(IllegalArgumentException.class, () -> new SeatOrder(players));
     }
 
     @Test

@@ -176,14 +176,13 @@ class BettingHistoryTest {
     @Test
     @DisplayName("GS-H05: preflop permits aggression but not a flop c-bet")
     void preflopHistoryCannotAlreadyContainACBet() {
-        FoundationFixtures.Fixture fixture = FoundationFixtures.fixture();
-        fixture.deal();
-        GameState before = fixture.build();
-        BettingHistory aggression = new BettingHistory("p1", 0);
+        GameState before = FoundationFixtures.opening().build();
+        BettingHistory aggression = new BettingHistory("p2", 0);
         GameState after = PostflopFixtures.withHistory(before, aggression);
-        assertEquals("p1", after.getBettingHistory().getFinalPreflopAggressorId().orElseThrow());
+        assertEquals("p2", after.getBettingHistory().getFinalPreflopAggressorId().orElseThrow());
+        // The big blind has already committed 20. Only the street rules out the c-bet.
         assertThrows(IllegalArgumentException.class,
-                () -> PostflopFixtures.withHistory(before, new BettingHistory("p1", 20)));
+                () -> PostflopFixtures.withHistory(before, new BettingHistory("p2", 20)));
     }
 
     @Tag("unit")

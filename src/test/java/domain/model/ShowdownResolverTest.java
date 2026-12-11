@@ -105,6 +105,17 @@ class ShowdownResolverTest {
     }
 
     @Tag("unit")
+    @Test
+    void anAlreadyCompletedUncontestedHandCannotAwardItsWinnerAgain() {
+        PlayerStatus[] seats = statuses();
+        Arrays.fill(seats, PlayerStatus.FOLDED);
+        seats[4] = PlayerStatus.ACTIVE;
+        GameState completed = state(GamePhase.COMPLETION, seats, HANDS, BOARD);
+
+        assertThrows(IllegalStateException.class, () -> noComparison().resolve(completed));
+    }
+
+    @Tag("unit")
     @Test void SR_I02_rejectsNoEligiblePlayer() {
         PlayerStatus[] status = statuses();
         Arrays.fill(status, PlayerStatus.FOLDED);

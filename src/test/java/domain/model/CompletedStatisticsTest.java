@@ -148,8 +148,10 @@ class CompletedStatisticsTest {
     @Tag("unit")
     @Test
     void csC35RejectsNegativeUnrelatedActionCounts() {
+        Map<Statistic, Long> counters = counts(Statistic.HANDS, 1, Statistic.SAW_FLOP, 1,
+                Statistic.POSTFLOP_RAISES, -1);
         assertThrows(IllegalArgumentException.class,
-                () -> new CompletedStatistics(counts(Statistic.POSTFLOP_RAISES, -1), Set.of()));
+                () -> new CompletedStatistics(counters, Set.of("completed")));
     }
 
     private static Map<Statistic, Long> counts(Object... pairs) {

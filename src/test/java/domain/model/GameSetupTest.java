@@ -63,7 +63,9 @@ class GameSetupTest {
         GameSetup setup = new GameSetup(new GameConfig(), random);
 
         Set<Integer> tooManySeats = Set.of(0, 1, 2, 3, 4, 5, 6);
-        assertThrows(IllegalArgumentException.class, () -> setup.create(tooManySeats));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> setup.create(tooManySeats));
+        assertEquals("Human count must be between one and six.", error.getMessage());
         assertEquals(0, random.calls);
     }
 

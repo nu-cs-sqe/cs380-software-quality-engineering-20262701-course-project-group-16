@@ -100,6 +100,17 @@ class ReviewedHandTest {
     }
 
     @Test
+    void theShowdownPromptIdentifiesSeatsIneligibleToChoose() {
+        SetupSession session = new SetupSession();
+        FundedTableFixture.open(session, 1);
+        ReviewedHand review = session.beginReview(false, false);
+        String bot = session.getView().orElseThrow().getPlayers().get(1).getId();
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> review.showCards(bot));
+        assertEquals("Choose a dealt human seat.", error.getMessage());
+    }
+
+    @Test
     void headsUpButtonOnTheFinalSeatPlacesTheBigBlindAcrossTheGap() {
         List<PlayerState> seats = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
@@ -378,10 +389,13 @@ class ReviewedHandTest {
         assertTrue(review.nextToShow().isEmpty());
         assertEquals(5, review.shown().size());
         assertFalse(review.shown().containsKey(folded));
+        Set<String> winners = Set.copyOf(session.getResult().orElseThrow().getWinnerIds());
         Settlement paid = session.settleHand();
         assertEquals(0L, paid.getPayouts().get(folded));
         PokerHandEvaluator evaluator = new PokerHandEvaluator();
         List<Card> board = session.getView().orElseThrow().getCommunityCards();
+        assertEquals(winners, review.categories().keySet());
+        assertEquals(winners, review.winningCards().keySet());
         review.winningCards().forEach((id, best) -> {
             assertEquals(5, best.size());
             assertEquals(evaluator.winningCards(holding(board, review.shown().get(id))), best);
