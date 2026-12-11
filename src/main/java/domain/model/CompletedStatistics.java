@@ -54,7 +54,8 @@ public final class CompletedStatistics {
     }
 
     private void requireConsistentCounts() {
-        if (counts.get(Statistic.HANDS) > completedHandIds.size()) {
+        long handsPlayed = counts.get(Statistic.HANDS);
+        if (handsPlayed > completedHandIds.size()) {
             throw new IllegalArgumentException("Hands played require completed identities.");
         }
         requireSubset(Statistic.VPIP, Statistic.HANDS);
@@ -79,8 +80,9 @@ public final class CompletedStatistics {
 
     private void requireDistinctCBetHands() {
         long openingOpportunities = counts.get(Statistic.FLOP_CBET_OPPORTUNITY);
-        long flopsWithoutFacingCBet = counts.get(Statistic.SAW_FLOP)
-                - counts.get(Statistic.FACED_CBET);
+        long flopsSeen = counts.get(Statistic.SAW_FLOP);
+        long flopsFacingCBet = counts.get(Statistic.FACED_CBET);
+        long flopsWithoutFacingCBet = flopsSeen - flopsFacingCBet;
         if (openingOpportunities > flopsWithoutFacingCBet) {
             throw new IllegalArgumentException("Opening and facing c-bets require distinct hands.");
         }
@@ -89,14 +91,21 @@ public final class CompletedStatistics {
     private void requireFlopForPostflopActions() {
         for (Statistic counter : Set.of(Statistic.POSTFLOP_BETS, Statistic.POSTFLOP_RAISES,
                 Statistic.POSTFLOP_CALLS, Statistic.POSTFLOP_FOLDS)) {
-            if (counts.get(counter) > 0 && counts.get(Statistic.SAW_FLOP) == 0) {
+            long actionCount = counts.get(counter);
+            if (actionCount == 0) {
+                continue;
+            }
+            long flopsSeen = counts.get(Statistic.SAW_FLOP);
+            if (flopsSeen == 0) {
                 throw new IllegalArgumentException("Postflop actions require seeing the flop.");
             }
         }
     }
 
     private void requireSubset(Statistic part, Statistic whole) {
-        if (counts.get(part) > counts.get(whole)) {
+        long subsetCount = counts.get(part);
+        long totalCount = counts.get(whole);
+        if (subsetCount > totalCount) {
             throw new IllegalArgumentException(part + " cannot exceed " + whole + ".");
         }
     }
@@ -110,7 +119,9 @@ public final class CompletedStatistics {
         if (completedHandIds.contains(id)) {
             return this;
         }
-        return new CompletedStatistics(countsIncluding(hand), idsIncluding(id));
+        Map<Statistic, Long> combinedCounts = countsIncluding(hand);
+        Set<String> combinedHandIds = idsIncluding(id);
+        return new CompletedStatistics(combinedCounts, combinedHandIds);
     }
 
     private String singleCompletedHandId() {

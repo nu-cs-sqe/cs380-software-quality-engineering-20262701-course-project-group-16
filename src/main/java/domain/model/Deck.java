@@ -27,7 +27,8 @@ public final class Deck {
         List<Card> cards = new ArrayList<>();
         for (Suit suit : Suit.values()) {
             for (Rank rank : Rank.values()) {
-                cards.add(new Card(rank, suit));
+                Card card = new Card(rank, suit);
+                cards.add(card);
             }
         }
         return cards;

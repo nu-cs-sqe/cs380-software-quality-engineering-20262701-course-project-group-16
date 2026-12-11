@@ -3,6 +3,7 @@ package domain.model;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /** Immutable positions for one hand. In heads-up play the dealer is also the small blind. */
@@ -20,12 +21,22 @@ public final class HandPositions {
     }
 
     private void requirePositions() {
-        boolean validSeats = SeatOrder.isValidSeat(dealerSeat)
-                && SeatOrder.isValidSeat(smallBlindSeat) && SeatOrder.isValidSeat(bigBlindSeat);
-        boolean distinctBigBlind = bigBlindSeat != smallBlindSeat && bigBlindSeat != dealerSeat;
-        if (!validSeats || !distinctBigBlind) {
+        if (!hasValidPositions()) {
             throw new IllegalArgumentException("Invalid six-seat hand positions.");
         }
+    }
+
+    private boolean hasValidPositions() {
+        if (!SeatOrder.isValidSeat(dealerSeat)) {
+            return false;
+        }
+        if (!SeatOrder.isValidSeat(smallBlindSeat)) {
+            return false;
+        }
+        if (!SeatOrder.isValidSeat(bigBlindSeat)) {
+            return false;
+        }
+        return bigBlindSeat != smallBlindSeat && bigBlindSeat != dealerSeat;
     }
 
     /** Last active seat in street order; a lone player has no response-position advantage. */
@@ -34,24 +45,40 @@ public final class HandPositions {
         if (activeSeats.size() < 2) {
             return false;
         }
-        int anchor = preflop ? bigBlindSeat : dealerSeat;
-        int lastActiveSeat = activeSeats.stream().max(Comparator.comparingInt(
-                actor -> SeatOrder.clockwiseOffsetAfter(anchor, actor))).orElseThrow();
+        int anchorSeat = preflop ? bigBlindSeat : dealerSeat;
+        int lastActiveSeat = lastActiveSeatAfter(anchorSeat, activeSeats);
         return lastActiveSeat == seat;
     }
 
+    private int lastActiveSeatAfter(int anchorSeat, Set<Integer> activeSeats) {
+        Comparator<Integer> clockwise = Comparator.comparingInt(
+                seat -> SeatOrder.clockwiseOffsetAfter(anchorSeat, seat));
+        Optional<Integer> last = activeSeats.stream().max(clockwise);
+        return last.orElseThrow();
+    }
+
     private void requireDecisionSeats(int seat, Set<Integer> activeSeats) {
-        if (!SeatOrder.isValidSeat(seat)
-                || activeSeats.stream().anyMatch(actor -> !SeatOrder.isValidSeat(actor))) {
+        if (!SeatOrder.isValidSeat(seat) || hasSeatOutsideTable(activeSeats)) {
             throw new IllegalArgumentException("Decision seats must belong to the table.");
         }
+    }
+
+    private boolean hasSeatOutsideTable(Set<Integer> seats) {
+        for (int seat : seats) {
+            if (!SeatOrder.isValidSeat(seat)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Posts the two opening blinds and returns the players in physical seat order. */
     public List<PlayerState> postBlinds(SeatOrder seats, GameConfig config) {
         List<PlayerState> players = new ArrayList<>(seats.playersBySeat());
-        postBlind(players, smallBlindSeat, config.getSmallBlind());
-        postBlind(players, bigBlindSeat, config.getBigBlind());
+        long smallBlind = config.getSmallBlind();
+        postBlind(players, smallBlindSeat, smallBlind);
+        long bigBlind = config.getBigBlind();
+        postBlind(players, bigBlindSeat, bigBlind);
         return List.copyOf(players);
     }
 

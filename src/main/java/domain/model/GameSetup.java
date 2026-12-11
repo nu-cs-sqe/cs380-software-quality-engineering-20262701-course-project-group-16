@@ -3,6 +3,7 @@ package domain.model;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -25,41 +26,54 @@ public final class GameSetup {
 
     /** Starts with a random button and one bot in each unselected physical seat. */
     public GameState create(Set<Integer> humanSeats) {
-        requireHumanCount(humanSeats.size());
-        if (humanSeats.stream().anyMatch(seat -> !SeatOrder.isValidSeat(seat))) {
-            throw new IllegalArgumentException("Choose a seat on this table.");
-        }
-        String matchId = UUID.randomUUID().toString();
-        SeatOrder seats = new SeatOrder(createPlayers(matchId, humanSeats));
-        int dealer = dealerRandom.nextInt(config.getSeatCount());
+        requireHumanSeats(humanSeats);
+        UUID matchIdentity = UUID.randomUUID();
+        String matchId = matchIdentity.toString();
+        List<PlayerState> seatedPlayers = createPlayers(matchId, humanSeats);
+        SeatOrder seats = new SeatOrder(seatedPlayers);
+        int seatCount = config.getSeatCount();
+        int dealer = dealerRandom.nextInt(seatCount);
         HandPositions positions = seats.positionsFor(dealer);
-        List<PlayerState> players = positions.postBlinds(seats, config);
-        int actorSeat = seats.firstPreflopActor(dealer).orElseThrow();
-        BettingProgress betting = initialBettingProgress(players);
-        HandContext hand = new HandContext(config, matchId + ":hand:1", positions);
-        String openingActorId = players.get(actorSeat).getPlayerId();
-        return new GameState(hand, players, Optional.of(openingActorId), betting);
+        List<PlayerState> withBlinds = positions.postBlinds(seats, config);
+        OptionalInt firstActor = seats.firstPreflopActor(dealer);
+        int actorSeat = firstActor.orElseThrow();
+        BettingProgress betting = initialBettingProgress(withBlinds);
+        String handId = matchId + ":hand:1";
+        HandContext hand = new HandContext(config, handId, positions);
+        String openingActorId = withBlinds.get(actorSeat).getPlayerId();
+        Optional<String> openingActor = Optional.of(openingActorId);
+        return new GameState(hand, withBlinds, openingActor, betting);
     }
 
-    private void requireHumanCount(int humanCount) {
+    private void requireHumanSeats(Set<Integer> humanSeats) {
+        int humanCount = humanSeats.size();
         if (humanCount < 1 || humanCount > GameConfig.SEAT_COUNT) {
             throw new IllegalArgumentException("Human count must be between one and six.");
+        }
+        for (int seat : humanSeats) {
+            if (!SeatOrder.isValidSeat(seat)) {
+                throw new IllegalArgumentException("Choose a seat on this table.");
+            }
         }
     }
 
     private BettingProgress initialBettingProgress(List<PlayerState> players) {
         Set<String> active = players.stream().filter(PlayerState::canAct)
-                .map(state -> state.getPlayer().getId()).collect(Collectors.toSet());
-        return new BettingProgress(config.getBigBlind(), config.getBigBlind(), active, active);
+                .map(PlayerState::getPlayerId).collect(Collectors.toSet());
+        long openingTarget = config.getBigBlind();
+        return new BettingProgress(openingTarget, openingTarget, active, active);
     }
 
     private List<PlayerState> createPlayers(String matchId, Set<Integer> humanSeats) {
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < config.getSeatCount(); seat++) {
             PlayerType type = humanSeats.contains(seat) ? PlayerType.HUMAN : PlayerType.BOT;
-            Player player = new Player(matchId + ":player:" + seat, seat, type,
-                    config.getStartingChips());
-            players.add(new PlayerState(player, PlayerStatus.ACTIVE, List.of(), 0, 0));
+            String playerId = matchId + ":player:" + seat;
+            long startingChips = config.getStartingChips();
+            Player player = new Player(playerId, seat, type, startingChips);
+            PlayerState uncommittedSeat = new PlayerState(
+                    player, PlayerStatus.ACTIVE, List.of(), 0, 0);
+            players.add(uncommittedSeat);
         }
         return players;
     }

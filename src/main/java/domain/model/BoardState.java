@@ -19,7 +19,8 @@ public final class BoardState {
     private Set<Card> distinctCards() {
         Set<Card> distinct = new HashSet<>(communityCards);
         distinct.addAll(remainingDeck);
-        if (distinct.size() != communityCards.size() + remainingDeck.size()) {
+        int expectedCardCount = communityCards.size() + remainingDeck.size();
+        if (distinct.size() != expectedCardCount) {
             throw new IllegalArgumentException("A physical card cannot occur in two locations.");
         }
         return Set.copyOf(distinct);

@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 
 /** Stable clockwise seats. Position selection does not decide whether a betting round is over. */
 public final class SeatOrder {
+    private static final String DUPLICATE_SEAT_OR_ID = "Seats and player IDs must be unique.";
     private final List<PlayerState> bySeat;
 
     /** @throws IllegalArgumentException unless all six seats and IDs are present exactly once */
@@ -25,18 +26,30 @@ public final class SeatOrder {
         if (players.size() != GameConfig.SEAT_COUNT) {
             throw new IllegalArgumentException("Six stable seat records are required.");
         }
+        requireUniqueSeatsAndPlayers(players);
+        List<PlayerState> indexed = new ArrayList<>(players);
+        Comparator<PlayerState> physicalSeatOrder = Comparator.comparingInt(state -> {
+            Player player = state.getPlayer();
+            return player.getSeat();
+        });
+        indexed.sort(physicalSeatOrder);
+        return List.copyOf(indexed);
+    }
+
+    private void requireUniqueSeatsAndPlayers(List<PlayerState> players) {
         Set<String> ids = new HashSet<>();
         Set<Integer> seats = new HashSet<>();
         for (PlayerState state : players) {
-            if (!seats.add(state.getPlayer().getSeat())
-                    || !ids.add(state.getPlayer().getId())) {
-                throw new IllegalArgumentException(
-                    "Seats and player IDs must be unique.");
+            Player player = state.getPlayer();
+            int seat = player.getSeat();
+            if (!seats.add(seat)) {
+                throw new IllegalArgumentException(DUPLICATE_SEAT_OR_ID);
+            }
+            String playerId = player.getId();
+            if (!ids.add(playerId)) {
+                throw new IllegalArgumentException(DUPLICATE_SEAT_OR_ID);
             }
         }
-        List<PlayerState> indexed = new ArrayList<>(players);
-        indexed.sort(Comparator.comparingInt(state -> state.getPlayer().getSeat()));
-        return List.copyOf(indexed);
     }
 
     /**
@@ -50,11 +63,22 @@ public final class SeatOrder {
         if (remaining < 2) {
             throw new IllegalStateException("A hand requires at least two remaining players.");
         }
-        if (!bySeat.get(dealer).isDealtSeat()) {
+        PlayerState button = bySeat.get(dealer);
+        if (!button.isDealtSeat()) {
             throw new IllegalArgumentException("The dealer must be a remaining player.");
         }
-        int smallBlind = remaining == 2 ? dealer : nextDealerAfter(dealer).orElseThrow();
-        return new HandPositions(dealer, smallBlind, nextDealerAfter(smallBlind).orElseThrow());
+        int smallBlind = smallBlindSeat(dealer, remaining);
+        OptionalInt nextDealtSeat = nextDealerAfter(smallBlind);
+        int bigBlind = nextDealtSeat.orElseThrow();
+        return new HandPositions(dealer, smallBlind, bigBlind);
+    }
+
+    private int smallBlindSeat(int dealer, long remaining) {
+        if (remaining == 2) {
+            return dealer;
+        }
+        OptionalInt nextDealtSeat = nextDealerAfter(dealer);
+        return nextDealtSeat.orElseThrow();
     }
 
     /** Moving-button policy; an empty result means no player remains. */
@@ -68,7 +92,8 @@ public final class SeatOrder {
     }
 
     public OptionalInt firstPreflopActor(int dealer) {
-        return nextActorAfter(positionsFor(dealer).getBigBlindSeat());
+        HandPositions positions = positionsFor(dealer);
+        return nextActorAfter(positions.getBigBlindSeat());
     }
 
     public OptionalInt firstPostflopActor(int dealer) {
@@ -79,8 +104,10 @@ public final class SeatOrder {
     private OptionalInt nextAfter(int seat, Predicate<PlayerState> eligible) {
         requireSeat(seat);
         for (int distance = 1; distance <= GameConfig.SEAT_COUNT; distance++) {
-            int next = (seat + distance) % GameConfig.SEAT_COUNT;
-            if (eligible.test(bySeat.get(next))) {
+            int candidate = seat + distance;
+            int next = candidate % GameConfig.SEAT_COUNT;
+            PlayerState player = bySeat.get(next);
+            if (eligible.test(player)) {
                 return OptionalInt.of(next);
             }
         }
@@ -92,7 +119,9 @@ public final class SeatOrder {
     }
 
     static int clockwiseOffsetAfter(int anchor, int seat) {
-        return Math.floorMod(seat - anchor - 1, GameConfig.SEAT_COUNT);
+        int distanceFromAnchor = seat - anchor;
+        int offsetFromNextSeat = distanceFromAnchor - 1;
+        return Math.floorMod(offsetFromNextSeat, GameConfig.SEAT_COUNT);
     }
 
     private void requireSeat(int seat) {

@@ -16,7 +16,8 @@ public final class PasswordHash {
     }
 
     private String requireEncodedBytes(String encoded, int expectedBytes) {
-        if (Base64.getDecoder().decode(encoded).length != expectedBytes) {
+        byte[] decoded = Base64.getDecoder().decode(encoded);
+        if (decoded.length != expectedBytes) {
             throw new IllegalArgumentException("Credential encoding or length is invalid.");
         }
         return encoded;

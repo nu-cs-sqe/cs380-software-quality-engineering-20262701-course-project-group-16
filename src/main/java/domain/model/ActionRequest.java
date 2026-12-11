@@ -33,12 +33,19 @@ public final class ActionRequest {
     }
 
     private void requireWagerTarget() {
-        boolean needsAmount = type == ActionType.BET || type == ActionType.RAISE;
-        boolean invalidAmount = targetAmount.isPresent() && targetAmount.getAsLong() <= 0;
-        if (needsAmount != targetAmount.isPresent() || invalidAmount) {
+        if (!hasMatchingTarget()) {
             throw new IllegalArgumentException(
-                "Only bets and raises require a positive round target.");
+                    "Only bets and raises require a positive round target.");
         }
+    }
+
+    private boolean hasMatchingTarget() {
+        boolean needsAmount = type == ActionType.BET || type == ActionType.RAISE;
+        if (targetAmount.isEmpty()) {
+            return !needsAmount;
+        }
+        long target = targetAmount.getAsLong();
+        return needsAmount && target > 0;
     }
 
     public String getPlayerId() { return playerId; }

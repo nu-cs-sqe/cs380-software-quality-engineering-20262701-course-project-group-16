@@ -28,8 +28,10 @@ public final class RiverOutcomeEvaluator {
         }
 
         unseen.removeAll(holeCards);
-        IntSummaryStatistics possible = search.candidateRanks(unseen).summaryStatistics();
-        return classify(evaluator.bestFive(own), possible);
+        IntStream candidateRanks = search.candidateRanks(unseen);
+        IntSummaryStatistics opponentRanks = candidateRanks.summaryStatistics();
+        int ownRank = evaluator.bestFive(own);
+        return classify(ownRank, opponentRanks);
     }
 
     private List<Card> requireRiverHolding(List<Card> board, List<Card> holeCards) {
@@ -43,17 +45,21 @@ public final class RiverOutcomeEvaluator {
     }
 
     Outcome classify(int ownRank, IntSummaryStatistics opponents) {
-        if (ownRank > opponents.getMax()) {
+        int bestOpponentRank = opponents.getMax();
+        if (ownRank > bestOpponentRank) {
             return Outcome.GUARANTEED_WIN;
         }
-        if (ownRank < opponents.getMin()) {
+        int weakestOpponentRank = opponents.getMin();
+        if (ownRank < weakestOpponentRank) {
             return Outcome.GUARANTEED_LOSS;
         }
-        if (ownRank == opponents.getMax()) {
-            return opponents.getMin() == ownRank ? Outcome.GUARANTEED_TIE
-                    : Outcome.GUARANTEED_NON_LOSS;
+        if (ownRank != bestOpponentRank) {
+            return Outcome.UNCERTAIN;
         }
-        return Outcome.UNCERTAIN;
+        if (ownRank == weakestOpponentRank) {
+            return Outcome.GUARANTEED_TIE;
+        }
+        return Outcome.GUARANTEED_NON_LOSS;
     }
 
     /** Enumerates possible opponents for this board, checking cancellation between groups. */
@@ -68,29 +74,44 @@ public final class RiverOutcomeEvaluator {
 
         private boolean isBoardLocked(List<Card> unseen) {
             int boardRank = evaluator.bestFive(board);
-            return candidateRanks(unseen).noneMatch(rank -> rank > boardRank);
+            IntStream possibleRanks = candidateRanks(unseen);
+            return possibleRanks.noneMatch(rank -> rank > boardRank);
         }
 
         private IntStream candidateRanks(List<Card> available) {
-            return IntStream.range(0, available.size() - 1)
-                    .flatMap(first -> ranksWithFirstCard(available, first));
+            int lastIndex = available.size() - 1;
+            IntStream firstCardIndices = IntStream.range(0, lastIndex);
+            return firstCardIndices.flatMap(first -> ranksWithFirstCard(available, first));
         }
 
         private IntStream ranksWithFirstCard(List<Card> available, int first) {
             requireSearchActive();
+            int firstPartnerIndex = first + 1;
             List<Card> holding = new ArrayList<>(board);
-            holding.add(available.get(first));
-            holding.add(available.get(first + 1));
-            return IntStream.range(first + 1, available.size()).map(second -> {
-                holding.set(SECOND_HOLE_INDEX, available.get(second));
+            Card firstCard = available.get(first);
+            holding.add(firstCard);
+            Card firstPartner = available.get(firstPartnerIndex);
+            holding.add(firstPartner);
+            IntStream partnerIndices = IntStream.range(firstPartnerIndex, available.size());
+            return partnerIndices.map(second -> {
+                Card partner = available.get(second);
+                holding.set(SECOND_HOLE_INDEX, partner);
                 return evaluator.bestFive(holding);
             });
         }
 
         private void requireSearchActive() {
-            if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+            if (shouldStop()) {
                 throw new CancellationException("River outcome calculation was cancelled.");
             }
+        }
+
+        private boolean shouldStop() {
+            if (cancelled.getAsBoolean()) {
+                return true;
+            }
+            Thread worker = Thread.currentThread();
+            return worker.isInterrupted();
         }
     }
 }

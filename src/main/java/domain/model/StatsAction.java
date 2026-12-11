@@ -17,8 +17,10 @@ public final class StatsAction {
     }
 
     boolean isPreflopRaise() {
-        return action.street() == BettingStreet.PREFLOP
-                && action.type() == ResolvedActionType.RAISE;
+        if (action.street() != BettingStreet.PREFLOP) {
+            return false;
+        }
+        return action.type() == ResolvedActionType.RAISE;
     }
 
     boolean isAccepted() { return outcome == Outcome.ACCEPTED; }
@@ -43,15 +45,25 @@ public final class StatsAction {
     }
 
     private void requireEligibleThreeBetDecision() {
-        if (context.hasThreeBetOpportunity() && (action.street() != BettingStreet.PREFLOP
-                || !action.isResponseToWager())) {
+        if (!context.hasThreeBetOpportunity()) {
+            return;
+        }
+        if (!isPreflopWagerResponse()) {
             throw new IllegalArgumentException("Invalid three-bet opportunity context.");
         }
     }
 
+    private boolean isPreflopWagerResponse() {
+        if (action.street() != BettingStreet.PREFLOP) {
+            return false;
+        }
+        return action.isResponseToWager();
+    }
+
     private void requireFlopOpportunityStreet() {
-        if ((context.hasFlopCBetOpportunity() || context.hasFacedFlopCBetOpportunity())
-                && action.street() != BettingStreet.FLOP) {
+        boolean hasFlopCBetRole = context.hasFlopCBetOpportunity()
+                || context.hasFacedFlopCBetOpportunity();
+        if (hasFlopCBetRole && action.street() != BettingStreet.FLOP) {
             throw new IllegalArgumentException("Flop opportunity context belongs to the flop.");
         }
     }

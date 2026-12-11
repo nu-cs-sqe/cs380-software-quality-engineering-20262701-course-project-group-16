@@ -16,7 +16,15 @@ public final class PlayerView {
     }
 
     PlayerView(PlayerState state, String viewerId) {
-        this(state, state.getPlayer().getId().equals(viewerId) ? state.getHoleCards() : List.of());
+        this(state, visibleHoleCards(state, viewerId));
+    }
+
+    private static List<Card> visibleHoleCards(PlayerState state, String viewerId) {
+        String seatOwnerId = state.getPlayerId();
+        if (!seatOwnerId.equals(viewerId)) {
+            return List.of();
+        }
+        return state.getHoleCards();
     }
 
     private PlayerView(PlayerState state, List<Card> holeCards) {
