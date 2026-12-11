@@ -479,7 +479,15 @@ class ReviewedHandTest {
         assertThrows(IllegalArgumentException.class, () -> review.showAfterHand("p0"));
         assertThrows(IllegalArgumentException.class, () -> review.ownerCards("p2"));
 
+        int beforeDisclosure = review.events().size();
         session.showCards("p1");
+
+        List<Map<String, Object>> events = review.events();
+        assertEquals(beforeDisclosure + 2, events.size());
+        Map<String, Object> humanShow = events.get(beforeDisclosure);
+        assertEquals("p1", humanShow.get("playerId"));
+        assertEquals("SHOWDOWN_REVEALED", humanShow.get("kind"));
+        assertTrue(review.nextToShow().isEmpty());
         boolean botMucked = botPair == Rank.QUEEN && !forceShow;
         assertEquals(botMucked ? ReviewedHand.Visibility.MUCKED
                 : ReviewedHand.Visibility.SHOWDOWN_REVEALED, review.visibility().get("p0"));
@@ -501,6 +509,14 @@ class ReviewedHandTest {
         actPassively(session);
         assertEquals(List.of("p1"), session.getResult().orElseThrow().getWinnerIds());
         assertTrue(session.getResult().orElseThrow().isUncontested());
+        List<Map<String, Object>> disclosures = review.events().stream()
+                .filter(event -> Set.of("SHOWDOWN_REVEALED", "MUCKED").contains(event.get("kind")))
+                .collect(Collectors.toList());
+        assertEquals(2, disclosures.size());
+        assertEquals("SHOWDOWN_REVEALED", disclosures.get(0).get("kind"));
+        assertEquals("p1", disclosures.get(0).get("playerId"));
+        assertEquals(Map.of("kind", "MUCKED", "playerId", "p0", "street", GamePhase.SHOWDOWN),
+                disclosures.get(1));
         assertEquals(ReviewedHand.Visibility.MUCKED, review.visibility().get("p0"));
         assertEquals(Set.of("p1"), review.shown().keySet());
         assertEquals(List.of(Map.of("p1", 200L)), session.settleHand().getPots());

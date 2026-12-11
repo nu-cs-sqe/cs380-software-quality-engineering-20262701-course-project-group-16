@@ -67,14 +67,15 @@ final class ShowdownClaims {
     }
 
     void tableNext() {
-        String claimant = pending.removeFirst();
+        String claimant = pending.getFirst();
         cards.table(claimant);
+        pending.removeFirst();
     }
 
     void muckNext() {
-        String id = pending.removeFirst();
-        forfeited.add(id);
-        cards.muck(id);
+        String claimant = pending.getFirst();
+        withdrawClaim(claimant);
+        pending.removeFirst();
     }
 
     void advanceToHumanDecision() {
@@ -88,16 +89,22 @@ final class ShowdownClaims {
             if (!cards.isBot(id)) {
                 return;
             }
-            resolveBotClaim(id);
+            publishBotDecision(id);
+            pending.removeFirst();
         }
     }
 
-    private void resolveBotClaim(String id) {
+    private void publishBotDecision(String id) {
         if (rules.contains(Rule.SHOW_BOTS) || cards.canBeatTabled(id)) {
-            tableNext();
+            cards.table(id);
         } else {
-            muckNext();
+            withdrawClaim(id);
         }
+    }
+
+    private void withdrawClaim(String id) {
+        cards.muck(id);
+        forfeited.add(id);
     }
 
     boolean hasWithdrawn(String id) { return forfeited.contains(id); }
