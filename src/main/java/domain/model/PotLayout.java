@@ -33,15 +33,22 @@ public final class PotLayout {
         }
 
         private PotLayout layout() {
-            List<Long> levels = players.stream().map(PlayerState::getHandContribution)
-                    .filter(amount -> amount > 0).distinct().sorted().collect(Collectors.toList());
             long previousLevel = 0;
-            for (long level : levels) {
+            for (long level : contributionLevels()) {
                 long chipsPerContributor = level - previousLevel;
                 addLevel(level, chipsPerContributor);
                 previousLevel = level;
             }
             return new PotLayout(layers, refunds);
+        }
+
+        private List<Long> contributionLevels() {
+            return players.stream()
+                    .map(PlayerState::getHandContribution)
+                    .filter(amount -> amount > 0)
+                    .distinct()
+                    .sorted()
+                    .collect(Collectors.toList());
         }
 
         private void addLevel(long level, long chipsPerContributor) {
@@ -82,7 +89,8 @@ public final class PotLayout {
             int lowerIndex = layers.size() - 1;
             Layer lower = layers.get(lowerIndex);
             long combinedChips = Math.addExact(lower.getAmount(), amount);
-            layers.set(lowerIndex, new Layer(combinedChips, lower.getEligiblePlayers()));
+            Layer combined = new Layer(combinedChips, lower.getEligiblePlayers());
+            layers.set(lowerIndex, combined);
         }
 
         private Set<String> eligibleIds(List<PlayerState> seats) {

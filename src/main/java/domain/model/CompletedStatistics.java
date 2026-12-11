@@ -78,8 +78,10 @@ public final class CompletedStatistics {
     }
 
     private void requireDistinctCBetHands() {
-        if (counts.get(Statistic.FLOP_CBET_OPPORTUNITY)
-                > counts.get(Statistic.SAW_FLOP) - counts.get(Statistic.FACED_CBET)) {
+        long openingOpportunities = counts.get(Statistic.FLOP_CBET_OPPORTUNITY);
+        long flopsWithoutFacingCBet = counts.get(Statistic.SAW_FLOP)
+                - counts.get(Statistic.FACED_CBET);
+        if (openingOpportunities > flopsWithoutFacingCBet) {
             throw new IllegalArgumentException("Opening and facing c-bets require distinct hands.");
         }
     }

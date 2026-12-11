@@ -37,8 +37,8 @@ public final class GameSetup {
         int actorSeat = seats.firstPreflopActor(dealer).orElseThrow();
         BettingProgress betting = initialBettingProgress(players);
         HandContext hand = new HandContext(config, matchId + ":hand:1", positions);
-        return new GameState(hand, players, Optional.of(players.get(actorSeat).getPlayer().getId()),
-                betting);
+        String openingActorId = players.get(actorSeat).getPlayerId();
+        return new GameState(hand, players, Optional.of(openingActorId), betting);
     }
 
     private void requireHumanCount(int humanCount) {

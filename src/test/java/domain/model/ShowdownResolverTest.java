@@ -184,13 +184,12 @@ class ShowdownResolverTest {
     private static GameState state(GamePhase phase, PlayerStatus[] statuses,
             String[] holdings, String boardText) {
         List<PlayerState> players = new ArrayList<>();
-        long eliminatedChips =
-                Arrays.stream(statuses).filter(s -> s == PlayerStatus.ELIMINATED).count() * 1000;
+        long eliminatedSeats = Arrays.stream(statuses)
+                .filter(status -> status == PlayerStatus.ELIMINATED).count();
+        long eliminatedChips = eliminatedSeats * 1000;
         for (int seat = 0; seat < 6; seat++) {
             PlayerStatus status = statuses[seat];
-            long committed = phase == GamePhase.COMPLETION || phase == GamePhase.SETUP
-                    || status == PlayerStatus.ELIMINATED ? 0 : status == PlayerStatus.ALL_IN
-                        ? 1000 : 10;
+            long committed = committedChips(phase, status);
             long stack = status == PlayerStatus.ELIMINATED ? 0 : 1000 - committed;
             if (eliminatedChips > 0 && status == PlayerStatus.ACTIVE) {
                 stack += eliminatedChips;
@@ -198,18 +197,40 @@ class ShowdownResolverTest {
             }
             List<Card> hand = phase == GamePhase.SETUP || status == PlayerStatus.ELIMINATED
                     ? List.of() : cards(holdings[seat]);
-            players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN, stack),
-                    status, hand, 0, committed));
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, stack);
+            PlayerState participant = new PlayerState(player, status, hand, 0, committed);
+            players.add(participant);
         }
-        int boardSize = phase == GamePhase.SETUP || phase == GamePhase.PREFLOP ? 0
-                : phase == GamePhase.FLOP ? 3 : phase == GamePhase.TURN ? 4 : 5;
-        return new GameState(
-                new HandContext(new GameConfig(), "result-hand",
-                        new SeatOrder(players).positionsFor(0)),
-                players,
-                new BoardState(cards(boardText).subList(0, boardSize), List.of()),
-                new RoundState(phase, java.util.Optional.empty(),
-                        new BettingProgress(0, 20, Set.of(), Set.of())),
-                new BettingHistory());
+        int boardSize = visibleBoardSize(phase);
+        GameConfig config = new GameConfig();
+        HandPositions positions = new SeatOrder(players).positionsFor(0);
+        HandContext hand = new HandContext(config, "result-hand", positions);
+        List<Card> visibleCards = cards(boardText).subList(0, boardSize);
+        BoardState board = new BoardState(visibleCards, List.of());
+        BettingProgress closed = new BettingProgress(0, 20, Set.of(), Set.of());
+        RoundState round = new RoundState(phase, java.util.Optional.empty(), closed);
+        return new GameState(hand, players, board, round, new BettingHistory());
+    }
+
+    private static long committedChips(GamePhase phase, PlayerStatus status) {
+        if (phase == GamePhase.COMPLETION || phase == GamePhase.SETUP
+                || status == PlayerStatus.ELIMINATED) {
+            return 0;
+        }
+        return status == PlayerStatus.ALL_IN ? 1000 : 10;
+    }
+
+    private static int visibleBoardSize(GamePhase phase) {
+        switch (phase) {
+            case SETUP:
+            case PREFLOP:
+                return 0;
+            case FLOP:
+                return 3;
+            case TURN:
+                return 4;
+            default:
+                return 5;
+        }
     }
 }

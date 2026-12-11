@@ -111,18 +111,18 @@ class PotLayoutTest {
         List<Card> cards = List.of(FoundationFixtures.cards());
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
-            Player player = new Player("p" + seat, seat, PlayerType.HUMAN,
-                    1000 - contributions[seat]);
-            players.add(new PlayerState(player, live.contains(seat)
-                    ? PlayerStatus.ACTIVE : PlayerStatus.FOLDED,
-                    cards.subList(seat * 2, seat * 2 + 2), 0, contributions[seat]));
+            long committed = contributions[seat];
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, 1000 - committed);
+            PlayerStatus status = live.contains(seat) ? PlayerStatus.ACTIVE : PlayerStatus.FOLDED;
+            int firstHoleIndex = seat * 2;
+            List<Card> holeCards = cards.subList(firstHoleIndex, firstHoleIndex + 2);
+            PlayerState dealt = new PlayerState(player, status, holeCards, 0, committed);
+            players.add(dealt);
         }
-        return new GameState(
-                new HandContext(new GameConfig(), "layout", new HandPositions(0, 1, 2)),
-                players,
-                new BoardState(cards.subList(12, 17), List.of()),
-                new RoundState(GamePhase.SHOWDOWN, Optional.empty(),
-                        new BettingProgress(0, 20, Set.of(), Set.of())),
-                new BettingHistory());
+        HandContext hand = new HandContext(new GameConfig(), "layout", new HandPositions(0, 1, 2));
+        BoardState board = new BoardState(cards.subList(12, 17), List.of());
+        BettingProgress closed = new BettingProgress(0, 20, Set.of(), Set.of());
+        RoundState showdown = new RoundState(GamePhase.SHOWDOWN, Optional.empty(), closed);
+        return new GameState(hand, players, board, showdown, new BettingHistory());
     }
 }

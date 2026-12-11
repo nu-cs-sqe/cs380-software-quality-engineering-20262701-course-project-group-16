@@ -25,14 +25,18 @@ final class FoundationFixtures {
         BettingProgress betting = new BettingProgress(0, 20, allIds(), allIds());
         Fixture() {
             for (int seat = 0; seat < 6; seat++) {
-                players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN, 1000),
-                    PlayerStatus.ACTIVE, List.of(), 0, 0));
+                Player player = new Player("p" + seat, seat, PlayerType.HUMAN, 1000);
+                PlayerState seatBeforeDeal = new PlayerState(
+                        player, PlayerStatus.ACTIVE, List.of(), 0, 0);
+                players.add(seatBeforeDeal);
             }
         }
         void player(int seat, long chips, PlayerStatus status, long round, long hand) {
             List<Card> cards = players.get(seat).getHoleCards();
-            players.set(seat, new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN, chips),
-                status, status == PlayerStatus.ELIMINATED ? List.of() : cards, round, hand));
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, chips);
+            List<Card> holeCards = status == PlayerStatus.ELIMINATED ? List.of() : cards;
+            PlayerState updated = new PlayerState(player, status, holeCards, round, hand);
+            players.set(seat, updated);
         }
         void deal() {
             Card[] cards = FoundationFixtures.cards();

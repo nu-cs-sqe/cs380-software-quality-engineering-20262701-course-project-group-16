@@ -11,6 +11,7 @@ import domain.model.ActionType;
 import domain.model.BettingEngine;
 import domain.model.BettingResult;
 import domain.model.BettingStreet;
+import domain.model.Card;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
@@ -60,14 +61,14 @@ class CheckThroughHandIntegrationTest {
                     ? new int[]{1, 3, 5, 0} : new int[]{1, 2, 3, 5, 0};
             for (int seat : order) {
                 assertEquals(seat, state.getCurrentActorSeat().orElseThrow());
-                ActionType type = foldOnFlop && street == GamePhase.FLOP && seat == 2
-                        ? ActionType.FOLD : ActionType.CHECK;
+                boolean foldsThisTurn = foldOnFlop && street == GamePhase.FLOP && seat == 2;
+                ActionType type = foldsThisTurn ? ActionType.FOLD : ActionType.CHECK;
                 BettingResult result = act(state, seat, type);
                 AcceptedAction action = result.getAcceptedAction();
                 assertEquals(expectedStreet(street), action.getStreet());
-                assertEquals(type == ActionType.CHECK
-                    ? ResolvedActionType.CHECK : ResolvedActionType.FOLD,
-                        action.getType());
+                ResolvedActionType expectedType = type == ActionType.CHECK
+                        ? ResolvedActionType.CHECK : ResolvedActionType.FOLD;
+                assertEquals(expectedType, action.getType());
                 assertEquals(state.getHandId(), action.getHandId());
                 assertEquals(state.getPlayers().get(seat).getId(), action.getPlayerId());
                 assertEquals(0, action.getChipsAdded());
@@ -97,10 +98,11 @@ class CheckThroughHandIntegrationTest {
         assertEquals(5900, showdown.getPlayers().stream()
                 .mapToLong(player -> player.getChipStack()).sum());
         assertEquals(6000, showdown.getTotalChips());
-        assertEquals(List.of(initial.getRemainingDeck().get(1), initial.getRemainingDeck().get(2),
-                initial.getRemainingDeck().get(3), initial.getRemainingDeck().get(5),
-                initial.getRemainingDeck().get(7)), showdown.getCommunityCards());
-        assertEquals(initial.getRemainingDeck().subList(8, 40), showdown.getRemainingDeck());
+        List<Card> undealt = initial.getRemainingDeck();
+        List<Card> expectedBoard = List.of(undealt.get(1), undealt.get(2), undealt.get(3),
+                undealt.get(5), undealt.get(7));
+        assertEquals(expectedBoard, showdown.getCommunityCards());
+        assertEquals(undealt.subList(8, 40), showdown.getRemainingDeck());
         for (int seat = 0; seat < 6; seat++) {
             assertEquals(initial.getPlayers().get(seat).getId(),
                     showdown.getPlayers().get(seat).getId());

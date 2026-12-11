@@ -115,9 +115,12 @@ class PotSettlementTest {
         List<Card> cards = List.of(FoundationFixtures.cards());
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
-            players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN, 0),
-                    PlayerStatus.ALL_IN, cards.subList(5 + seat * 2, 7 + seat * 2),
-                    0, starting));
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, 0);
+            int firstHoleIndex = FIXTURE_BOARD_SIZE + seat * CARDS_PER_SEAT;
+            List<Card> holeCards = cards.subList(firstHoleIndex, firstHoleIndex + CARDS_PER_SEAT);
+            PlayerState allIn = new PlayerState(player, PlayerStatus.ALL_IN, holeCards,
+                    0, starting);
+            players.add(allIn);
         }
         GameState before = new GameState(
                 new HandContext(config, "large", new HandPositions(0, 1, 2)),

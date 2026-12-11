@@ -19,7 +19,9 @@ final class PostflopFixtures {
     }
 
     static void contribution(FoundationFixtures.Fixture fixture, int seat, long round) {
-        fixture.player(seat, 960 - round, PlayerStatus.ACTIVE, round, 40 + round);
+        long remainingStack = 960 - round;
+        long handContribution = 40 + round;
+        fixture.player(seat, remainingStack, PlayerStatus.ACTIVE, round, handContribution);
     }
 
     static GameState build(FoundationFixtures.Fixture fixture, BettingHistory history) {

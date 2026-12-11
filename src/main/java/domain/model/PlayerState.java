@@ -83,9 +83,12 @@ public final class PlayerState {
 
     PlayerState afterAction(AcceptedAction action) {
         long added = action.getChipsAdded();
-        Player updated = player.withChipStack(player.getChipStack() - added);
-        return new PlayerState(updated, statusAfter(action), holeCards,
-                action.getRoundContributionAfter(), handContribution + added);
+        long remainingStack = player.getChipStack() - added;
+        Player updated = player.withChipStack(remainingStack);
+        PlayerStatus nextStatus = statusAfter(action);
+        long roundAfter = action.getRoundContributionAfter();
+        long committedAfter = handContribution + added;
+        return new PlayerState(updated, nextStatus, holeCards, roundAfter, committedAfter);
     }
 
     private PlayerStatus statusAfter(AcceptedAction action) {

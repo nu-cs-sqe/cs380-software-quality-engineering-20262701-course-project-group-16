@@ -285,10 +285,25 @@ class StreetAdvancementTest {
         fixture.deal();
         Card[] cards = FoundationFixtures.cards();
         List<Card> board = List.of(cards[13], cards[14], cards[15], cards[17], cards[19]);
-        int boardSize = phase == GamePhase.PREFLOP ? 0 : phase == GamePhase.FLOP ? 3
-                : phase == GamePhase.TURN ? 4 : 5;
-        int consumed = phase == GamePhase.PREFLOP ? 0 : phase == GamePhase.FLOP ? 4
-                : phase == GamePhase.TURN ? 6 : 8;
+        int boardSize;
+        int consumed;
+        switch (phase) {
+            case PREFLOP:
+                boardSize = 0;
+                consumed = 0;
+                break;
+            case FLOP:
+                boardSize = 3;
+                consumed = 4;
+                break;
+            case TURN:
+                boardSize = 4;
+                consumed = 6;
+                break;
+            default:
+                boardSize = 5;
+                consumed = 8;
+        }
         fixture.community = new ArrayList<>(board.subList(0, boardSize));
         fixture.deck = new ArrayList<>(Arrays.asList(cards).subList(12 + consumed, 52));
         fixture.phase = phase;

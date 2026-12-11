@@ -633,8 +633,13 @@ class GameStateTest {
         FoundationFixtures.Fixture tableFixture = fixture();
         tableFixture.phase = GamePhase.COMPLETION;
         tableFixture.actor = java.util.Optional.empty();
-        for (int seat = 0; seat < 6; seat++) tableFixture.player(seat, seat == 4?6000:0,
-                seat == 4?PlayerStatus.ACTIVE:PlayerStatus.ELIMINATED, 0, 0);
+        for (int seat = 0; seat < 6; seat++) {
+            if (seat == 4) {
+                tableFixture.player(seat, 6000, PlayerStatus.ACTIVE, 0, 0);
+            } else {
+                tableFixture.player(seat, 0, PlayerStatus.ELIMINATED, 0, 0);
+            }
+        }
         tableFixture.betting = new BettingProgress(0, 20, Set.of(), Set.of());
         GameState state = tableFixture.build();
 

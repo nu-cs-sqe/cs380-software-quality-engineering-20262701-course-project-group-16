@@ -84,7 +84,8 @@ public final class PokerHandEvaluator implements HandEvaluator {
             int best = 0;
             for (int index = nextIndex; index <= lastChoice; index++) {
                 chosen[chosenCount] = holding.get(index);
-                best = Math.max(best, bestStartingAt(index + 1, chosenCount + 1));
+                int bestWithThisCard = bestStartingAt(index + 1, chosenCount + 1);
+                best = Math.max(best, bestWithThisCard);
             }
             return best;
         }
@@ -159,8 +160,9 @@ public final class PokerHandEvaluator implements HandEvaluator {
         }
         // With five distinct ranks, an ace followed by a five can only be A-5-4-3-2.
         int nextHighest = descendingRanks.get(1);
-        return highest == Rank.ACE.highCardValue() && nextHighest == Rank.FIVE.highCardValue()
-                ? nextHighest : 0;
+        boolean fiveHighStraight = highest == Rank.ACE.highCardValue()
+                && nextHighest == Rank.FIVE.highCardValue();
+        return fiveHighStraight ? nextHighest : 0;
     }
 
     private int score(Category category, List<Integer> tieBreakers) {

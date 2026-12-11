@@ -72,9 +72,11 @@ class FullBettingTest {
         assertEquals(60, call.getState().getCurrentBet());
         assertEquals(40, call.getState().getLastFullRaiseSize());
         assertEquals(ResolvedActionType.CALL, call.getAcceptedAction().getType());
-        assertEquals(PlayerStatus.FOLDED, engine.apply(before, request(before, ActionType.FOLD))
-                .getState().getPlayerStates().get(before.getCurrentActorSeat()
-                    .orElseThrow()).getStatus());
+
+        BettingResult fold = engine.apply(before, request(before, ActionType.FOLD));
+        List<PlayerState> seatsAfterFold = fold.getState().getPlayerStates();
+        int foldingSeat = before.getCurrentActorSeat().orElseThrow();
+        assertEquals(PlayerStatus.FOLDED, seatsAfterFold.get(foldingSeat).getStatus());
         assertThrows(IllegalArgumentException.class,
                 () -> engine.apply(before, request(before, ActionType.CHECK)));
     }

@@ -93,7 +93,9 @@ public final class PotSettlement {
     private List<PlayerState> paidPlayers(GameState before, Settlement.Awards awards) {
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState state : before.getPlayerStates()) {
-            players.add(state.afterSettlement(awards.chipsFor(state.getPlayerId())));
+            long creditedChips = awards.chipsFor(state.getPlayerId());
+            PlayerState paidPlayer = state.afterSettlement(creditedChips);
+            players.add(paidPlayer);
         }
         return players;
     }

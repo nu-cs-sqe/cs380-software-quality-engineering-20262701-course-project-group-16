@@ -71,8 +71,11 @@ final class BettingDecision {
         }
         long current = state.getCurrentBet();
         ActionType wagerType = current == 0 ? ActionType.BET : ActionType.RAISE;
-        return Optional.of(new LegalActions.Wager(wagerType, current, state.minimumFullIncrease(),
-                maximumTarget()));
+        long minimumIncrease = state.minimumFullIncrease();
+        long allInTarget = maximumTarget();
+        LegalActions.Wager limits = new LegalActions.Wager(
+                wagerType, current, minimumIncrease, allInTarget);
+        return Optional.of(limits);
     }
 
     private boolean canWager() {

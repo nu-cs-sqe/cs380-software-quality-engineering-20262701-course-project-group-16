@@ -56,7 +56,9 @@ public final class HandPositions {
     }
 
     private void postBlind(List<PlayerState> players, int seat, long blind) {
-        players.set(seat, players.get(seat).postingBlind(blind));
+        PlayerState beforeBlind = players.get(seat);
+        PlayerState afterBlind = beforeBlind.postingBlind(blind);
+        players.set(seat, afterBlind);
     }
 
     public int getDealerSeat() { return dealerSeat; }

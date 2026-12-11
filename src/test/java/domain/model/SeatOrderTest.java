@@ -15,9 +15,11 @@ class SeatOrderTest {
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
             boolean remains = live.contains(seat);
-            players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN,
-                    remains ? 1000 : 0),
-                remains ? PlayerStatus.ACTIVE : PlayerStatus.ELIMINATED, List.of(), 0, 0));
+            long stack = remains ? 1000 : 0;
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, stack);
+            PlayerStatus status = remains ? PlayerStatus.ACTIVE : PlayerStatus.ELIMINATED;
+            PlayerState uncommitted = new PlayerState(player, status, List.of(), 0, 0);
+            players.add(uncommitted);
         }
         return players;
     }

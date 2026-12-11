@@ -31,8 +31,9 @@ public final class ShowdownResolver {
     public ShowdownResult resolve(GameState state, Set<String> withdrawn) {
         List<PlayerState> eligible = eligibleContenders(state, withdrawn);
         boolean uncontested = eligible.size() == 1;
-        List<String> winnerIds = winners(state, eligible).stream()
-                .map(seat -> seat.getPlayer().getId()).collect(Collectors.toList());
+        List<PlayerState> winningSeats = winners(state, eligible);
+        List<String> winnerIds = winningSeats.stream()
+                .map(PlayerState::getPlayerId).collect(Collectors.toList());
         return new ShowdownResult(state.getHandId(), winnerIds, uncontested);
     }
 
@@ -90,8 +91,9 @@ public final class ShowdownResolver {
         winners.add(eligible.get(0));
         for (int index = 1; index < eligible.size(); index++) {
             PlayerState candidate = eligible.get(index);
-            int comparison = evaluator.compare(holding(state, candidate),
-                    holding(state, winners.get(0)));
+            List<Card> challenger = holding(state, candidate);
+            List<Card> leadingHand = holding(state, winners.get(0));
+            int comparison = evaluator.compare(challenger, leadingHand);
             if (comparison > 0) {
                 winners.clear();
             }

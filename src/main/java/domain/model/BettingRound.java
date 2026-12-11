@@ -95,7 +95,11 @@ final class BettingRound {
 
     private boolean cumulativeRaisesReopenFor(String id) {
         Map<String, Long> targets = previous.getLastDecisionTargets();
-        return targets.containsKey(id) && wagerTarget - targets.get(id) >= lastFullRaiseSize;
+        if (!targets.containsKey(id)) {
+            return false;
+        }
+        long increaseSinceLastDecision = wagerTarget - targets.get(id);
+        return increaseSinceLastDecision >= lastFullRaiseSize;
     }
 
     private BettingProgress progressWithoutRaiseOpponent(List<PlayerState> players,

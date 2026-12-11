@@ -3,6 +3,7 @@ package domain.model;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** Immutable round bookkeeping supplied by the engine, including raise-reopening rights. */
 public final class BettingProgress {
@@ -44,8 +45,11 @@ public final class BettingProgress {
         boolean facingAllIn = players.stream().anyMatch(player ->
                 player.getStatus() == PlayerStatus.ALL_IN);
         boolean onlyLiveBets = loneActive && facingAllIn;
-        return players.stream().filter(player -> !onlyLiveBets || player.isParticipating())
-                .mapToLong(PlayerState::getRoundContribution).max().orElseThrow();
+        Stream<PlayerState> contributors = players.stream();
+        if (onlyLiveBets) {
+            contributors = contributors.filter(PlayerState::isParticipating);
+        }
+        return contributors.mapToLong(PlayerState::getRoundContribution).max().orElseThrow();
     }
 
     private void validateWagerAmounts() {
