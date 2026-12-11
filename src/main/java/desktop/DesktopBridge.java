@@ -31,7 +31,8 @@ final class DesktopBridge {
         accounts = new DesktopAccounts(profiles, now);
         recovery = new DesktopRecovery(new RecoveryService(profiles, store,
                 Clock.systemDefaultZone(), ThreadLocalRandom.current().nextLong()));
-        table = new DesktopTable(profiles, store, accounts, scheduler, storage, owner);
+        SetupSession session = new SetupSession();
+        table = new DesktopTable(session, profiles, store, accounts, scheduler, storage, owner);
     }
 
     void close() {

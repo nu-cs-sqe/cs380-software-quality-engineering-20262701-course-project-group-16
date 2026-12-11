@@ -133,8 +133,8 @@ final class ReviewCards {
     void muck(String id) {
         Holding hand = holdings.get(id);
         if (hand.visibility != Visibility.MUCKED) {
-            hand.visibility = Visibility.MUCKED;
             history.muck(id);
+            hand.visibility = Visibility.MUCKED;
         }
     }
 
@@ -148,9 +148,9 @@ final class ReviewCards {
 
     private void expose(String id, Visibility state) {
         Holding hand = holdings.get(id);
-        hand.visibility = state;
         Optional<String> ranking = hand.winner ? category(id) : Optional.empty();
         history.show(id, state.name(), hand.cards, ranking);
+        hand.visibility = state;
     }
 
     private Optional<String> category(String id) {

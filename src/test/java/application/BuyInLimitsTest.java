@@ -46,6 +46,23 @@ class BuyInLimitsTest {
                 () -> BuyInLimits.requireOpening(choices, Map.of("B", 500L)));
     }
 
+    @Tag("integration")
+    @ParameterizedTest
+    @CsvSource({
+        "-1, Funding needs room for winnings and replacements.",
+        "0, Funding needs room for winnings and replacements.",
+        "1, Funded table total exceeds the chip range."
+    })
+    void distinguishesARepresentableTableFromOverflow(int offset, String explanation) {
+        long largestBuyInWithFiveBots = Long.MAX_VALUE - 5000;
+        Map<String, Long> buyIn = Map.of("A", largestBuyInWithFiveBots + offset);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> BuyInLimits.requireOpening(buyIn, buyIn));
+
+        assertEquals(explanation, error.getMessage());
+    }
+
     @Tag("unit")
     @Test
     void choicesAboveTwoThousandHaveNoFixedCap() {

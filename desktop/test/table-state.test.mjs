@@ -46,6 +46,14 @@ test('unit | public replies cannot overwrite a newer snapshot from this engine',
   assert.equal(acceptsSnapshot(current, { ...current, engineId: 'expired', sequence: 40 }), false);
 });
 
+test('unit | a delayed private-owner snapshot cannot undo concealment on the same turn', () => {
+  const revealed = { ...turn, sequence: 7, privateOwner: 'north' };
+  const concealed = { ...turn, sequence: 10 };
+
+  assert.equal(acceptsSnapshot(revealed, concealed), true);
+  assert.equal(acceptsSnapshot(concealed, revealed), false);
+});
+
 test('unit | public snapshots discard the private hand and its display lifetime', () => {
   const state = { ...turn, hole, cards: hole, pot: '100', validForMillis: 1_800_000 };
   assert.deepEqual(publicSnapshot(state), { ...turn, pot: '100' });

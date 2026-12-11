@@ -61,6 +61,23 @@ class PokerHandEvaluatorTest {
         assertEquals(straight, new PokerHandEvaluator().winningCards(holding));
     }
 
+    @Test
+    void equallyRankedStraightsKeepTheEarlierTenAndLeaveTheHoldingUntouched() {
+        Card firstTen = new Card(Rank.TEN, Suit.SPADES);
+        Card laterTen = new Card(Rank.TEN, Suit.CLUBS);
+        List<Card> expected = new ArrayList<>(cards(4));
+        expected.add(firstTen);
+        List<Card> holding = new ArrayList<>(expected);
+        holding.add(0, new Card(Rank.TWO, Suit.DIAMONDS));
+        holding.add(laterTen);
+        List<Card> original = List.copyOf(holding);
+
+        List<Card> winning = new PokerHandEvaluator().winningCards(holding);
+
+        assertEquals(expected, winning);
+        assertEquals(original, holding);
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource({
         "PHE-S01, 1, 0", "PHE-S02, 1, 6", "PHE-S03, 1, 8",

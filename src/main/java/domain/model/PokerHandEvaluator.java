@@ -54,11 +54,9 @@ public final class PokerHandEvaluator implements HandEvaluator {
         validateShown(cards);
         int winningScore = bestFive(cards);
         List<Card> remaining = new ArrayList<>(cards);
-        int lastIndex = remaining.size() - 1;
-        for (int index = lastIndex; index >= 0; index--) {
-            if (remaining.size() <= HAND_SIZE) {
-                break;
-            }
+        int index = remaining.size();
+        while (remaining.size() > HAND_SIZE) {
+            index--;
             Card candidate = remaining.remove(index);
             int scoreWithoutCard = bestFive(remaining);
             if (scoreWithoutCard != winningScore) {

@@ -101,3 +101,9 @@ duplicate card are rejected. Five, six and seven distinct cards use the same
 best-five ranking as comparison. `categoryRequiresFiveToSevenDistinctCards`
 checks those boundaries, and `ReviewedHandTest` checks the category of a board
 straight flush shared by main- and side-pot winners.
+
+For a seven-card holding with two tens that complete the same ace-high
+straight, `equallyRankedStraightsKeepTheEarlierTenAndLeaveTheHoldingUntouched`
+checks the exact five cards in input order and the unchanged original holding.
+The two tens tie on rank and differ on suit. The earlier ten wins the selection
+tie even when the first card in the input must also be discarded.

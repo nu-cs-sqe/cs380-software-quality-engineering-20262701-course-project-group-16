@@ -39,6 +39,7 @@ Equality is based on rank and suit rather than object identity. The cases are ca
 | CARD-13 | equals | ACE/SPADES versus null | false | Yes - same parameterized test |
 | CARD-14 | equals | ACE/SPADES versus a String | false | Yes - same parameterized test |
 | CARD-15 | hashCode, equals | A set receives two separate ACE/SPADES cards and one ACE/HEARTS | Equal cards have equal hashes; set contains two distinct card values | Yes - `CardTest.equalCardsHaveSameHashAndDeduplicateInASet` |
+| CARD-16 | hashCode | All 52 rank/suit combinations | Hashes occupy more than one value. Collisions remain legal; the oracle assumes no particular numeric hash or bucket count. | Regression: `aFullDeckDoesNotCollapseIntoOneHashBucket` |
 
 ## TDD checkpoint status
 

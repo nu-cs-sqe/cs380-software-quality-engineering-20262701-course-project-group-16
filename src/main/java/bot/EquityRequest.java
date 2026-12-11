@@ -8,7 +8,6 @@ import domain.model.PlayerView;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /** Immutable legitimate information and a bounded trial count for one equity calculation. */
@@ -147,8 +146,7 @@ public final class EquityRequest {
 
     /** Uses only the viewer's cards and public information; pots describe a supplied scenario. */
     public static EquityRequest fromView(GameView view, List<EquityPot> pots, int simulations) {
-        Optional<PlayerView> viewer = findViewer(view);
-        PlayerView hero = viewer.orElseThrow();
+        PlayerView hero = view.getViewer();
         if (!isLive(hero)) {
             throw new IllegalArgumentException("The viewer must still participate in the hand.");
         }
@@ -157,16 +155,6 @@ public final class EquityRequest {
         List<Card> holeCards = hero.getHoleCards();
         List<Card> board = view.getCommunityCards();
         return new EquityRequest(heroId, holeCards, board, opponents, pots, simulations);
-    }
-
-    private static Optional<PlayerView> findViewer(GameView view) {
-        String viewerId = view.getViewerId();
-        for (PlayerView player : view.getPlayers()) {
-            if (player.getId().equals(viewerId)) {
-                return Optional.of(player);
-            }
-        }
-        return Optional.empty();
     }
 
     private static List<String> liveOpponentIds(GameView view) {

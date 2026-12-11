@@ -33,17 +33,12 @@ public final class PolicyRequest {
         this.call = call;
         GamePhase phase = view.getPhase();
         street = BettingStreet.valueOf(phase.name());
-        hero = findViewer();
+        hero = view.getViewer();
         requireActingBot();
         requireLegalOptions();
         requireCallScenario();
         requireOpponents(opponents);
         this.opponents = Map.copyOf(opponents);
-    }
-
-    private PlayerView findViewer() {
-        Optional<PlayerView> viewer = findSeat(view.getViewerId());
-        return viewer.orElseThrow();
     }
 
     private Optional<PlayerView> findSeat(String id) {

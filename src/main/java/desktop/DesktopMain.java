@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.*;
+import java.util.function.Supplier;
 
 /** Local desktop child entry point. Each UTF-8 input line receives one flushed JSON reply. */
 public final class DesktopMain {
@@ -21,10 +22,14 @@ public final class DesktopMain {
     }
 
     public static void main(String[] args) throws IOException {
+        launch(Executors::newSingleThreadExecutor);
+    }
+
+    static void launch(Supplier<ExecutorService> newSerialExecutor) throws IOException {
         Path directory = Path.of(System.getProperty("cs380.profileDirectory",
                 Path.of(System.getProperty("user.home"), ".cs380-holdem").toString()));
-        ExecutorService owner = Executors.newSingleThreadExecutor();
-        ExecutorService storage = Executors.newSingleThreadExecutor();
+        ExecutorService owner = newSerialExecutor.get();
+        ExecutorService storage = newSerialExecutor.get();
         BotComputer computer = new BotComputer();
         BotWorker worker = BotWorker.interruptible(computer::decide, owner::execute);
         DesktopBridge bridge = DesktopBridge.open(directory, Instant::now, worker, storage, owner);
@@ -39,7 +44,7 @@ public final class DesktopMain {
         }
     }
 
-    private void finish(ExecutorService storage) throws IOException {
+    void finish(ExecutorService storage) throws IOException {
         try {
             awaitOwner(owner.submit(bridge::close));
             storage.shutdown();

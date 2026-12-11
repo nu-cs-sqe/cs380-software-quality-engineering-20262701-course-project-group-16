@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("unit")
 class CardTest {
@@ -54,6 +55,19 @@ class CardTest {
             Arguments.of(aceOfSpades, null, false),
             Arguments.of(aceOfSpades, "ACE of SPADES", false)
         );
+    }
+
+    @Test
+    void aFullDeckDoesNotCollapseIntoOneHashBucket() {
+        Set<Integer> hashes = new HashSet<>();
+        for (Suit suit : Suit.values()) {
+            for (Rank rank : Rank.values()) {
+                Card card = new Card(rank, suit);
+                hashes.add(card.hashCode());
+            }
+        }
+
+        assertTrue(hashes.size() > 1, "Deck membership checks need distributed hashes.");
     }
 
     @Test
