@@ -100,9 +100,14 @@ public final class ProfileService {
     }
 
     private Optional<StoredProfile> findStored(String profileId) throws IOException {
-        return repository.load().stream()
-                .filter(profile -> profile.getProfile().getProfileId().equals(profileId))
-                .findFirst();
+        List<StoredProfile> catalog = repository.load();
+        for (StoredProfile stored : catalog) {
+            PlayerProfile profile = stored.getProfile();
+            if (profile.getProfileId().equals(profileId)) {
+                return Optional.of(stored);
+            }
+        }
+        return Optional.empty();
     }
 
     private void requireLookupId(String profileId) {

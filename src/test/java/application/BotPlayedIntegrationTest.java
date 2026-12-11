@@ -34,18 +34,7 @@ class BotPlayedIntegrationTest {
     @Test
     void bp02CappedAllInCallExcludesIneligibleSidePotsAndMatchesSettlement() {
         GameState base = dealtHand(BotFixtures.initializer(), Set.of(0));
-        List<PlayerState> players = new ArrayList<>();
-        for (PlayerState old : base.getPlayerStates()) {
-            int seat = old.getPlayer().getSeat();
-            long stack = seat == 3 ? 10 : seat == 4 ? 5820 : 0;
-            Player player = new Player(old.getPlayer().getId(), seat,
-                    old.getPlayer().getType(), stack);
-            PlayerStatus status = seat == 0 ? PlayerStatus.ALL_IN
-                    : seat == 3 || seat == 4 ? PlayerStatus.ACTIVE : PlayerStatus.ELIMINATED;
-            long hand = seat == 0 ? 50 : seat == 3 ? 20 : seat == 4 ? 100 : 0;
-            players.add(new PlayerState(player, status,
-                    hand == 0 ? List.of() : old.getHoleCards(), seat == 4 ? 100 : 0, hand));
-        }
+        List<PlayerState> players = sidePotSeats(base);
         String hero = players.get(3).getPlayer().getId();
         GameState raised = new GameState(
                 new HandContext(new GameConfig(), "side-call", new HandPositions(0, 3, 4)),
@@ -71,5 +60,32 @@ class BotPlayedIntegrationTest {
         String refundRecipientId = players.get(4).getPlayer().getId();
         assertEquals(50, session.getSettlement().orElseThrow().getRefunds().get(refundRecipientId));
         assertEquals(6000, chipTotal(session));
+    }
+
+    private static List<PlayerState> sidePotSeats(GameState base) {
+        List<PlayerState> players = new ArrayList<>();
+        for (PlayerState dealt : base.getPlayerStates()) {
+            Player player = dealt.getPlayer();
+            PlayerState seat;
+            switch (player.getSeat()) {
+                case 0:
+                    seat = new PlayerState(player.withChipStack(0), PlayerStatus.ALL_IN,
+                            dealt.getHoleCards(), 0, 50);
+                    break;
+                case 3:
+                    seat = new PlayerState(player.withChipStack(10), PlayerStatus.ACTIVE,
+                            dealt.getHoleCards(), 0, 20);
+                    break;
+                case 4:
+                    seat = new PlayerState(player.withChipStack(5820), PlayerStatus.ACTIVE,
+                            dealt.getHoleCards(), 100, 100);
+                    break;
+                default:
+                    seat = new PlayerState(player.withChipStack(0), PlayerStatus.ELIMINATED,
+                            List.of(), 0, 0);
+            }
+            players.add(seat);
+        }
+        return players;
     }
 }

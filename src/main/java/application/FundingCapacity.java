@@ -71,11 +71,13 @@ final class FundingCapacity {
     }
 
     private long ceilingExcluding(Optional<String> excludedPlayerId) {
-        long largestOutsideBalance = roster.stream()
-                .filter(this::isFundedHuman)
-                .filter(player -> !isExcluded(player, excludedPlayerId))
-                .mapToLong(this::chipsOutsideTable).max().orElse(0);
-        long outsideReserve = Math.max(0, largestOutsideBalance);
+        long outsideReserve = 0;
+        for (Player player : roster) {
+            if (isFundedHuman(player) && !isExcluded(player, excludedPlayerId)) {
+                long unreservedBalance = chipsOutsideTable(player);
+                outsideReserve = Math.max(outsideReserve, unreservedBalance);
+            }
+        }
         return ceilingForOutsideChips(outsideReserve);
     }
 

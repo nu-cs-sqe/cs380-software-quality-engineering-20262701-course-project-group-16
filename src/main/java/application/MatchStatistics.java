@@ -22,13 +22,18 @@ final class MatchStatistics {
     MatchStatistics addHand(MatchStatistics hand) {
         Map<String, PlayStats> next = new LinkedHashMap<>();
         players.forEach((id, stats) -> next.put(id, stats.copy()));
-        hand.players.forEach((id, stats) ->
-                next.put(id, combine(next.getOrDefault(id, new PlayStats()), stats)));
+        hand.players.forEach((id, handStats) -> {
+            PlayStats previous = next.getOrDefault(id, new PlayStats());
+            PlayStats combined = combine(previous, handStats);
+            next.put(id, combined);
+        });
         return new MatchStatistics(next);
     }
 
     private PlayStats combine(PlayStats previous, PlayStats hand) {
-        CompletedStatistics totals = previous.completedSnapshot().addHand(hand.completedSnapshot());
+        CompletedStatistics priorTotals = previous.completedSnapshot();
+        CompletedStatistics handDelta = hand.completedSnapshot();
+        CompletedStatistics totals = priorTotals.addHand(handDelta);
         return PlayStats.fromCompleted(totals);
     }
 

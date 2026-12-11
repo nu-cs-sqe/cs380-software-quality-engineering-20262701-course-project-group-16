@@ -65,12 +65,18 @@ final class BotTable {
 
     BotTable after(AcceptedAction action, LegalActions before, boolean position) {
         long next = Math.incrementExact(sequence);
-        Set<ResolvedActionType> choices = before.getActions().stream()
-                .map(type -> ResolvedActionType.valueOf(type.name())).collect(Collectors.toSet());
-        DecisionContext context = new DecisionContext(action.getStreet(), choices, position);
+        DecisionContext context = decisionContext(action, before, position);
         PublicDecision observation = new PublicDecision(matchId, next, action, context,
                 DecisionOrigin.PLAYER_CHOICE);
         return new BotTable(this, observation);
+    }
+
+    private DecisionContext decisionContext(AcceptedAction action, LegalActions legal,
+            boolean inPosition) {
+        Set<ResolvedActionType> choices = legal.getActions().stream()
+                .map(type -> ResolvedActionType.valueOf(type.name()))
+                .collect(Collectors.toSet());
+        return new DecisionContext(action.getStreet(), choices, inPosition);
     }
 
     BotTable afterDeparture(AcceptedAction action) {

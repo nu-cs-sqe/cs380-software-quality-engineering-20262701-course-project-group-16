@@ -101,11 +101,12 @@ final class ReviewCards {
     boolean canBeatTabled(String id) {
         List<Card> candidate = holding(id);
         for (Map.Entry<String, Holding> opponent : holdings.entrySet()) {
-            if (opponent.getValue().isTabled()) {
-                List<Card> tabled = holding(opponent.getKey());
-                if (evaluator.compare(candidate, tabled) < 0) {
-                    return false;
-                }
+            if (!opponent.getValue().isTabled()) {
+                continue;
+            }
+            List<Card> tabled = holding(opponent.getKey());
+            if (evaluator.compare(candidate, tabled) < 0) {
+                return false;
             }
         }
         return true;

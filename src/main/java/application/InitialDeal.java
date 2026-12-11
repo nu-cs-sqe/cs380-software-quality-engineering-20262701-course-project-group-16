@@ -16,7 +16,8 @@ final class InitialDeal {
         deck.shuffle();
         List<List<Card>> hands = dealHoleCards(table, deck);
         List<PlayerState> players = playersWithCards(table, hands);
-        return table.afterInitialDeal(players, deck.deal(deck.remainingCards()));
+        List<Card> remainingDeck = deck.deal(deck.remainingCards());
+        return table.afterInitialDeal(players, remainingDeck);
     }
 
     private List<List<Card>> dealHoleCards(GameState table, Deck deck) {
@@ -48,9 +49,12 @@ final class InitialDeal {
     private List<PlayerState> playersWithCards(GameState table, List<List<Card>> hands) {
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState before : table.getPlayerStates()) {
-            players.add(new PlayerState(before.getPlayer(), before.getStatus(),
-                    hands.get(before.getPlayer().getSeat()),
-                    before.getRoundContribution(), before.getHandContribution()));
+            Player player = before.getPlayer();
+            PlayerStatus status = before.getStatus();
+            List<Card> holeCards = hands.get(player.getSeat());
+            PlayerState dealt = new PlayerState(player, status, holeCards,
+                    before.getRoundContribution(), before.getHandContribution());
+            players.add(dealt);
         }
         return players;
     }

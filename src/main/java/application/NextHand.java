@@ -92,10 +92,18 @@ final class NextHand {
     private Set<String> pendingPlayers(List<PlayerState> players, long currentBet) {
         List<PlayerState> active = players.stream().filter(PlayerState::canAct)
                 .collect(Collectors.toList());
-        if (active.size() == 1 && active.get(0).getRoundContribution() >= currentBet) {
+        if (lonePlayerHasMatchedBet(active, currentBet)) {
             return Set.of();
         }
         return active.stream().map(player -> player.getPlayer().getId())
                 .collect(Collectors.toSet());
+    }
+
+    private boolean lonePlayerHasMatchedBet(List<PlayerState> active, long currentBet) {
+        if (active.size() != 1) {
+            return false;
+        }
+        long posted = active.get(0).getRoundContribution();
+        return posted >= currentBet;
     }
 }

@@ -17,7 +17,8 @@ final class BotCallProjection {
 
     BotCallProjection(GameState hand, GameView view, long cost, int trials) {
         String actor = view.getViewerId();
-        PotLayout layout = PotLayout.from(afterCall(hand, actor, cost));
+        GameState projectedHand = afterCall(hand, actor, cost);
+        PotLayout layout = PotLayout.from(projectedHand);
         refund = Math.min(cost, layout.getRefunds().get(actor));
         scenario = EquityRequest.fromView(view, equityPots(layout), trials);
     }
@@ -30,8 +31,13 @@ final class BotCallProjection {
     }
 
     private GameState afterCall(GameState state, String actor, long cost) {
-        return cost == 0 ? state : new BettingEngine()
-                .apply(state, new ActionRequest(actor, ActionType.CALL)).getState();
+        if (cost == 0) {
+            return state;
+        }
+        BettingEngine engine = new BettingEngine();
+        ActionRequest call = new ActionRequest(actor, ActionType.CALL);
+        BettingResult projected = engine.apply(state, call);
+        return projected.getState();
     }
 
     private List<EquityPot> equityPots(PotLayout layout) {

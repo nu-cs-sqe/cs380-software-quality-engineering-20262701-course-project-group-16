@@ -19,10 +19,13 @@ final class TableRoster {
 
     static List<Player> opening(GameState initial, Map<String, String> accounts,
             Map<String, Long> buyIns) {
-        List<Player> players = initial.getPlayers().stream().map(player -> {
-            long chips = openingStack(player, accounts, buyIns);
-            return player.withChipStack(chips);
-        }).collect(Collectors.toUnmodifiableList());
+        List<Player> roster = new ArrayList<>();
+        for (Player player : initial.getPlayers()) {
+            long buyIn = openingStack(player, accounts, buyIns);
+            Player fundedPlayer = player.withChipStack(buyIn);
+            roster.add(fundedPlayer);
+        }
+        List<Player> players = List.copyOf(roster);
         if (totalChips(players).isEmpty()) {
             throw new IllegalArgumentException("Funded table total exceeds the chip range.");
         }

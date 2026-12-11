@@ -26,8 +26,11 @@ public final class BotComputer {
         requireRunning(cancelled);
         Optional<ActionType> exact = new BotRiverDecision(turn).exactAction(cancelled);
         requireRunning(cancelled);
-        return exact.map(type -> new ActionRequest(turn.getScenario().getHeroId(), type))
-                .orElseGet(() -> sampledAction(turn, cancelled));
+        if (exact.isPresent()) {
+            String actorId = turn.getScenario().getHeroId();
+            return new ActionRequest(actorId, exact.orElseThrow());
+        }
+        return sampledAction(turn, cancelled);
     }
 
     private ActionRequest sampledAction(BotTurn turn, BooleanSupplier cancelled) {
@@ -36,8 +39,9 @@ public final class BotComputer {
         CallValue call = turn.call().valueAt(equity.getEquity());
         PolicyRequest request = new PolicyRequest(turn.getView(), turn.getLegalActions(),
                 call, turn.getBeliefs());
-        return new BotPolicy().distribution(request, turn.getPersonality())
-                .sample(random.getAsDouble());
+        ActionDistribution choices = new BotPolicy().distribution(request, turn.getPersonality());
+        double draw = random.getAsDouble();
+        return choices.sample(draw);
     }
 
     private void requireRunning(BooleanSupplier cancelled) {

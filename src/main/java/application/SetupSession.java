@@ -166,20 +166,27 @@ public final class SetupSession implements BotSession {
     public void quit(String playerId) {
         requireNoPendingSettlement();
         hideCards();
-        GameState match = requireMatch();
-        if (requireHand().awaitsDisclosure()) {
+        SessionHand hand = requireHand();
+        GameState match = hand.state();
+        if (hand.awaitsDisclosure()) {
             throw new IllegalStateException("Finish the showdown before leaving.");
         }
         PlayerState departing = requireRemainingHuman(match, playerId);
         long nextRevision = Math.incrementExact(revision);
-        if (requireHand().result().isEmpty() && departing.canAct()) {
-            BettingResult folded = engine.foldDepartingPlayer(match, playerId);
-            BotTable learned = bots.orElseThrow().afterDeparture(folded.getAcceptedAction());
-            commitAction(folded, learned, nextRevision, false);
+        if (hand.result().isEmpty() && departing.canAct()) {
+            foldDepartingPlayer(match, playerId, nextRevision);
         }
         requireTable().retire(playerId);
         revision = nextRevision;
         handoff.followActor(requireMatch());
+    }
+
+    private void foldDepartingPlayer(GameState match, String playerId, long nextRevision) {
+        BettingResult folded = engine.foldDepartingPlayer(match, playerId);
+        BotTable models = bots.orElseThrow();
+        AcceptedAction action = folded.getAcceptedAction();
+        BotTable learned = models.afterDeparture(action);
+        commitAction(folded, learned, nextRevision, false);
     }
 
     private PlayerState requireRemainingHuman(GameState match, String playerId) {

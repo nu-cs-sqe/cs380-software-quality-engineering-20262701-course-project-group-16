@@ -65,8 +65,9 @@ final class TableBalances {
     }
 
     void requireReservedFunds(Map<String, TableFunds> funds) {
-        balances.forEach((id, balance) -> {
-            if (balance < funds.get(id).getTableChips()) {
+        balances.forEach((accountId, savedBalance) -> {
+            long reservedChips = funds.get(accountId).getTableChips();
+            if (savedBalance < reservedChips) {
                 throw new IllegalArgumentException("Saved balance is below reserved table chips.");
             }
         });
