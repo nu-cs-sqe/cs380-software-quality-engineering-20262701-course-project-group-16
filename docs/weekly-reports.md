@@ -1,10 +1,12 @@
 # Weekly Reports
 
-One section per week from Week 5 through the last week of class. Each records
-the goal, owner, task status, evidence, progress evaluation and next steps.
-Each checklist records the outcome at its dated checkpoint. Expand a week for the original task owners, branch and PR history, verification totals, and open work. [Week 9 onward](weekly-report/report.md)
+[Week 5](#week-5) · [Week 6](#week-6) · [Week 7](#week-7) · [Week 8](#week-8) · [Week 9](#week-9) · [Week 10](#week-10) · [Week 11](#week-11)
 
-The [November 4 checkpoint archive](weekly-report/checkpoint-history.md) preserves the detailed entries through November 3. The [full Weeks 5–8 report](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/weekly-reports.md) and [December 10 restoration](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/53f7513fcef3f4accff1f0b7c512c84b2e18e1de/docs/weekly-reports.md) preserve the reports at those revisions.
+The reports cover October 26 through December 13, 2026. Dates within each week identify when work was completed or measured. Earlier checkpoints retain the results and task status recorded at the time.
+
+The [full Weeks 5–8 report](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/weekly-reports.md) and the [December 10 restoration](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/53f7513fcef3f4accff1f0b7c512c84b2e18e1de/docs/weekly-reports.md) preserve earlier revisions.
+
+<a id="week-5"></a>
 
 ## Week 5 (10/26/2026–11/01/2026)
 
@@ -42,11 +44,92 @@ and review-workflow checks; continue hand evaluation and basic betting with BVA/
 
 </details>
 
+<details>
+<summary>Week 5 checkpoint archived November 4</summary>
+
+### Goal
+
+Build the card/deck and player/setup foundations, document BVA, and integrate
+them toward a game ready for its first turn.
+
+### Completed work
+
+| Owner | Work completed | Evidence |
+| --- | --- | --- |
+| Estella | Cloned the course repository using HTTPS. | Successful clone in the local terminal. |
+| Estella | Installed JDK 11 and JDK 25 and verified the local Gradle build. | `java_home -V` lists both JDKs; `bash ./gradlew clean build` reported `BUILD SUCCESSFUL`. |
+| Estella | Recorded the proposed Texas Hold'em scope and contributor names. | [Project overview](../README.md): six seats, 1-6 humans, bots, virtual chips, and shared-computer play. |
+| Estella | Reviewed the rubric and simplified the README to the required project information. | [README](../README.md) includes dependencies, build/test commands, documentation links, and exceptions. |
+| Estella | Implemented player identity, six-seat setup, immutable hand state, action contracts, filtered views and poker statistics with tests and BVA. | [Shared contract](design/shared-contract.md); [BVA index](bva/README.md); source branch `feature/game-state-and-stats`. |
+| Estella | Added CI to build and test pushes and PRs using JDK 25 and the JDK 11 toolchain. | [Workflow](../.github/workflows/ci.yml). |
+| Kevin | Implemented immutable cards with rank and suit, null validation, value equality and hashing. | [Card BVA](bva/Card.md); GREEN commits `2219068`, `acbd186`, `a35669d`; 15 Card cases. |
+| Kevin | Created a 52-card deck, added validated dealing and shuffling, and protected returned hands from modification. | [Deck BVA](bva/Deck.md); GREEN commits `630deff`, `3a53ede`, `d2ad3b7`. |
+| Kevin | Covered zero/full/near-full draws, partially used and empty decks, negative and excessive requests, extreme integers, and rejection without changing state. | BVA cases mapped to `DeckTest`; invalid-request RED commit `a1490c5` and GREEN commit `3a53ede`. |
+| Kevin | Added repeatable shuffle tests and two test-only Random stub cases for the lowest and highest valid choices. Confirmed the stub tests detect a shuffle that ignores the supplied random source. | Checkpoint `f1c922e`; 48 Deck cases in total, including both stub cases. This extends existing behavior coverage. |
+| Kevin | Verified two rounds of dealing for six hands: two cards per hand, 12 distinct dealt cards and 40 remaining. Defined the hand-evaluation interface for later work. | `9bf1c6e`; `DeckSetupTest`; [setup design](design/game-setup.md); [planned evaluator cases](bva/HandEvaluator.md). |
+| Kevin | Documented Member A's contracts and BVA, updated project documentation, and pushed the cards-and-deck branch for integration. | [Member A PR #6](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/6), merged into `main`; component commits preserve the RED/GREEN history. |
+
+**Branches:** Kevin: `feature/cards-and-deck`; Estella: `feature/game-state-and-stats`;
+shared documentation: `docs/project-setup`. The November 2 initialization
+follow-up is on local branch `feature/setup-dealing` (details in Week 6).
+
+Estella combined the Week 5 work into `main` on November 2, preserving the TDD
+history and reusing `domain.model.Card` throughout state and views. The duplicate
+card enum was removed. Evidence: [Member A PR #6](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/6),
+[Member B PR #8](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/8), and
+[merge `881ad79`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/881ad796c1a3894d35da9667025a75bf6f85fa06).
+
+### Setup checklist
+
+Historical setup progress, reviewed November 3. Checked means implemented and
+verified in the stated scope. Initialization/Swing were merged through PR #11.
+Week 6 records subsequent evaluator, localization and quality work below.
+
+- [x] **Member A components:** cards, deck, shuffling, dealing and BVA; 64 passing cases.
+- [x] **Shared card model:** one Card model across deck/state/views, with integration tests.
+- [x] **CI workflow:** automatic build/tests on pushes and PRs.
+- [x] **Shared toolchain:** Gradle 9.7.1 runs locally on JDK 17 and in CI on JDK 25; compilation/tests use JDK 11.
+- [ ] **Requirements:** complete the [game rules](requirements/game-rules.md), currently a placeholder; reconcile 5/10 versus 10/20 blinds and the button policy.
+- [x] **Setup UI:** English-only Swing setup preview, label resources and private-card handoffs merged through PR #11 from `feature/swing-setup`; native desktop walkthrough still pending.
+- [x] **Initial model/setup design:** document responsibilities and APIs in the [design documents](design/README.md).
+- [ ] **Project board:** confirm assignees, status and PR links; record instructor-meeting evidence.
+- [ ] **Review workflow:** verify required reviews/CI enforcement and failure detection; add the workflow run link.
+- [x] **Kevin quality follow-up:** coverage/mutation reports, shared static checks and reviewed exceptions are now documented in Week 6 and quality.md; team-wide metrics and rubric acceptance remain separate.
+- [x] **Application initialization:** GameInitializer returns a dealt PREFLOP state; 16 cases pass. Completed November 2 on `feature/setup-dealing`, then merged through PR #11.
+- [ ] **First-turn readiness:** implement and verify usable first-turn actions; the setup interface is connected.
+
+### Progress evaluation
+
+**Member A's planned Week 5 components are complete; the team's full setup
+feature remains incomplete.** The merged suite passed **554 tests**: 64 Member A,
+488 Member B and two integration cases. Different scopes explain the counts;
+they are not individual targets. The November 2 initializer adds 16 cases for
+**570 passing tests**, with zero failures, errors or skips. Kevin verified both
+runs locally with Gradle 9.7.1 on JDK 17 and the JDK 11 toolchain.
+
+Setup/dealing tests verify two cards per player, 40 remaining, correct positions,
+10/20 blinds, 6,000 conserved chips and private views. The initializer now does
+this in application code. The later November 2 Swing follow-up adds a launchable
+setup preview (601 tests after the English-only revision); betting actions remain absent. Finish the
+rules and verify board/review settings. At the end of the original Week 5 component work, hand evaluation was an
+interface and quality scores were unmeasured. Week 6 records their implementation
+and measurements. Full betting, settlement and equity bots remain later work.
+
+### Next week's priorities
+
+Walk through the desktop screen and finish the rules and workflow follow-ups.
+Continue hand evaluation and basic betting with BVA and TDD after confirming
+shared interfaces.
+
+</details>
+
+<a id="week-6"></a>
+
 ## Week 6 (11/02/2026–11/08/2026)
 
 - [x] **Play a hand.** Kevin implemented evaluation, payouts and continuation. Estella connected actions and street progression (`1ac1997`) to the session and bilingual Swing table. Full raises carried into Week 7.
 - [x] **BVA — opening deal.** Six seats in the initial setup fixture receive two unique cards each, leaving 40 in the deck. [Initializer cases](bva/GameInitializer.md)
-- [x] **TDD — published initializer sequence.** The initializer had 12 expected failures in `2ae10c9`. All 16 cases passed after `600ad38`. [Session test-first record](tdd/week6-session.md) [Initializer tests](../src/test/java/application/GameInitializerTest.java)
+- [x] **TDD — published initializer sequence.** The initializer had 12 expected failures in `2ae10c9`. All 16 cases passed after `600ad38`. [Session test-first record](tdd/README.md#played-session-run-of-november-5) [Initializer tests](../src/test/java/application/GameInitializerTest.java)
 
 <details>
 <summary>Week 6 plan, progress, measurements and follow-ups</summary>
@@ -68,7 +151,7 @@ comparison; add English/Chinese support; configure and measure quality checks.
 | Done | Kevin / shared quality | Configure Checkstyle/SpotBugs, scoped JaCoCo/PIT and CI report uploads; fix findings and review survivors. | `7e65692`, `c7dac83`; measurement records `5b4b092`, `377a143`; [quality results](quality.md). |
 | Done, merged through PR #15 | Estella | Connect BettingEngine actions/turns/streets to the real showdown resolver through one SetupSession; handle uncontested/all-in runout and atomic failure/retry. | [Session BVA](bva/SessionBetting.md); [played-hand flow](design/played-hand.md). |
 | Done, merged through PR #15 | Estella | Add Swing legal actions, automatic temporary check/call bots, public board/status, private handoffs and English/Chinese pending results. | [Played-screen cases](bva/PlayedGamePanel.md); two real played winner/tie integration cases. |
-| Done, merged through PR #15 | Estella / shared quality | Preserve setup/privacy checks, update mutation test selection and review findings; initial local checkpoint passed 939 tests with clean static checks; current merged verification is recorded below. | [Local TDD record](tdd/week6-session.md); [current shared-scope measurements](quality.md). |
+| Done, merged through PR #15 | Estella / shared quality | Preserve setup/privacy checks, update mutation test selection and review findings; initial local checkpoint passed 939 tests with clean static checks; current merged verification is recorded below. | [Local TDD record](tdd/README.md#played-session-run-of-november-5); [current shared-scope measurements](quality.md). |
 | Done | Kevin | Update README, BVA/design contracts and weekly report with checkpoint evidence and open dependencies. | `8a322f9`, report cleanup `42a02d5`; [BVA index](bva/README.md). |
 | Done, component only | Kevin | Reusable English/Chinese showdown display: winner/ties/uncontested, awaiting settlement, stale-input guards and clearing. Reads public names only; the played-hand screen uses its own translated inline result. | Branch `feature/showdown-display`; RED `2493bf3` → GREEN `750e7c4`; 18 cases; [result contract](design/showdown.md). |
 | Done | Kevin | Feed accepted human/bot actions once into pending PlayStats; preserve rejection/retry and failed-start state. Complete fixed-seat match/stop rules. | Branch `feature/week6-finish`, code `634b2c6`; 12 adapter + 16 integration cases; [BVA](bva/HandStatistics.md), [game rules](requirements/game-rules.md). |
@@ -192,7 +275,7 @@ Nine-class shared-scope JaCoCo counters are all covered; PIT kills 219/227
 mutants (96.48%), retaining the eight documented baseline survivors. Session
 43/43 and view 18/18 mutants are killed. These are not whole-game quality
 measurements or proof of independent basis paths. See [quality.md](quality.md)
-and [TDD evidence](tdd/week6-session.md). Offscreen English/Chinese layouts were
+and [TDD evidence](tdd/README.md#played-session-run-of-november-5). Offscreen English/Chinese layouts were
 inspected; native focus/teammate walkthrough and new remote CI remain pending.
 
 ### Call-button layout follow-up — November 5
@@ -243,6 +326,120 @@ and combined-source results (970) describe different checkpoints.
 - [ ] **Together:** [PR #19 CI](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/42324270929) passed for the current implementation baseline; required review/check enforcement and deliberate failure detection still need separate verification under Week 7 Q09.
 
 </details>
+
+<details>
+<summary>Week 6 checkpoint archived November 4</summary>
+
+### Goal
+
+Finish setup integration, implement shared best-five evaluation and closed-state
+winner/tie comparison, add English/Chinese resources and selection, and configure
+quality checks with actual measurements. Estella owns betting/turn/street
+progression; connect the new result API when her engine is available.
+
+Tracked in [Week 6 issue #12](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/12).
+
+**Branches:** `feature/setup-dealing` (initializer); `feature/swing-setup`
+(package consolidation, session and interface, based on the initializer branch).
+Kevin's evaluator checkpoint starts from merged main `9dbaa39` on
+`feature/hand-evaluation`.
+
+### Completed work
+
+| Owner | Work completed | Evidence |
+| --- | --- | --- |
+| Kevin | Added `GameInitializer.start(humanCount)` to combine existing GameSetup and Deck operations. It deals two clockwise rounds and returns the first PREFLOP state. | [Setup design](design/game-setup.md); [initializer BVA](bva/GameInitializer.md). |
+| Kevin | Added 16 TDD/BVA cases for constructor nulls, human-count boundaries, all six dealer positions, all-in blinds, repeated games and recovery after invalid input. | RED commit `2ae10c9`: 12 expected failures; GREEN commit `600ad38`: all 16 pass. |
+| Kevin | Verified the merged project and new coordinator on this computer using JDK 17 for Gradle 9.7.1 and JDK 11 for compilation/tests. Updated README build instructions. | Clean build: 570 tests, zero failures, errors or skips. |
+| Kevin | Moved all domain classes and matching tests into `domain.model`, retaining application/UI packages. | `d0109ec`; clean build: 570 tests. |
+| Kevin | Added a setup session and immutable public view with explicit human-card reveals and safe handoffs/restarts. | RED `bc5accd`; GREEN `88a535b`; [20 session BVA cases](bva/SetupSession.md), full suite 590 passing. |
+| Kevin | Built the Swing setup preview with seats/chips/blinds/actor, human selection, reveal/hide, label resources and Gradle launch task. | RED `36a2975`; GREEN `58f968a`; 13 GUI behavior cases (locale fix: RED `217434e`, GREEN `2ac9fe3`); full clean build: 603 tests, zero failures/errors/skips; offscreen layout checks. |
+| Kevin | Simplified the interface to English only, removed the language selector and extra translation bundle, and updated the tests and documentation. | English-only regression observed RED, then GREEN; build at that stage: 601 tests (11 GUI cases), zero failures/errors/skips. This checkpoint was merged through PR #11. |
+
+### Kevin's evaluation, localization and quality checkpoints
+
+All work below is on `feature/hand-evaluation`, based on merged main `9dbaa39`.
+The branch retains real RED/GREEN commits. No commits were pushed during this
+follow-up; a local commit does not establish a passing GitHub CI run.
+
+| Completed work | Checkpoint evidence |
+| --- | --- |
+| Validate both seven-card holdings: nulls, sizes 0/6/8, duplicate values and rejection without modifying input. | RED `f5fd72e`: 16 expected failures; GREEN `631bb87`: 16 pass. |
+| Implement one shared best-five-of-seven evaluator for all nine categories, kickers, wheels, best-five selection, shared boards and ties. | RED `935e12b`: 34 expected failures plus 3 existing ties; GREEN `8291f17`: all 53 evaluator cases pass. [Evaluator BVA](bva/PokerHandEvaluator.md). |
+| Compare ACTIVE/ALL_IN contenders, skip FOLDED/ELIMINATED, preserve ties in seat order and return immutable AWAITING_SETTLEMENT without paying chips. Reject unfinished/completed states; recognize uncontested wins without evaluation. | RED `29442e4`: 21 expected failures; GREEN `0d5172e`: 21 pass. [Resolver/result BVA](bva/ShowdownResolver.md); [shared API](design/showdown.md). |
+| Connect real initialized cards/state to the evaluator/result API in known-winner and board-tie fixtures; preserve original PREFLOP state and chip totals. | `428b161`: two passing ShowdownIntegrationTest fixtures. These supply a closed-state boundary, not a played betting engine. |
+| Add English/Chinese discovery, startup selection, UTF-8 resources, locale formatting and private-card hiding on language changes. New locale resources/configuration require no Java edits. | RED `132e255`: 40 expected failures plus 10 existing passing cases; GREEN `f6ad8e5`: 50 focused cases pass. [Localization design](design/localization.md); [loader BVA](bva/Localizations.md); [UI cases](bva/GamePanelLocalization.md). |
+| Cover missing-language and resource-I/O fault paths, including stream closure/cause preservation; remove a guard proven unreachable after Locale.Builder validation. | `7717b89`: focused cases expand to 52. This is coverage hardening of existing behavior, not an invented RED claim. |
+| Configure Checkstyle/SpotBugs for main and test code; configure Kevin-only JaCoCo/PIT and CI report uploads; address actual findings. | `7e65692`, `5b4b092`, `c7dac83`; [quality configuration and measured findings](quality.md). No broad ignored baseline or fabricated mutation score. |
+
+The final review identified a translation-argument gap: a lower argument index
+or an earlier repeated format could be lost. RED `c72b794` ran 68 focused cases
+with 12 expected failures; GREEN `025baef` fixes actual placeholder/type matching,
+quotes and nested choice arguments. A further compatible literal-brace fixture
+brings focused coverage to 69 cases (52 catalog and 17 UI). The reviewer checked
+the fix and reported no remaining actionable findings.
+
+**Final local verification, November 3:** `clean build pitest --continue`
+completed successfully, all 16 tasks executed, using JDK 17 for Gradle and JDK 11
+for compilation/tests. **735 tests pass**, with zero failures/errors/skips;
+Checkstyle and SpotBugs have zero unexcluded main/test findings. Kevin's nine
+measured classes cover **319/319 lines, 184/184 branches and 153/153 JaCoCo
+complexity counters** (also all 1,748 instructions and 61 methods). These are
+scoped counters, not proof of independent basis-path execution or team-wide
+coverage. PIT killed **178/186 mutants (95.70%)**, with eight reviewed survivors
+and no uncovered/time-out/error mutants; [quality.md](quality.md) records
+their reasoning and the outstanding hash-contract acceptance question.
+
+Offscreen Java 11 renders at 1100×740 were inspected in English and Chinese,
+with private cards hidden and revealed. Text and controls fit; changing language
+conceals the hand. Native window focus delivery and cross-platform rendering
+still require the teammate's desktop walkthrough. Reports are generated under
+`build/reports/`; no remote CI outcome is claimed before push.
+
+### Integration and completion checklist
+
+- [x] Initialize a dealt PREFLOP state using the real GameSetup and Deck; preserve positions, blinds, chip totals and private views.
+- [x] Connect Swing setup and human-card handoffs to the initializer; merged through [PR #11](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/11).
+- [x] Implement and test Kevin's evaluator and immutable winner/tie result API through the existing shared model.
+- [x] Add real-component initialization-to-showdown boundary fixtures and BVA mappings.
+- [x] Implement English/Chinese setup-flow localization, resource discovery/validation and privacy regressions.
+- [x] Configure shared Checkstyle/SpotBugs, fix findings and retain test/static reports in CI.
+- [x] Generate scoped coverage and mutation reports; review survivors and document actual counters and exclusions.
+- [ ] Connect Estella's accepted/rejected actions and street advancement to the result API and Swing result screen; verify a genuinely played setup-to-result flow in both languages, including uncontested/all-in runout paths.
+- [ ] Confirm instructor acceptance of mutation-survivor reasoning and the rubric's complexity-coverage interpretation; obtain partner-owned measurement results separately.
+- [ ] Complete the native desktop walkthrough with the teammate, including font/layout and actual focus-loss hiding.
+- [ ] Finish shared rules, board status/assignees and required-review/CI enforcement follow-ups.
+- [ ] Push this branch, verify the actual remote workflow and obtain peer review before merging.
+
+### Progress evaluation
+
+Kevin's evaluator and closed-state showdown behavior are implemented and tested.
+Localization covers the supported setup/private-card/error flow in both
+languages. The quality tools run against real tests and bytecode; exact metrics,
+static exceptions and the raw mutation score are in [quality.md](quality.md).
+High test counts are not individual targets and do not prove full-game readiness.
+
+The initializer/session/deck/state/evaluator run together without mocked game
+components. Fixed/seeded Random test seams control dealing; one fail-fast
+evaluator stub proves uncontested results avoid comparison. Winner expectations
+use the real evaluator. Integration fixtures explicitly provide the closed
+SHOWDOWN state because Estella's betting/turn/street engine is not yet present.
+The result remains AWAITING_SETTLEMENT: no pot payouts or side-pot allocation
+is claimed. Translated result resources alone do not prove result-screen
+integration. These dependencies remain open rather than checking all Week 6
+work complete.
+
+### Next priorities
+
+After local checkpoints, Kevin will push and open/update the PR. Coordinate the
+closed-state/result contract with Estella, integrate actions/streets/results,
+then test the played flow and desktop handoffs in both languages. Review the
+remaining rules and rubric questions together. Keep future settlement and
+probability-based bots outside this checkpoint.
+
+</details>
+
+<a id="week-7"></a>
 
 ## Week 7 (11/09/2026–11/15/2026)
 
@@ -930,6 +1127,8 @@ or final-grade completion.
 
 </details>
 
+<a id="week-8"></a>
+
 ## Week 8 (11/16/2026–11/22/2026)
 
 - [x] **Fund and settle the desktop table.** Kevin delivered funded seats and the packaged desktop app. Estella connected SQLite settlement and bilingual recovery. PRs #30 and #31 merged on November 21 (`4edda97`, `8bbe813`). Six packaged Apple Silicon walkthroughs passed on November 22.
@@ -1119,23 +1318,127 @@ W8-I02 passed locally. Review and GitHub acceptance are tracked under W8-I03.
 
 </details>
 
-## Future weekly report template
+<a id="week-9"></a>
 
-### Week N (MM/DD/YYYY–MM/DD/YYYY)
+## Week 9 · November 23–29, 2026
 
-**Goal:** Planned outcome.
+- [x] **Desktop gameplay, November 24.** Estella completed table, showdown, replay and localization checks (`fd16beb`). For a blank buy-in with 2,000 chips, the English walkthrough reproduced a disabled Start button. After the fix it reserved the 1,000-chip default. The Chinese walkthrough checked an explicit 400-chip buy-in. [Gameplay and boundary record](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/fd16bebff8f48736c41a7983b06e2e02555cf2f5/docs/quality.md)
+- [x] **Bot decisions, November 25–26.** Estella fixed folds on a locked river in `73771f1`, merged by Kevin through PR #34 (`906aa34`). Her separate branch checkpoint `e1b31c7` extends exact decisions to qualifying flop and turn positions. [River tests](../src/test/java/application/BotRiverIntegrationTest.java) · [Earlier-street branch evidence](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/e1b31c777d1d32e6248b67812ac8c145f30b5492/docs/quality.md)
+- [x] **Lobby readiness, November 29 (Kevin, K01–K03).** Java validates buy-ins and returns the lineup. React displays it. One ready human can start with five bots. An account that skips Ready keeps its chips. Kevin committed `0468c36`, and Estella merged PR #36 in `58757d6`. [Original lobby report](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/0468c369c3fcedd87feab4bfdea7e350616e13fa/docs/weekly-report/report.md)
+- [x] **BVA.** A quote for a 500-chip balance accepts 400 and 500 and rejects 399 and 501. The lobby suite covers zero through six ready seats. [Lobby BVA](bva/AccountTable.md) · [Quote and lineup tests](../src/test/java/desktop/DesktopBridgeIntegrationTest.java)
+- [x] **TDD for river decisions.** BR01 expected Call for Bot 5 and received Fold before the fix. BR02 passed as a settlement control. Both real-session cases passed afterward. On the separate November 26 branch, two private-royal tests failed when the bot used simulation on the flop and turn, then passed after the exact decision path was added. [River TDD record](bva/BotPolicy.md#test-scope-and-local-tdd-record) · [Branch run](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/e1b31c777d1d32e6248b67812ac8c145f30b5492/docs/quality.md)
+- [ ] **TDD evidence for K01–K03.** The lobby implementation and tests landed together in `0468c36`. The walkthroughs passed. A prior failing lobby run remains unverified.
+- [x] **Verify the November 29 lobby checkpoint.** Four local Electron walkthroughs passed. English and Chinese lobbies rejected invalid amounts and seated one of two signed-in players with five bots, leaving the other account’s 2,000 chips untouched. Six players passed one computer with cards hidden and preserved the hand result after restart. Solo play covered seat selection, private cards and continuation after the last human left. [Electron tests](../desktop/e2e/room.test.mjs)
+- [x] **Run the Java and desktop suites.** At the lobby checkpoint, 1,763 Java tests and 30 desktop unit tests passed. Checkstyle and SpotBugs reported zero findings, and PIT killed 2,566/2,589 mutants in scope. [Original verification](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/0468c369c3fcedd87feab4bfdea7e350616e13fa/docs/weekly-report/report.md)
+- [ ] **Measure the desktop controller.** E03 remained open at the November 29 checkpoint.
 
-- [ ] **BVA.** Link a named case, the inputs on either side of its boundary and the expected behavior.
-- [ ] **TDD.** Link the failing and passing commits or a dated local run. For regressions with only a passing result, record that result and leave the test-first evidence open.
+<a id="week-10"></a>
 
-| Status | Owner | Task and acceptance criteria | Evidence / branch / PR |
-| --- | --- | --- | --- |
-| Planned / In progress / Done / Blocked | Name | Concrete task | Link or verified checkpoint |
+## Week 10 · November 30–December 6, 2026
 
-**Progress evaluation:** Actual outcome, checks, blockers and differences from plan.
+- [x] **Review request, November 30.** Dr. Zhang requested manual review against the course principles before further development (`1ef138e`). [Instructor’s original comments](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/1ef138ea11b05f6d6c3a1d897c30aa89f11ff12e/docs/instructor-code-review.md)
+- [x] **Fix balances and shared-seat privacy, December 5.** Estella corrected settled balances, table feedback and disclosure and strengthened tests for payouts, betting controls, statistics and localization in `9c9acf6`. She reconciled lobby readiness in `371ec66`. Kevin merged PR #38 in `580352d`.
+- [x] **BVA.** With an empty stack and a 500-chip balance, 399 chips of funding headroom cannot meet the 400-chip minimum, and 400 can. SQL-C11 interleaves registration with a +150/−150 settlement. An identical retry preserves balances of 2,150 and 1,850 with one ledger entry each. [TF04](bva/TableFunds.md) · [SQL-C11](bva/SqliteProfileRepository.md) · [Settlement tests](../src/test/java/persistence/SqliteHandSettlementTest.java)
+- [x] **TDD.** SQL-C11 returned 2,000 instead of 2,150 before the registration change, then passed. The historical run passed 1,762 tests and killed all 13 mutants in registration and its shared SQL binding methods. The commit includes implementation and tests together. The other privacy and display regressions have test evidence, with no documented prior failing run identified for those cases. [Dated SQLite BVA and verification](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/9c9acf6a5667c80e304b29e3fc9b550a63b9722f/docs/bva/SqliteProfileRepository.md)
 
-**Next steps:** Remaining tasks and owners.
+<a id="week-11"></a>
 
-## Week 9
+## Week 11 · December 7–13, 2026
 
-[Weekly plan and progress](weekly-report/report.md).
+### December 10 test audit on main
+
+Kevin restored the detailed Weeks 5–8 reports and the checkpoint archive and
+reviewed Java, Node and Electron tests by their intended scope. Bot scheduling
+tests now use fixed turns, and isolated policy tests receive explicit legal actions.
+Tests of action acceptance still exercise the betting engine. A JDBC failure double
+wraps real SQLite in the rollback and resource-cleanup integration tests.
+
+The BVA tables now point to the tests that exercise each boundary. The initializer
+receives sets of zero or seven human seats for the two invalid roster sizes.
+The renderer tests separate exact wager validation from localized chip formatting,
+and check the final five-card board when no later street remains.
+The original TDD records identify which features had observed RED and GREEN runs.
+The scope corrections in this audit are retrospective. [Test scopes](quality.md)
+
+At the earlier audit checkpoint on `e70f8f9`, the full Gradle build passed all 1,637 Java cases. Separate runs executed 779
+unit cases and 858 integration cases, with zero failures, skips or overlapping
+cases. Checkstyle and SpotBugs reported zero findings. The desktop build, 37 Node
+tests, 13 Electron window scenarios and the Java 11 engine restart smoke test
+passed. This run did not include PIT.
+
+### December 10 rubric verification after PR #43
+
+Reviewed all 52 application source files. Moving table funding into `FundedTable`
+reduced `SetupSession` from 15 to 11 instance fields. Separating claims from
+showdown order reduced `ShowdownChoices` from eight to six. The package has
+140 import declarations across 52 files, compared with 173 across 50 before
+this review. Bot equity calculation now names its inputs and result in a domain
+interface. Stable collaborators and immutable snapshots retain their final fields.
+
+Two new regression scenarios reproduced a blocked runout and a 90-chip call
+where the active small blind owed only 10 after the raiser left. A desktop
+integration test reproduced a departed account authorizing another hand.
+New locale tests reproduced missing thousands grouping and percentage-point
+units in the results display. [Observed RED and GREEN runs](tdd/README.md)
+
+The [rubric evidence](quality.md#grading-rubric-evidence) links game
+requirements, test scope, reports, board and automation. JaCoCo and PIT now
+include seven desktop controllers/adapters and the SQL resource reader. CI
+also runs the Electron walkthroughs. [CI workflow](../.github/workflows/ci.yml)
+
+The combined run passed all 1,698 JUnit cases. Separate tag runs passed 813 unit
+and 885 integration cases. Their union matched the combined run exactly, with
+zero overlaps, omissions or skips. The production and test
+Checkstyle and SpotBugs reports and the additional seat-rule check had zero
+findings. All 39 Node tests and 13 real Electron window scenarios passed,
+along with the React production build and Java 11 registration/restart smoke test. In the desktop controller tests, real
+SQLite and authentication policy are exercised with a low-cost test derivation.
+The production entry point, credential restart and window scenarios use the
+production password derivation.
+
+With the expanded Java scope, JaCoCo covered 5,077 of 5,095 lines (99.65%),
+2,161 of 2,178 branches (99.22%) and 2,633 of 2,655 complexity counters
+(99.17%). All 109 non-View/non-Main top-level concrete Java classes are in
+the measurement list. Remaining missed complexity counts were DesktopTable
+(10), DesktopBridge (4), GameState and SqliteRecoveryLedger (2 each), and
+DesktopSnapshot, DesktopAccounts, HandHistory and SqliteChipLedger (1 each).
+The full XML reports identify the affected methods and source lines. The
+100% complexity target remains open.
+
+The full Gradle build and PIT run succeeded in 47 minutes. PIT generated
+3,083 mutants with its DEFAULTS operators. The XML reports 2,971 killed by
+tests, 4 timed out, 97 survived and 11 had no covering test. PIT's headline
+counts the four timeouts as detected (2,975/3,083). Of the 97 survivors,
+41 were in DesktopTable, 18 in DesktopSnapshot and 10 in DesktopAccounts.
+These survivors still need individual review for missing assertions or
+equivalent behavior. The CI workflow retains the XML and HTML reports.
+
+### December 9–10 integration
+
+| Contributor | Completed task | Commit |
+| --- | --- | --- |
+| Estella Xie | Clarified Java expressions, wager calculations, payout ordering and test fixtures. Added native window-focus checks. | `6c9bcf3`, `087323e`, `2f13485`, `7e51a45` |
+| Estella Xie | Retired Swing and fixed-stack play, moved table progression into Java, aligned desktop intentions with continuation rules, and moved SQLite statements into SQL resources. | `326c976`, `f59c299`, `e6dc12a`, `763f9d3`, `4ebc869` |
+| Kevin Wang | Merged PR #39 on December 9, then PRs #40 and #41 on December 10. | `1a49e34`, `4dccb34`, `8284ebe` |
+| Kevin Wang | Extracted betting decisions, pot settlement and hand statistics on the feature branch and merged `8284ebe` into it. PR #42 merged into main on December 10. | `5d5e3b8`, `42ab3d4`, `faa7627` |
+| Kevin Wang | Restored the Weeks 5–8 reports on the feature branch. Merged the instructor’s Week 10 comments into main through PR #37. | `53f7513`, `e70f8f9` |
+
+- [x] **BVA.** NH07 records the opening hand ID, then the next hand ID after settlement. Each ID must match exactly one deal. [Case NH07](bva/CompletedStatistics.md) · [Funded lifecycle test](../src/test/java/application/FundedLifecycleIntegrationTest.java)
+- [x] **TDD.** The local regression exposed an opening deal that was discarded before a second deal was published. It passed after the correction included in `42ab3d4`. [Integration checkpoint](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/42ab3d45cbf972daa17e41ec616379a9722050da/docs/weekly-report/report.md)
+- [x] **Verify the integration checkpoint.** All 1,632 JUnit tests passed with zero skips. Checkstyle and SpotBugs reported zero findings. All 34 desktop unit tests and 13 packaged Electron walkthroughs passed. A Java 11 smoke test verified SQLite data after restart. In scope, JaCoCo covered 4,176/4,177 lines, 1,892/1,896 branches and 2,129/2,133 complexity counters. That PIT run stopped before completion. [Checkpoint results](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/42ab3d45cbf972daa17e41ec616379a9722050da/docs/weekly-report/report.md)
+
+### December 10 feature-branch review (`fbe47b3`)
+
+- [x] **Review and refactor.** Grouped the hand, board and round inputs to `GameState`. Grouped the five `StatsAction` inputs into three and exercised every invalid-case row for both outcomes. Separated bot scheduling and cancellation, account funding, and public player views. These changes reached main through PR #43 (`68aac01`). [StatsAction cases](bva/StatsAction.md) [Accepted actions](bva/AcceptedAction.md) · [Game state](bva/GameState.md) · [Hand statistics](bva/HandStatistics.md)
+- [x] **Separate session responsibilities.** Each deal owns its action log, comparison and review. Seat authentication and settlement retries have separate owners. Showdown choices keep deferred shows in order, and each holding keeps its own visibility and winner status. [Session boundaries](bva/SessionBetting.md) · [Settlement retries](bva/PreparedSettlement.md)
+- [x] **Simplify display and decision inputs.** The setup screen reuses the seat-specific game view. Game views share immutable hand and betting-round state, and funded deals share their stake settings. The bot worker accepts a decision budget and funding capacity uses the table balance snapshot. GV-04 checks that revealing the owner's new snapshot leaves all six holdings concealed in the earlier one. [Game view](bva/GameView.md) · [Worker deadlines](bva/BotWorker.md) · [Funding limits](bva/FundingCapacity.md)
+- [x] **Record TDD scope.** Existing boundary and regression tests verify behavior during this refactor. There is no separately recorded new feature RED/GREEN cycle for the working-tree edits.
+- [x] **Verify the earlier refactor checkpoint.** All 1,589 selected JUnit cases passed with zero skips. The selection covered domain, application, bot, persistence, integration and the desktop bridge’s per-street seat badges. Checkstyle (main, test and seat rules) and SpotBugs (main and test) reported zero findings.
+- [x] **Verify the final session and view changes.** All 333 selected JUnit cases passed with zero skips or errors. The selection covered the application package, GameView, GameConfig and four desktop bridge scenarios for seat privacy, deferred showing, automatic showdown and ambiguous-commit retry. The three Checkstyle reports and both SpotBugs reports had zero findings.
+- [ ] **Mutation testing.** PIT was outside this focused run.
+
+### December 11 coverage verification
+
+The team integrated the funded-table and Electron changes in [PR #45](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/45). Kevin then updated 20 Java test files on top of that version in [PR #46](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/46). The regression cases exercise funding headroom, seat identity and poker-hand ranking, among other behaviors. The coverage commit contains tests for existing behavior.
+
+At [`37e0883`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/37e088311040df7a02bdc2474b18e6ba40c46829), the local Java suite passed 1,731 tests with zero skips. JaCoCo covered 6,249 of 6,252 lines, 2,241 of 2,248 branches and 2,711 of 2,718 units of cyclomatic complexity. PIT strictly killed 3,202 of 3,243 mutants (98.74%). Of the remaining 41, 37 survived, three timed out and one had no coverage. The desktop unit suite passed all 39 tests.

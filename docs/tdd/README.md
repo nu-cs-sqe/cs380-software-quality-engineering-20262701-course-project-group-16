@@ -1,5 +1,7 @@
 # Test-first and behavior evidence
 
+Record each increment by observable behavior. For RED, identify the test, its expected outcome and the failure observed before implementation. For GREEN, identify the implementation change and the passing result. Link the commit pair or dated run. If a refactor followed, describe it and the check that stayed green. Record tests added after implementation as regressions.
+
 ## Test-first changes preserved in Git
 
 Each RED commit below precedes its GREEN descendant in this repository. The linked BVA or checkpoint record supplies the original observed test results. Some RED commits include a compilable scaffold. A commit pair demonstrates the recorded increment, while later refactors retain the regression cases.
@@ -15,7 +17,7 @@ Each RED commit below precedes its GREEN descendant in this repository. The link
 | Five-card ranking and kickers | [`935e12b`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/935e12b9e8bc05931d460362dd7aa50822ffb931) | [`8291f17`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/8291f1700d1996863b786d99c7f20984874c82c1) | 34 of 37 ranking cases failed initially. Three ties already passed. [Evaluator](../bva/PokerHandEvaluator.md) |
 | Showdown comparison | [`29442e4`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/29442e4e009276134e42287e70eef45621878875) | [`0d5172e`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/0d5172e9edc75a662fd744f81baa99853a49c74a) | 21 cases failed on the comparison scaffold, then passed. [Showdown](../bva/ShowdownResolver.md) |
 
-The [checkpoint archive](../weekly-report/checkpoint-history.md) also preserves test-first records for the retired Swing client. Its setup, localization and GUI numbers describe those historical implementations.
+The [Week 6 checkpoints](../weekly-reports.md#week-6) also preserves test-first records for the retired Swing client. Its setup, localization and GUI numbers describe those historical implementations.
 
 ## Recorded local RED and GREEN runs
 
@@ -23,7 +25,7 @@ These rows use contemporaneous project records. The reported counts belong to ea
 
 | Behavior | Observed RED | Observed GREEN and evidence |
 | --- | --- | --- |
-| Played-session orchestration | 28 of 29 failed against the unimplemented APIs. The existing initializer contract already passed. | The same selection plus earlier session tests passed 49 cases. [Week 6 test-run record](week6-session.md) |
+| Played-session orchestration | 28 of 29 failed against the unimplemented APIs. The existing initializer contract already passed. | The same selection plus earlier session tests passed 49 cases. [Week 6 test-run record](#played-session-run-of-november-5) |
 | Accepted actions to player statistics | 25 of 28 failed before the adapter connection. Three zero-rate cases already passed. | All 28 passed after the connection. [Hand statistics](../bva/HandStatistics.md) |
 | Full betting | All 45 engine boundary cases and both application scenarios initially failed. | The documented increment passed after implementation. [Full betting](../bva/FullBetting.md) |
 | Short all-ins and reopening | 13 of 18 engine cases and both application scenarios failed. | The same cases passed after implementation. A separate observed short-opening regression checked a 20-chip blind against an old 40-chip increment. [Short all-in cases](../bva/ShortAllInBetting.md) |
@@ -34,6 +36,22 @@ These rows use contemporaneous project records. The reported counts belong to ea
 | Localized match statistics, December 10, 2026 | From `desktop/`, `node --test --test-name-pattern='match statistics' test/locales.test.mjs` produced two failures. Observed `1000` instead of `1,000` and `12.3` instead of `12.3 个百分点`. | The same two tests passed after the formatter change. The full `npm test` run passed 39/39 and the Vite build succeeded. [Renderer tests](../../desktop/test/locales.test.mjs) · [Formatter](../../desktop/src/table-copy.mjs) |
 | Departure after a raise, December 10, 2026 | Two new [engine tests](../../src/test/java/domain/model/DepartureBettingTest.java) failed. The matched caller could not advance, and the small blind owed 90 after the raiser left a live 20-chip all-in. | Both passed after round progression and state validation shared the live wager target. The matched caller can advance and the small blind owes 10. The focused suite passed 206/206. |
 | Next-hand authorization, December 10, 2026 | One new [desktop bridge test](../../src/test/java/desktop/DesktopBridgeIntegrationTest.java) failed three assertions. With only a departed account signed in, the UI offered the next hand, omitted its sign-in prompt and the engine accepted the command. | The same test passed after both the snapshot and command checked for a remaining signed-in player. Rejected commands preserve the hand ID and a remaining player can sign in to resume. Three adjacent and regression cases passed together. |
+
+### Played-session run of November 5
+
+The Week 6 run began with 897 passing tests while integrating `main` at `11a4e00` into `feature/basic-betting` at `b03784c`. The team recorded RED and GREEN locally. The [session boundaries](../bva/SessionBetting.md) and [Swing screen boundaries](../bva/PlayedGamePanel.md) were written before implementation.
+
+| Behavior and test scope | Observed RED | Observed GREEN |
+| --- | --- | --- |
+| Played-session actions and real-game integration. Gradle selection: `test --tests application.SessionBettingTest --tests integration.PlayedHandIntegrationTest`. | 28 of 29 cases failed against the unimplemented session APIs. The existing initializer rejection already passed. | The 29 cases and 20 existing setup/privacy cases passed after implementing the session actions. |
+| English and Chinese action controls in the historical Swing client. Gradle selection: `test --tests ui.PlayedGamePanelTest`. | All 10 cases failed before the controls were implemented. | The same 10 cases passed with the controls in place. |
+| Visible player status after all-in and result transitions. | Four cases failed on missing labels. | All four passed with translated status labels. |
+
+The winner and tie scenarios used real game components with controlled legal deals. A separate case injected one evaluator failure and retried with the real evaluator. [Session tests](../../src/test/java/application/SessionBettingTest.java) · [Played-hand integration tests](../../src/test/java/integration/PlayedHandIntegrationTest.java) · [Historical Swing tests](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/1a49e3493dd207184c44052dcac61e8204cdeefd/src/test/java/ui/PlayedGamePanelTest.java)
+
+**Refactor and verification.** The first combined build ran 936 tests. Three older setup assertions still expected a 30-chip pot and the first bot to act. After automatic bot turns, the pot was 90 chips and the human acted next. Static analysis also identified an immutable status copy and a stable exception reference in the UI test helper. Evaluator retry and zero-cost CALL checks brought the passing count to 938. An initial PIT run killed 217 of 228 mutants and exposed gaps for the preflop bet and a human handoff with zero bot actions.
+
+After removing a redundant actor guard and adding those assertions, `clean build --continue` passed 939 tests with clean Checkstyle and SpotBugs results. The 42 additional cases comprised 30 session, two played-hand integration and 10 Swing cases. The final PIT run killed 219 of 227 mutants, including all 43 session and 18 view mutants. Eight survived, with zero uncovered mutants, errors or timeouts. Gradle 9.7.1 ran on Java 25 with the Java 11 compilation and test toolchain.
 
 ## Observable behavior scenarios
 
