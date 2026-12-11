@@ -2,7 +2,7 @@
 
 [Week 5](#week-5) · [Week 6](#week-6) · [Week 7](#week-7) · [Week 8](#week-8) · [Week 9](#week-9) · [Week 10](#week-10) · [Week 11](#week-11)
 
-The reports cover October 26 through December 13, 2026. Dates within each week identify when work was completed or measured. Earlier checkpoints retain the results and task status recorded at the time.
+The reports cover October 26 through December 11, 2026. Dates within each week identify when work was completed or measured. Earlier checkpoints retain the results and task status recorded at the time.
 
 The [full Weeks 5–8 report](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/weekly-reports.md) and the [December 10 restoration](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/53f7513fcef3f4accff1f0b7c512c84b2e18e1de/docs/weekly-reports.md) preserve earlier revisions.
 
@@ -317,7 +317,7 @@ and combined-source results (970) describe different checkpoints.
 - [x] **Kevin:** Real pot/refund settlement, completed match statistics, fixed-seat continuation/elimination and bilingual statistics display.
 - [ ] **Together:** Carry full betting, reopening, postflop calls, profiles and adaptive bots into [Week 7 issue #20](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/20): Kevin K01–K06; Estella E01–E06.
 - [x] **Kevin:** Split GamePanel construction into header/sidebar/private/action/table/footer helpers.
-- [ ] **Together:** Keep later changes small and cohesive; BettingEngine.advanceStreet remains a possible focused refactor. Follow [method-design guidance](design/README.md#method-design).
+- [ ] **Together:** Keep later changes small and cohesive; BettingEngine.advanceStreet remains a possible focused refactor. Follow [method-design guidance](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/design/README.md#method-design).
 - [ ] **Together:** Walk through native desktop focus-loss privacy and cross-platform fonts/layout.
 - [x] **Kevin:** Complete [game rules](requirements/game-rules.md) for the Week 6 scope: 10/20 blinds, random first button, fixed seats and whole-game stop. Week 7 K04 must replace the current individual-leaving prohibition with the requested quit-as-fold lifecycle; profiles remain pending E01/E02.
 - [ ] **Together:** Confirm board assignees/status/PR links and record meeting evidence.
@@ -861,7 +861,7 @@ still needs Kevin's K04 revision and implementation.
 | Status | Owner | Task and acceptance criteria | Evidence / branch / PR |
 | --- | --- | --- | --- |
 | Separate committed branch; review/merge pending | Estella | E01/E02: local profiles, lifetime persistence and desktop account integration | `feature/player-profiles`, latest local commit `e0d6015`; detailed checkpoints in issue #20. Profile sources remain on their separate branch. |
-| Committed/pushed; review/CI/merge pending | Estella | E03: legitimate-information Monte Carlo equity, multiway fractional ties, public side-pot eligibility, bounded/cancellable calculation | `feature/monte-carlo-equity`, commit `2ce09a0`, based on main `c71e9d6`; 51 new cases, full suite 1,084 passing; [BVA](bva/MonteCarloEquityEstimator.md), [design](design/README.md#standalone-equity-e03), [quality](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#e03-standalone-equity--november-10-2026). |
+| Committed/pushed; review/CI/merge pending | Estella | E03: legitimate-information Monte Carlo equity, multiway fractional ties, public side-pot eligibility, bounded/cancellable calculation | `feature/monte-carlo-equity`, commit `2ce09a0`, based on main `c71e9d6`; 51 new cases, full suite 1,084 passing; [BVA](bva/MonteCarloEquityEstimator.md), [design](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/design/README.md#standalone-equity-e03), [quality](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#e03-standalone-equity--november-10-2026). |
 | Committed/pushed; local integration awaiting review/commit | Estella | E04: smoothed public-decision opponent learning and contextual uncertainty | `feature/opponent-learning`, commit `54de9ad`, based on E03 `2ce09a0`; 49 new cases, 1,133 total tests pass, 138/138 learning and 20/20 StatsContext mutants killed; [BVA](bva/OpponentModel.md), [quality](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#e04-opponent-learning--november-10-2026). |
 | Committed/pushed; review/CI/merge pending | Estella | E05: varied legal decisions using equity, odds, position, stacks and beliefs | `feature/bot-policy`, user commits `4e421c6` / `36f9a49`; 1,257 tests, 172/172 new-class mutants killed; detailed E05 checkpoint below. |
 | Verified locally; commit/review/CI/merge pending | Estella | E06: live accepted learning, public call scenarios, off-EDT execution, cancellation and stale-decision rejection | `feature/bot-integration`, based on committed E05 `36f9a49`; detailed checkpoint below. |
@@ -990,7 +990,7 @@ Final local `build pitest`: **1,194 tests pass**, clean Checkstyle/SpotBugs and
 **1,223/1,237 mutants killed (98.87%)**, retaining Kevin's same 14 survivors and
 zero uncovered/error/timeout mutants. The 46-parent scope covers 1,915/1,916
 lines and 1,161/1,162 branches; the one enum-default path and survivor acceptance
-remain explicit limitations. See [quality results](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#instructor-cleanup-and-local-integration--november-15-2026).
+remain explicit limitations. See [quality results](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#instructor-cleanup-and-local-integration--november-15-2026-historical).
 This final pass retires 80 obsolete programmer-null invocations from the earlier
 1,274-test checkpoint; meaningful game/lifecycle boundaries remain. A redundant
 participant check found by mutation testing was consolidated; no new survivor or
@@ -1343,7 +1343,7 @@ W8-I02 passed locally. Review and GitHub acceptance are tracked under W8-I03.
 
 <a id="week-11"></a>
 
-## Week 11 · December 7–13, 2026
+## Week 11 · December 7–11, 2026
 
 ### December 10 test audit on main
 
@@ -1442,3 +1442,5 @@ equivalent behavior. The CI workflow retains the XML and HTML reports.
 The team integrated the funded-table and Electron changes in [PR #45](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/45). Kevin then updated 20 Java test files on top of that version in [PR #46](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/46). The regression cases exercise funding headroom, seat identity and poker-hand ranking, among other behaviors. The coverage commit contains tests for existing behavior.
 
 At [`37e0883`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/37e088311040df7a02bdc2474b18e6ba40c46829), the local Java suite passed 1,731 tests with zero skips. JaCoCo covered 6,249 of 6,252 lines, 2,241 of 2,248 branches and 2,711 of 2,718 units of cyclomatic complexity. PIT strictly killed 3,202 of 3,243 mutants (98.74%). Of the remaining 41, 37 survived, three timed out and one had no coverage. The desktop unit suite passed all 39 tests.
+
+All six CI jobs passed for the coverage change. The [push run](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/48735943322) and [pull request run](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/48736348879) each passed the Java build and analysis, React tests and build, and Electron window tests. On December 11 the [project board](https://github.com/orgs/nu-cs-sqe/projects/128/views/1) showed all nine tracked items as Done.
