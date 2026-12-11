@@ -204,21 +204,22 @@ class SessionBotIntegrationTest {
 
     @Test
     void sb09RejectsHandAndActorMismatchEvenAtTheSameRevision() {
-        SetupSession session = BotFixtures.started(1);
+        GameState opening = dealtHand(BotFixtures.initializer(), Set.of(0));
+        SetupSession session = FundedTableFixture.at(opening);
         BotTurn current = session.getBotTurn(1).orElseThrow();
-        GameState other = dealtHand(BotFixtures.initializer(), Set.of(0));
-        BotTurn wrongHand = copyTurn(current, other.viewFor(other.getPlayers().get(3).getId()));
-        assertFalse(session.isCurrentBotTurn(wrongHand));
-        GameState same = new GameState(
-                new HandContext(other.getConfig(), current.getView().getHandId(),
-                        other.getPositions()),
-                other.getPlayerStates(),
-                new BoardState(other.getCommunityCards(), other.getRemainingDeck()),
-                new RoundState(other.getPhase(), other.getCurrentActorId(),
-                        other.getBettingProgress()),
-                new BettingHistory());
-        assertFalse(session.isCurrentBotTurn(copyTurn(current,
-                same.viewFor(same.getPlayers().get(4).getId()))));
+        String actor = current.getView().getViewerId();
+        GameState nextHand = new GameState(
+                new HandContext(opening.getConfig(), opening.getHandId() + "-next",
+                        opening.getPositions()),
+                opening.getPlayerStates(),
+                new BoardState(opening.getCommunityCards(), opening.getRemainingDeck()),
+                new RoundState(opening.getPhase(), opening.getCurrentActorId(),
+                        opening.getBettingProgress()),
+                opening.getBettingHistory());
+        assertFalse(session.isCurrentBotTurn(copyTurn(current, nextHand.viewFor(actor))));
+        String otherPlayer = opening.getPlayers().get(4).getId();
+        assertNotEquals(actor, otherPlayer);
+        assertFalse(session.isCurrentBotTurn(copyTurn(current, opening.viewFor(otherPlayer))));
         assertTrue(session.isCurrentBotTurn(current));
         assertTrue(session.getAcceptedActions().isEmpty());
     }

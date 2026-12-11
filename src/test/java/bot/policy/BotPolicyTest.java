@@ -15,6 +15,20 @@ class BotPolicyTest {
 
     @Tag("unit")
     @Test
+    void zeroEquityStillFoldsWhenTheCallCostsLittleComparedWithThePot() {
+        PolicyFixtures.Fixture table = PolicyFixtures.table().street(GamePhase.FLOP);
+        Arrays.fill(table.hand, 200);
+        Arrays.fill(table.stacks, 800);
+        table.round[2] = 20;
+        table.hand[2] += 20;
+        table.stacks[2] -= 20;
+        table.options = PolicyLegalFixtures.wager(20, ActionType.RAISE, 20, 20, 800);
+
+        assertEquals(Map.of(ActionType.FOLD, 1.0), probabilities(table, 0));
+    }
+
+    @Tag("unit")
+    @Test
     void bp01NeverPaysWithZeroEquityOrFoldsAFreeCheck() {
         assertEquals(Map.of(ActionType.FOLD, 1.0), probabilities(PolicyFixtures.table(), 0));
         assertEquals(Map.of(ActionType.FOLD, 1.0), probabilities(PolicyFixtures.table(), 0.01));

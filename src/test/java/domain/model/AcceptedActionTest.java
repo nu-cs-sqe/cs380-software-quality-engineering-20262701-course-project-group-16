@@ -31,6 +31,15 @@ class AcceptedActionTest {
 
     @Tag("unit")
     @Test
+    void checkingInsteadOfTakingAFlopBetOpportunityIsNotAContinuationBet() {
+        AcceptedAction checked = event("hand", "player", BettingStreet.FLOP,
+                ResolvedActionType.CHECK, 0, 0, false, StatsContext.flopCBetOpportunity());
+
+        assertFalse(checked.isFlopContinuationBet());
+    }
+
+    @Tag("unit")
+    @Test
     void AA_01() {
         AcceptedAction acceptedAction = event("h", "p", BettingStreet.PREFLOP,
                 ResolvedActionType.CALL, 10, 20,

@@ -12,6 +12,20 @@ import static org.junit.jupiter.api.Assertions.*;
 @Tag("unit")
 class BotControllerTest {
     @Test
+    void aPausedIdleTableIgnoresContinueUntilResumed() {
+        Harness harness = new Harness();
+        harness.controller.pause();
+        int notices = harness.changed;
+
+        harness.controller.continuePlay();
+
+        assertEquals(notices, harness.changed);
+        assertTrue(harness.scheduler.jobs.isEmpty());
+        harness.controller.resume();
+        assertEquals(1, harness.scheduler.jobs.size());
+    }
+
+    @Test
     void pauseKeepsAnActiveTurnAndResumeStartsItsSuccessorOnce() {
         Harness harness = new Harness();
         harness.session.next = Optional.of(turn());

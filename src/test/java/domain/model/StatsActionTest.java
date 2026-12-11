@@ -26,6 +26,7 @@ class StatsActionTest {
                 Arguments.of("SA-I04", BettingStreet.PREFLOP, ResolvedActionType.CALL,
                         Long.MIN_VALUE),
                 Arguments.of("SA-I05", BettingStreet.PREFLOP, ResolvedActionType.CALL, -1L),
+                Arguments.of("SA-I05-CHECK", BettingStreet.PREFLOP, ResolvedActionType.CHECK, -1L),
                 Arguments.of("SA-I06", BettingStreet.PREFLOP, ResolvedActionType.CHECK, 1L),
                 Arguments.of("SA-I07", BettingStreet.PREFLOP, ResolvedActionType.FOLD, 1L),
                 Arguments.of("SA-I08", BettingStreet.PREFLOP, ResolvedActionType.CALL, 0L),

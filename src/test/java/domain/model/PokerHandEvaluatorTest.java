@@ -13,6 +13,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class PokerHandEvaluatorTest {
     private final HandEvaluator evaluator = new PokerHandEvaluator();
 
+    @ParameterizedTest
+    @CsvSource({"ACE, STRAIGHT", "KING, HIGH_CARD", "SIX, STRAIGHT"})
+    void twoThroughFiveNeedAnAceOrSixToMakeAStraight(Rank fifth, String category) {
+        List<Card> cards = List.of(new Card(Rank.TWO, Suit.CLUBS),
+                new Card(Rank.THREE, Suit.DIAMONDS), new Card(Rank.FOUR, Suit.HEARTS),
+                new Card(Rank.FIVE, Suit.SPADES), new Card(fifth, Suit.CLUBS));
+
+        assertEquals(category, new PokerHandEvaluator().category(cards));
+    }
+
     @Test
     void categoryRequiresFiveToSevenDistinctCards() {
         PokerHandEvaluator ranker = new PokerHandEvaluator();

@@ -22,6 +22,17 @@ import static org.junit.jupiter.api.Assertions.*;
 @Tag("integration")
 class AccountTableIntegrationTest {
     @Test
+    void bindingRejectsAnOpeningThatOmitsAnAuthenticatedHuman()
+            throws IOException, GeneralSecurityException {
+        Fixture fixture = new Fixture(1000, 1000);
+        AuthenticatedSeats selected = new AuthenticatedSeats(fixture.profiles,
+                Map.of(0, fixture.accounts.get(0), 1, fixture.accounts.get(1)));
+        GameState opening = FundedTableFixture.dealtHand(BotFixtures.initializer(), Set.of(0));
+
+        assertThrows(IllegalArgumentException.class, () -> selected.bind(opening));
+    }
+
+    @Test
     void buyInsUseAccountTotalsAndSettledChangesAreSavedExactlyOnce()
             throws IOException, GeneralSecurityException {
         Fixture fixture = new Fixture(2000, 500);
@@ -260,7 +271,9 @@ class AccountTableIntegrationTest {
         session.revealCards();
         assertFalse(session.getView().orElseThrow().getHoleCards().isEmpty());
         session.endTable();
-        session.applyRecoveredBalance(broke, 900);
+        long closingBalance = session.getTableFunds().get(broke).getBalance();
+        session.applyRecoveredBalance(broke, closingBalance + 400);
+        assertEquals(closingBalance, session.getTableFunds().get(broke).getBalance());
         assertTrue(session.getView().orElseThrow().getHoleCards().isEmpty());
         assertThrows(IllegalStateException.class, session::refreshTableBalances);
         assertEquals(0, session.getTableFunds().get(broke).getTableChips());

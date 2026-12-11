@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FundingCapacityTest {
@@ -69,6 +71,22 @@ class FundingCapacityTest {
         FundingCapacity capacity = table.capacity(players);
         assertFalse(capacity.acceptsRoster());
         assertEquals(0, capacity.maximumAddition("p1"));
+    }
+
+    @Tag("integration")
+    @ParameterizedTest
+    @CsvSource({"-1,0", "0,0", "1,1"})
+    void anotherAccountsWinningsLimitBoundsTheNextDeposit(long headroom, long expected) {
+        List<Player> players = new ArrayList<>(roster(1000));
+        players.set(1, new Player("p1", 1, PlayerType.HUMAN, 1000));
+        long total = TableRoster.totalChips(players).orElseThrow();
+        long replacements = (GameConfig.SEAT_COUNT - 1) * BuyInLimits.DEFAULT;
+        long firstOutside = Long.MAX_VALUE - total - replacements - headroom;
+        Map<String, Long> balances = Map.of("first", firstOutside + 1000, "second", 10000L);
+        TableBalances table = new TableBalances(Map.of("p0", "first", "p1", "second"),
+                balances, Map.of());
+
+        assertEquals(expected, table.capacity(players).maximumAddition("p1"));
     }
 
     private static List<Player> roster(long firstStack) {
