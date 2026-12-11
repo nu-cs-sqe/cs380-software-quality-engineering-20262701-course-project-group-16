@@ -64,6 +64,9 @@ class GameViewTest {
         GameView revealed = state.viewFor("p4", true);
 
         assertEquals("p4", hidden.getViewerId());
+        assertTrue(hidden.getViewer().getHoleCards().isEmpty());
+        assertEquals(state.getPlayerStates().get(4).getHoleCards(),
+                revealed.getViewer().getHoleCards());
         assertEquals(2, revealed.getPlayers().get(4).getHoleCards().size());
         assertTrue(hidden.getPlayers().stream().allMatch(seat -> seat.getHoleCards().isEmpty()));
     }

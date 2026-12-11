@@ -66,9 +66,6 @@ final class DesktopSnapshot {
 
     private boolean needsFunding(Player player, Map<String, TableFunds> funds) {
         String accountId = bindings.get(player.getId());
-        if (!funds.containsKey(accountId)) {
-            return false;
-        }
         TableFunds account = funds.get(accountId);
         return account.needsTopUp() || account.needsRecovery();
     }
@@ -188,7 +185,6 @@ final class DesktopSnapshot {
         BigInteger potAfterCall = BigInteger.valueOf(Math.addExact(view.getPot(), call));
         BigInteger allIn = BigInteger.valueOf(limits.getMaximumTarget());
         List<Map<String, Object>> choices = new ArrayList<>();
-        long previous = 0;
         for (int index = 0; index < POT_PRESETS.size(); index++) {
             int quarters = index + HALF_POT_QUARTERS;
             BigInteger suggested = potFractionTarget(calledTarget, potAfterCall, quarters);
@@ -196,10 +192,9 @@ final class DesktopSnapshot {
                 continue;
             }
             long target = suggested.longValueExact();
-            if (target != previous && limits.allows(target)) {
+            if (limits.allows(target)) {
                 String label = POT_PRESETS.get(index);
                 choices.add(preset(label, target));
-                previous = target;
             }
         }
         choices.add(preset("ALL_IN", limits.getMaximumTarget()));

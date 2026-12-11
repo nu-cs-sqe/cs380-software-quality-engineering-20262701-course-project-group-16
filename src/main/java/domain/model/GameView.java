@@ -7,7 +7,7 @@ import java.util.Set;
 
 /** Player-specific read model; holds neither the internal GameState nor the remaining deck. */
 public final class GameView {
-    private final String viewerId;
+    private final PlayerView viewer;
     private final HandContext hand;
     private final RoundState round;
     private final List<PlayerView> players;
@@ -15,7 +15,7 @@ public final class GameView {
     private final long pot;
 
     GameView(GameState state, PlayerView owner) {
-        viewerId = owner.getId();
+        viewer = owner;
         hand = state.handContext();
         round = state.currentRound();
         this.players = projectPlayers(state.getPlayerStates(), owner);
@@ -27,13 +27,14 @@ public final class GameView {
         List<PlayerView> projected = new ArrayList<>();
         for (PlayerState seat : seats) {
             String playerId = seat.getPlayerId();
-            PlayerView visible = playerId.equals(viewerId) ? owner : new PlayerView(seat);
+            PlayerView visible = playerId.equals(owner.getId()) ? owner : new PlayerView(seat);
             projected.add(visible);
         }
         return List.copyOf(projected);
     }
 
-    public String getViewerId() { return viewerId; }
+    public String getViewerId() { return viewer.getId(); }
+    public PlayerView getViewer() { return viewer; }
     public GameConfig getConfig() { return hand.config(); }
     public String getHandId() { return hand.handId(); }
     public GamePhase getPhase() { return round.phase(); }
