@@ -64,7 +64,7 @@ tasks.named<JavaExec>("run") {
     standardInput = System.`in`
 }
 
-// Keep coverage and mutation reports on the same Java scope.
+// Cyclomatic coverage uses the course inventory. PIT also measures views, enums and the launcher.
 val measuredClasses = listOf(
     "domain.model.Card",
     "domain.model.PlayerProfile",
@@ -259,8 +259,9 @@ tasks.withType<SpotBugsTask>().configureEach {
 pitest {
     pitestVersion.set("1.22.1")
     junit5PluginVersion.set("1.2.3")
-    targetClasses.set(measuredClasses.flatMap { listOf(it, "$it\$*") }.toSet())
-    excludedClasses.set(setOf("domain.model.ShowdownResult\$Status"))
+    targetClasses.set(setOf(
+        "application.*", "bot.*", "desktop.*", "domain.*", "persistence.*", "security.*"
+    ))
     targetTests.set(setOf(
         "domain.model.*Test", "application.*Test", "integration.*Test",
         "persistence.*Test", "security.*Test", "desktop.*Test",
