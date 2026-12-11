@@ -84,14 +84,18 @@ final class SqliteRecoveryLedger {
             query.setString(1, profileId);
             try (ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
-                    Instant time = Instant.parse(
-                            SqliteProfileRepository.requiredText(rows, "claimed_at"));
-                    long reward = rows.getLong("reward");
-                    long balance = rows.getLong("balance");
-                    entries.add(new ChipHistoryEntry(time, reward, balance));
+                    entries.add(readEntry(rows));
                 }
             }
         }
         return entries;
+    }
+
+    private ChipHistoryEntry readEntry(ResultSet row) throws SQLException {
+        String timestamp = SqliteProfileRepository.requiredText(row, "claimed_at");
+        Instant claimedAt = Instant.parse(timestamp);
+        long reward = row.getLong("reward");
+        long balanceAfterReward = row.getLong("balance");
+        return new ChipHistoryEntry(claimedAt, reward, balanceAfterReward);
     }
 }

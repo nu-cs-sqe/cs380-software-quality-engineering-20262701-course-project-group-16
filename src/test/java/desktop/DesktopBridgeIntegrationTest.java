@@ -196,8 +196,9 @@ class DesktopBridgeIntegrationTest {
     void defaultRiverTablesLiveHandsAndPaysOnlyOnce() {
         List<Map<String, String>> seats = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
-            seats.add(Map.of("accountId", register("River " + seat).get("accountId").getAsString(),
-                    "buyIn", "400"));
+            JsonObject registered = register("River " + seat);
+            String accountId = registered.get("accountId").getAsString();
+            seats.add(Map.of("accountId", accountId, "buyIn", "400"));
         }
         JsonObject game = ok("start", "seats", seats);
         String folder = actor(game).get("playerId").getAsString();
@@ -925,8 +926,11 @@ class DesktopBridgeIntegrationTest {
         Map<String, Integer> correct = Map.of("blinds", 1, "fold", 2, "private", 0, "board", 1,
                 "allIn", 2, "refund", 0, "sidePot", 1, "tie", 2, "quit", 0, "topUp", 1);
         List<Integer> answers = new ArrayList<>();
-        quiz.getAsJsonArray("questions").forEach(item -> answers.add(
-                correct.get(item.getAsJsonObject().get("id").getAsString())));
+        for (JsonElement item : quiz.getAsJsonArray("questions")) {
+            String questionId = item.getAsJsonObject().get("id").getAsString();
+            Integer answer = correct.get(questionId);
+            answers.add(answer);
+        }
         return answers;
     }
 

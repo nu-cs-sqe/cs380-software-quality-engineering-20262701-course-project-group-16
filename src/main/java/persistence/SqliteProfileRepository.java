@@ -170,7 +170,9 @@ public final class SqliteProfileRepository
 
     private void applyHand(Connection connection, HandCompletion hand)
             throws SQLException, IOException {
-        if (!new SqliteChipLedger(connection).recordHand(hand, clock.instant())) {
+        SqliteChipLedger ledger = new SqliteChipLedger(connection);
+        boolean firstPayment = ledger.recordHand(hand, clock.instant());
+        if (!firstPayment) {
             return;
         }
         for (Map.Entry<String, HandCompletion.AccountChange> entry
@@ -193,8 +195,10 @@ public final class SqliteProfileRepository
 
     private StoredProfile combineHand(StoredProfile before,
             HandCompletion.AccountChange result) {
-        CompletedStatistics stats = before.getStatistics().addHand(result.getStatistics());
-        if (stats == before.getStatistics()) {
+        CompletedStatistics previous = before.getStatistics();
+        CompletedStatistics hand = result.getStatistics();
+        CompletedStatistics stats = previous.addHand(hand);
+        if (stats == previous) {
             throw new IllegalArgumentException("The hand already appears in legacy statistics.");
         }
         return new StoredProfile(before.getProfile(), before.getPasswordHash(), stats,

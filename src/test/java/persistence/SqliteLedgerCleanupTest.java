@@ -4,6 +4,7 @@ import application.HandCompletion;
 import application.HandCompletionFixture;
 import domain.model.PlayStats;
 import java.io.IOException;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
@@ -118,27 +119,29 @@ class SqliteLedgerCleanupTest {
         }
 
         <T> T wrap(Class<T> type, T resource) {
-            return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
-                    (proxy, method, args) -> {
-                        String operation = type.getSimpleName() + "." + method.getName();
-                        if (List.of(INSERT, QUERY, READ, CLOSE_STATEMENT, CLOSE_ROW)
-                                .contains(operation)) {
-                            events.add(operation);
-                        }
-                        if (!method.getName().equals("close") && failures.containsKey(operation)) {
-                            throw failures.get(operation);
-                        }
-                        Object result;
-                        try {
-                            result = method.invoke(resource, args);
-                        } catch (InvocationTargetException failure) {
-                            throw failure.getCause();
-                        }
-                        if (failures.containsKey(operation)) {
-                            throw failures.get(operation);
-                        }
-                        return wrapResult(result);
-                    }));
+            InvocationHandler trace = (proxy, method, args) -> {
+                String operation = type.getSimpleName() + "." + method.getName();
+                if (List.of(INSERT, QUERY, READ, CLOSE_STATEMENT, CLOSE_ROW).contains(operation)) {
+                    events.add(operation);
+                }
+                if (!method.getName().equals("close") && failures.containsKey(operation)) {
+                    throw failures.get(operation);
+                }
+
+                Object result;
+                try {
+                    result = method.invoke(resource, args);
+                } catch (InvocationTargetException failure) {
+                    throw failure.getCause();
+                }
+                if (failures.containsKey(operation)) {
+                    throw failures.get(operation);
+                }
+                return wrapResult(result);
+            };
+            Object traced = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                    trace);
+            return type.cast(traced);
         }
 
         private Object wrapResult(Object result) {

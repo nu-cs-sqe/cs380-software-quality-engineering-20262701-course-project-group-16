@@ -74,8 +74,10 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
 
     private boolean validPassword(char[] password, int maximumLength) {
         int length = Character.codePointCount(password, 0, password.length);
-        return length >= MIN_PASSWORD_CODE_POINTS && length <= maximumLength
-                && StandardCharsets.UTF_8.newEncoder().canEncode(CharBuffer.wrap(password));
+        if (length < MIN_PASSWORD_CODE_POINTS || length > maximumLength) {
+            return false;
+        }
+        return StandardCharsets.UTF_8.newEncoder().canEncode(CharBuffer.wrap(password));
     }
 
     private byte[] derive(char[] password, byte[] salt) throws GeneralSecurityException {
@@ -89,7 +91,7 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
     }
 
     private static byte[] deriveWithJca(PBEKeySpec specification) throws GeneralSecurityException {
-        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(specification).getEncoded();
+        SecretKeyFactory pbkdf2 = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        return pbkdf2.generateSecret(specification).getEncoded();
     }
 }
