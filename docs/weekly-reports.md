@@ -604,7 +604,7 @@ Complete the agreed backend, with adaptive bot AI tracked as a separate backend 
 - [x] B02 — PR #19 records 1,033 passing tests. Its [CI run](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/42324270929) passed build, Checkstyle, SpotBugs and PIT. This is baseline evidence, not a new Week 7 run.
 - Current measurement covers 17 parent components; remaining betting/state classes are outside its denominator. Baseline PIT: 440/447 killed, seven documented survivors. These are not whole-backend or independent basis-path claims.
 
-Baseline: [PR #19](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/19). Documentation: [weekly report](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/main/docs/weekly-reports.md), [quality scope](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/main/docs/quality.md), [instructor review](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/main/docs/instructor-code-review.md).
+At the Week 6 baseline the team used [PR #19](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/19), the [weekly report](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/c71e9d651d4ee85ad4b72c3362252bda18f2b26d/docs/weekly-reports.md), the [quality scope](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/c71e9d651d4ee85ad4b72c3362252bda18f2b26d/docs/quality.md), and the [instructor review](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/c71e9d651d4ee85ad4b72c3362252bda18f2b26d/docs/instructor-code-review.md).
 
 ### Requirements to preserve
 
@@ -1447,8 +1447,10 @@ All six CI jobs passed for the coverage change. The [push run](https://github.co
 
 ### December 11 final local candidate
 
-The uncommitted candidate on `test/final-product-quality` used the merged
-PR #46 as its base. All 1,750 Java cases passed, including 829 unit and
+Estella verified the `test/final-product-quality` candidate based on PR #46.
+Its tested executable inputs later matched commit
+[`154769b`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/154769b2ed246dd28f327f5efbb92cfe29a78d8d).
+All 1,750 Java cases passed, including 829 unit and
 921 integration cases in separate runs. All three Checkstyle and both
 SpotBugs reports had zero findings. The raw JaCoCo report covered 6,239/6,239
 lines, 2,231/2,234 branch outcomes and 2,707/2,710 complexity counters.
@@ -1466,3 +1468,22 @@ Full PIT generated 3,274 mutants in 132 production classes and killed 3,255
 (99.42% raw). All 19 survivors matched the previously reviewed equivalent
 mutations. There were zero non-equivalent survivors, uncovered mutants,
 timeouts or run errors. The course-adjusted result is 3,255/3,255 (100%).
+
+| Contributor | Final work and evidence |
+| --- | --- |
+| Kevin | Domain and application decomposition and single-deal architecture in [PR #43](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/43), the original follow-up in [PR #44](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/44), and coverage regression tests in [PR #46](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/46). PR #44 closed after the integration in PR #45. |
+| Estella | Integrated the funded-table changes and native showdown regression in [PR #45](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/45). The merged Java changes clarify betting, payout, bot-policy and application calculations. [Integration commit](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/ede9efe1ac6525b8f6f785f05b91aed9a44dd5a3) · [Domain and bot refinement](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/7c80b4da135e7352ddaf59d09cdb379e7838a6cd) · [Application and equity refinement](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/66b8d04c100e000587619bba83020d1f76161995) |
+| Estella | Completed the showdown and desktop ownership corrections, final boundary regressions, expanded PIT scope, and full local verification in [PR #49](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/49). |
+
+The nine issues tracked in the recorded December 11 board view are all closed
+in GitHub Issues. The recorded board view showed them as Done. A fresh board
+read requires project access, so the current board columns still need team
+confirmation. [Team board](https://github.com/orgs/nu-cs-sqe/projects/128/views/1) ·
+[Repository issues](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues?q=is%3Aissue)
+
+PR #49 merged on December 11 at
+[`47a262d`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/47a262d9d3425968d6316c97d004110a31126e4a).
+Its tree matches the locally verified implementation. The remote checks,
+both contributors' final manual review, and instructor acceptance of the
+documented coverage adjustment are tracked independently of the local results.
+[Remote CI and review status](quality.md#remote-ci-and-review-status)

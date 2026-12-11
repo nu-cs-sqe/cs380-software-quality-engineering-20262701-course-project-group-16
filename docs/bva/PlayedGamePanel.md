@@ -1,5 +1,9 @@
 # Played Swing flow: BVA and integration acceptance cases
 
+> Historical record. Swing play, handoff and bot-widget behavior belonged to the retired implementation.
+> [Archived executable examples](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/371ec66d47e58d6f5dfbea4f5b6ba60430e418e4/src/test/java/ui/PlayedGamePanelTest.java).
+> Current coverage is in [Desktop controller tests](../../src/test/java/desktop/DesktopBridgeIntegrationTest.java) and [native walkthroughs](../../desktop/e2e/room.test.mjs).
+
 > Historical test evidence for the retired implementation. See the [current test index](README.md).
 
 GamePanel is a view under the rubric exemption. These headless EDT cases still

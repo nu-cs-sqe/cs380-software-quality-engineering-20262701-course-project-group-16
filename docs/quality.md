@@ -15,18 +15,33 @@ against the prepared engine and renderer to exercise real desktop windows.
 
 ## Grading rubric evidence
 
+### Product quality
+
 | Criterion | Evidence and remaining limits |
 | --- | --- |
+| Early coverage and mutation analysis | The November 3 quality configuration introduced scoped JaCoCo and PIT in Week 6. The weekly report preserves the early measurements and their original scope. [Configuration commit](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/7e65692f8acb8ab3d6007b5b6415850a713944ba) · [Week 6](weekly-reports.md#week-6) |
+| Cyclomatic complexity | The final local run covers 2,707/2,710 raw counters and 2,707/2,707 handwritten counters in the required scope. The three generated SQLite paths remain visible in the raw figures. Instructor acceptance of this documented adjustment has not been confirmed. [Final counters](#december-11-comprehensive-candidate-verification) · [Bytecode analysis](#sqlite-coverage-and-java-11-resource-cleanup) |
+| Non-equivalent mutants | The final local XML records 3,255/3,274 ordinary kills. Nineteen individually explained equivalents give 3,255/3,255 adjusted, with zero unresolved records. [Full-project mutation result](#full-project-mutation-result) |
 | Boundary value analysis | The [BVA index](bva/README.md) maps all 114 top-level Java classes and 10 interfaces to exercised boundaries or to its implementation. [Component cases](bva/component-boundaries.md) also cover desktop behavior. Index coverage counts types, while each row identifies what its assertions actually exercise. |
 | All tests pass | The [December 11 candidate verification](#december-11-comprehensive-candidate-verification) records local results. For coverage commit `37e0883`, all six jobs passed across the push and pull request runs. See the [weekly results](weekly-reports.md#december-11-coverage-verification) for that earlier CI evidence. |
 | TDD and BDD | The [chronology](tdd/README.md) links historical RED and GREEN commits, observed local failures, and executable Given/When/Then scenarios. Earlier test-first ordering and stakeholder approval are only established where a dated record exists. |
 | Test quality | Unit cases isolate the decision being asserted. Database, engine, process and window collaborations have named integration boundaries. See [test scope](#test-scope) and the coverage and mutation counts in the weekly results. |
 | Required features | [Game rules](requirements/game-rules.md) and [player statistics](requirements/player-statistics.md) define acceptance. [Funded lifecycle](../src/test/java/application/FundedLifecycleIntegrationTest.java) checks settlement and continuation. [Desktop bridge tests](../src/test/java/desktop/DesktopBridgeIntegrationTest.java) and [window scenarios](../desktop/e2e/room.test.mjs) cover accounts, recovery, privacy, play and replay. |
-| Project board and progress | The [weekly reports for Weeks 5–11](weekly-reports.md) retain dates, work and evidence. The signed-in [team board](https://github.com/orgs/nu-cs-sqe/projects/128) showed all nine tracked items as Done on December 11 (issues #1–5, #12, #20, #28 and #35). [Week 8](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/28) and [Week 9](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/35) issues closed later on December 10. |
-| CI and main protection | The [workflow](../.github/workflows/ci.yml) runs Java analysis, React and real Electron tests. On December 11 the GitHub branch API marked main protected. Its visible rules prevented deletion and non-fast-forward updates. The [setup issue](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/5) records the team’s request for required PR approval and CI. The effective rules listed deletion and non-fast-forward protection only. Required approval and required status checks remain unverified as enforced merge conditions. |
+| Integration on main features | The funded lifecycle exercises dealing through settlement and retry. The desktop account and recovery suite exercises authentication, privacy and persistence through the command boundary. [Funded lifecycle](../src/test/java/application/FundedLifecycleIntegrationTest.java) · [Desktop integration](../src/test/java/desktop/DesktopBridgeIntegrationTest.java) · [SQLite integration](../src/test/java/persistence/SqliteHandSettlementTest.java) |
 | Team coding standard | [Project conventions](../AGENTS.md), [Checkstyle](../config/checkstyle) and [SpotBugs exceptions](../config/spotbugs/exclude.xml) document the checks that run in the build. |
 | Internationalization | [Locale design](design/localization.md), the [locale tests](../desktop/test/locales.test.mjs) and the bilingual window scenarios cover text, formatting and player-facing actions. The match statistics tests exercise thousands grouping and percentage-point labels in both languages. |
-| Clean Code | [Instructor feedback](instructor-code-review.md) guides review of responsibilities, parameter meaning and conditional logic. The application refactor groups funding and showdown claims with their operations. The team recorded its review in [Week 11](weekly-reports.md#week-11). Final instructor sign-off is unverified. |
+| Clean Code | Instructor feedback guides responsibilities, parameter meaning and conditional logic. The application refactor groups funding and showdown claims with their operations. The Week 11 checkpoint records the development and review work. Final instructor sign-off is pending confirmation. [Instructor feedback](instructor-code-review.md) · [Week 11](weekly-reports.md#week-11) |
+
+### Process quality
+
+| Criterion | Evidence and remaining limits |
+| --- | --- |
+| Continuous integration | The Week 5 workflow was added on November 1 after the October 29 initial commit. The current workflow checks Java, the installed Java 11 engine, PIT, React and Electron. [First CI commit](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/de3345ef05032d4fd69f1172f4e4410c326d6913) · [Current workflow](../.github/workflows/ci.yml) |
+| Board usage and detailed tasks | The recorded December 11 board view showed nine tracked items Done. Issue descriptions cover acceptance criteria, assigned work and verification. The board's current status and the completeness of its past activity are distinct from issue closure. [Board](https://github.com/orgs/nu-cs-sqe/projects/128/views/1) · [Setup issue](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/1) · [Week 8 issue](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/28) · [Week 9 issue](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/35) |
+| Weekly planning and evaluation | Weeks 5–11 record plans where available, assigned work, checkpoints, progress assessments and unfinished items. [Weekly reports](weekly-reports.md) |
+| Contributions and review | Kevin's domain and application work, Estella's integration, and Kevin's coverage work are linked in the final weekly entry. The final PR still requires human review by both contributors. [Week 11](weekly-reports.md#week-11) · [Final PR #49](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/49) |
+| Instructor feedback and follow-up | The original comments remain in the repository. The later review records the changes and the verification following that feedback. [Instructor comments](instructor-code-review.md) · [Week 7 follow-up](weekly-reports.md#instructor-follow-up-and-integration--november-15) · [Review adjustments](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/24) |
+| Branch protection | GitHub reports `main` and `feedback` as protected. The setup issue requests required approval and CI. Enforcement of those two merge requirements remains unverified. [Setup issue](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/5) |
 
 ### Feature acceptance
 
@@ -425,10 +440,13 @@ decisions remain in the raw JaCoCo figures.
 
 ### December 11 comprehensive candidate verification
 
-The verification used the uncommitted `test/final-product-quality` candidate
-on `b0a5fbb1ab74cfed427b83bc67f8be0eb5c22d74`. A live read of remote
-`main` returned the same commit. Three findings in the launcher test were
-corrected during verification: the tests now declare their specific checked
+The December 11 local run verified the candidate later committed at
+[`154769b`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/154769b2ed246dd28f327f5efbb92cfe29a78d8d)
+on `test/final-product-quality`. PR #49 merged that tree into `main` at
+[`47a262d`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/47a262d9d3425968d6316c97d004110a31126e4a).
+The candidate and merge trees are identical and their executable inputs match
+the verified run byte for byte. Three findings in the launcher test were corrected
+during verification. The tests now declare their specific checked
 exceptions and observe completion of the owner's accepted task after caller
 interruption. Application code, test selection and measurement settings stayed
 the same throughout the run.
@@ -479,8 +497,10 @@ the freshly prepared inputs byte for byte.
 #### Full-project mutation result
 
 The full Gradle build and PIT task succeeded. PIT 1.22.1 applied `DEFAULTS`
-across all six production packages and generated mutants in 132 compiled
-classes, including nested types. The complete XML contains 3,274 distinct
+to `application`, `bot`, `desktop`, `domain`, `persistence` and `security`,
+including their subpackages. The scope includes the launcher, View classes,
+enums and nested types. PIT generated mutants in 132 compiled classes. The
+complete XML contains 3,274 distinct
 records. The comparison matched the class, method, JVM descriptor, mutator,
 instruction indexes, basic blocks and source line for **all 19** reviewed
 survivors. There were no additional or missing survivor identities.
@@ -509,3 +529,18 @@ mutants within the earlier target inventory and 44 from the expanded scope.
 The 13-site net reduction within the original inventory reflects changed
 production bytecode. Retired sites are never counted as kills. Historical
 results above remain tied to their original source and scope.
+
+#### Remote CI and review status
+
+PR #49 merged into `main` on December 11. GitHub showed no submitted reviews
+for the PR. The candidate push and pull request runs passed the React and
+ordinary Electron jobs, with Java build, analysis and PIT still running at
+the time of the post-merge check. The merge-commit run passed React, with
+Java and ordinary Electron still in progress at that check. Signed packaged
+Electron results come from the local run. Instructor acceptance of the
+handwritten coverage adjustment and both contributors' final manual review
+remain to be confirmed.
+[PR #49](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/49) ·
+[PR checks](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/48776090682) ·
+[Candidate push checks](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/48775801734) ·
+[Main checks](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/48777754769)

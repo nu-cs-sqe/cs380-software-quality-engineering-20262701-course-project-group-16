@@ -1,5 +1,9 @@
 # Bilingual completed-statistics UI BVA
 
+> Historical record. Swing statistics widgets belonged to the retired implementation.
+> [Archived executable examples](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/371ec66d47e58d6f5dfbea4f5b6ba60430e418e4/src/test/java/ui/StatisticsGamePanelTest.java).
+> Current coverage is in [Renderer statistics and locale tests](../../desktop/test/locales.test.mjs).
+
 > Historical test evidence for the retired implementation. See the [current test index](README.md).
 
 GamePanel owns the existing session; StatisticsPanel renders immutable snapshots

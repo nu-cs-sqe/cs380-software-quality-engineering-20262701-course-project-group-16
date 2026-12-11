@@ -142,7 +142,10 @@ course template. Checkpoint results and commits are recorded in the single weekl
 
 ## Application delivery
 
-`MatchStatistics` replays the accepted actions into per-player collectors.
+`HandStatistics` feeds accepted actions into live per-player collectors.
+Settlement completes copies of those collectors so a preview or failed payment
+leaves the live hand intact. `MatchStatistics` combines the completed deltas
+with the table's prior totals when payment is published.
 `PlayStats.completeHand` records participation, contested payout and refund.
 A failed completion leaves the published totals intact. Seats without cards
 gain no hands played. The next hand retains match totals for continuing players.

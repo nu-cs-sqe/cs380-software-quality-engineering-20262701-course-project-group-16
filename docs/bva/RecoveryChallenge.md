@@ -14,7 +14,7 @@ so recovery is not limited to exactly zero.
 | R04 | Third versus fourth success on the same local day; next local midnight | Third succeeds; fourth is blocked while underfunded; a new claim can earn a reward next day. |
 | R05 | Replay same challenge after midnight; same challenge from another account; foreign login | Do not double-credit. Reject reuse across accounts and unauthorized handles. |
 | R06 | SQLite rejects the claim row; retry after correction; schema 3 database | No partial credit/history; same challenge may be retried. Upgrade keeps saved balances. |
-| R07 | Before sign-in; unanswered choices; switch from English to Chinese mid-quiz | No public quiz access. Show incomplete notice. Preserve answers and show a localized reward in history after claim. |
+| R07 | Before sign-in, on incomplete answers, and when switching between English and Chinese mid-quiz | Require sign-in and complete answers. Conceal the quiz on language change. Reopening for the same account restores the challenge and choice order without restoring prior selections. A successful claim appears in localized history. |
 | R08 | Active hand; settled table; unseated and closed accounts | No credit may invalidate an unpaid hand's opening balance. A paid table can use a saved reward for a top-up without changing session net. Unseated/closed account credits do not reopen a table. |
 | R09 | New quiz with a known random seed; English source answers | Five distinct questions per quiz; subsequent draw differs; each answer index matches the rule. |
 | R10 | Earlier hand, later reward, malformed hand event type | Unified history lists the reward first without changing session net; malformed event type is rejected. |
@@ -29,9 +29,13 @@ The retired Swing checkpoint used `ProfileGamePanelTest`. For the current implem
 The [Electron tests](../../desktop/e2e/room.test.mjs) use disposable SQLite
 fixtures and separate Java process time zones for the local-date transition.
 
-Question IDs and the shared answer key live in `RecoveryQuestion`. The English
-bundle is the source text; the Chinese bundle translates the same keys and
-choice order. Topics come from these existing rule tests:
+Question IDs and the answer key live in Java's `RecoveryQuestion`. The engine
+returns only the question ID and ordered choice IDs. The English and Simplified
+Chinese renderer catalogs resolve those IDs to localized prompts and labels.
+[Recovery protocol](../design/localization.md#recovery-protocol) ·
+[Catalog tests](../../desktop/test/locales.test.mjs)
+
+Topics come from these existing rule tests.
 
 | Topics | Rule tests |
 | --- | --- |

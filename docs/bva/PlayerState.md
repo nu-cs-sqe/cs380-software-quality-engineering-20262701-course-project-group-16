@@ -29,7 +29,7 @@ Grouped assertions exercise the public getters at the stated boundary; no mutabl
 | PS-26 | PlayerState; getPlayer | Largest non-overflowing per-player total | Accept | Yes |
 | PS-27 | PlayerState; getHoleCards | Caller mutates card list after construction | Stored cards unaffected | Yes |
 | PS-28 | getHoleCards | Caller mutates returned card list | UnsupportedOperationException | Yes |
-| PS-29 | PlayerState; isDealtSeat; canAct; isParticipating | Departed seat with retained stack; zero or nonzero commitments; cards absent or present | Retain stack only with no cards/commitments; never deal or act | Yes; BettingStateBoundaryTest.departedSeatsCannotRetainCardsOrCommitChipsInLaterHands |
+| PS-29 (historical) | PlayerState with fixed-stack departure status | A departed seat retained its stack but stayed undealt | The funded table now owns departure. A player remains eligible if all-in, releases funds after payment, and is replaced by a bot on a later deal. | [Funded departure cases](Departure.md) |
 
 Readability follow-up (November 15): contribution/overflow, physical hole
 cards and status compatibility are separate validation responsibilities. Existing

@@ -17,7 +17,11 @@ The six rows follow the [feature acceptance checklist](../quality.md#feature-acc
 
 ## Test-first changes preserved in Git
 
-Each RED commit below precedes its GREEN descendant in this repository. The linked BVA or checkpoint record supplies the original observed test results. Some RED commits include a compilable scaffold. A commit pair demonstrates the recorded increment, while later refactors retain the regression cases.
+Each RED commit below precedes its GREEN descendant. The linked BVA or checkpoint
+record supplies the original observed test results. Some RED commits include a
+compilable scaffold. The English-selection pair remains accessible by immutable
+GitHub commit URLs outside the current branch ancestry. It is historical evidence
+for the retired Swing client.
 
 | Behavior | RED commit | GREEN commit | Original evidence |
 | --- | --- | --- | --- |
@@ -106,4 +110,10 @@ The [BVA index](../bva/README.md) traces current boundary expectations to code. 
 
 The initial player, game-state, statistics and setup-contract records include tests and implementation in the same commits (`f7a14f0`, `dfdacf8`, `f2d2a42` and `4557918`). They document the tested behavior. The separately dated increments above supply evidence for specific later changes. [Week 5](../weekly-reports.md#week-5)
 
-The [coverage-only changes in PR #46](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/46) exercise existing behavior. Their passing assertions and mutation results provide regression evidence.
+The [coverage changes in PR #46](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/46)
+and the betting, launcher and lifecycle tests in
+[PR #49](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/pull/49)
+provide final regression evidence. The mutation failures demonstrate what the
+assertions detect. The [quality record](../quality.md#december-11-comprehensive-candidate-verification)
+records their verified results and scope without assigning them a historical
+test-first sequence.
