@@ -1,5 +1,7 @@
 # AuthenticatedProfile BVA
 
+The historical profile-match suite named below became [FundedLifecycleIntegrationTest](../../src/test/java/application/FundedLifecycleIntegrationTest.java). Its PM cases now use the funded-table lifecycle. The [migration table](README.md#funded-table-only-migration) identifies corresponding lifetime and receipt checks.
+
 Process-local immutable login handle with a package-only constructor. ProfileService
 issues it only after password verification. getProfile exposes immutable public
 identity; credentials/passwords are absent. belongsTo compares issuer identity,

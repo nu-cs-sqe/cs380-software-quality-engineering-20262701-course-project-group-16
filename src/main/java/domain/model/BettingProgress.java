@@ -1,7 +1,11 @@
 package domain.model;
 
+import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Set;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 /** Immutable round bookkeeping supplied by the engine, including raise-reopening rights. */
 public final class BettingProgress {
@@ -37,6 +41,28 @@ public final class BettingProgress {
         validateDecisionTargets();
     }
 
+    /** A lone active player facing all-ins owes only the highest live contribution. */
+    static long wagerToMatch(List<PlayerState> players) {
+        long activePlayers = players.stream().filter(PlayerState::canAct).count();
+        boolean hasAllInPlayer = hasAllInPlayer(players);
+        Stream<PlayerState> contributors = players.stream();
+        if (activePlayers == 1 && hasAllInPlayer) {
+            contributors = contributors.filter(PlayerState::isParticipating);
+        }
+        LongStream contributions = contributors.mapToLong(PlayerState::getRoundContribution);
+        OptionalLong highest = contributions.max();
+        return highest.orElseThrow();
+    }
+
+    private static boolean hasAllInPlayer(List<PlayerState> players) {
+        for (PlayerState player : players) {
+            if (player.getStatus() == PlayerStatus.ALL_IN) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void validateWagerAmounts() {
         if (currentBet < 0 || lastFullRaiseSize <= 0) {
             throw new IllegalArgumentException(
@@ -49,8 +75,14 @@ public final class BettingProgress {
     }
 
     boolean onlyActivePlayersHaveDecisions(Set<String> active) {
-        return active.containsAll(playersToAct) && active.containsAll(playersAllowedToRaise)
-                && active.containsAll(lastDecisionTargets.keySet());
+        if (!active.containsAll(playersToAct)) {
+            return false;
+        }
+        if (!active.containsAll(playersAllowedToRaise)) {
+            return false;
+        }
+        Set<String> recordedDecisionPlayers = lastDecisionTargets.keySet();
+        return active.containsAll(recordedDecisionPlayers);
     }
 
     private Set<String> copyIds(Set<String> ids) {
@@ -61,15 +93,21 @@ public final class BettingProgress {
     }
 
     private void validateDecisionTargets() {
-        if (lastDecisionTargets.entrySet().stream().anyMatch(this::invalidDecisionTarget)) {
-            throw new IllegalArgumentException(
-                    "Decision levels must name players and fit the round.");
+        for (Map.Entry<String, Long> decision : lastDecisionTargets.entrySet()) {
+            if (invalidDecisionTarget(decision)) {
+                throw new IllegalArgumentException(
+                        "Decision levels must name players and fit the round.");
+            }
         }
     }
 
     private boolean invalidDecisionTarget(Map.Entry<String, Long> decision) {
         long target = decision.getValue();
-        return decision.getKey().isBlank() || target < 0 || target > currentBet;
+        String playerId = decision.getKey();
+        if (playerId.isBlank()) {
+            return true;
+        }
+        return target < 0 || target > currentBet;
     }
 
     public Map<String, Long> getLastDecisionTargets() { return lastDecisionTargets; }

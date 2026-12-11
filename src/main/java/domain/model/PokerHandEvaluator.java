@@ -28,42 +28,57 @@ public final class PokerHandEvaluator implements HandEvaluator {
     public int compare(List<Card> firstCards, List<Card> secondCards) {
         validate(firstCards);
         validate(secondCards);
-        return Integer.compare(bestFive(firstCards), bestFive(secondCards));
+        int firstScore = bestFive(firstCards);
+        int secondScore = bestFive(secondCards);
+        return Integer.compare(firstScore, secondScore);
     }
 
     /** Classifies a shown holding on a flop, turn or river using the same five-card score. */
     public String category(List<Card> cards) {
         validateShown(cards);
-        int score = bestFive(cards);
+        int bestScore = bestFive(cards);
+        Category category = categoryOf(bestScore);
+        return category.name();
+    }
+
+    private Category categoryOf(int score) {
+        int categoryDigit = score;
         for (int digit = 0; digit < HAND_SIZE; digit++) {
-            score /= RANK_RADIX;
+            categoryDigit /= RANK_RADIX;
         }
-        return Category.values()[score].name();
+        return Category.values()[categoryDigit];
     }
 
     /** Returns one actual best five. Input order breaks equivalent subset ties. */
     public List<Card> winningCards(List<Card> cards) {
         validateShown(cards);
-        int highest = bestFive(cards);
-        List<Card> best = new ArrayList<>(cards);
-        for (int index = best.size() - 1; index >= 0 && best.size() > HAND_SIZE; index--) {
-            Card removed = best.remove(index);
-            if (bestFive(best) != highest) {
-                best.add(index, removed);
+        int winningScore = bestFive(cards);
+        List<Card> remaining = new ArrayList<>(cards);
+        int lastIndex = remaining.size() - 1;
+        for (int index = lastIndex; index >= 0; index--) {
+            if (remaining.size() <= HAND_SIZE) {
+                break;
+            }
+            Card candidate = remaining.remove(index);
+            int scoreWithoutCard = bestFive(remaining);
+            if (scoreWithoutCard != winningScore) {
+                remaining.add(index, candidate);
             }
         }
-        return List.copyOf(best);
+        return List.copyOf(remaining);
     }
 
     private void validateShown(List<Card> cards) {
-        if (cards.size() < HAND_SIZE || cards.size() > COMPLETE_HOLDING_SIZE) {
+        int cardCount = cards.size();
+        if (cardCount < HAND_SIZE || cardCount > COMPLETE_HOLDING_SIZE) {
             throw new IllegalArgumentException("Use five to seven cards.");
         }
         requireDistinct(cards);
     }
 
     int bestFive(List<Card> cards) {
-        return new FiveCardSearch(cards).bestStartingAt(0, 0);
+        FiveCardSearch search = new FiveCardSearch(cards);
+        return search.bestStartingAt(0, 0);
     }
 
     /** Selects cards in input order so each five-card combination is scored once. */
@@ -80,11 +95,16 @@ public final class PokerHandEvaluator implements HandEvaluator {
                 return rankFive(chosen);
             }
             int cardsNeeded = HAND_SIZE - chosenCount;
-            int lastChoice = holding.size() - cardsNeeded;
+            int holdingSize = holding.size();
+            int lastChoice = holdingSize - cardsNeeded;
+            int nextChosenCount = chosenCount + 1;
             int best = 0;
             for (int index = nextIndex; index <= lastChoice; index++) {
-                chosen[chosenCount] = holding.get(index);
-                best = Math.max(best, bestStartingAt(index + 1, chosenCount + 1));
+                Card candidate = holding.get(index);
+                chosen[chosenCount] = candidate;
+                int followingIndex = index + 1;
+                int bestWithThisCard = bestStartingAt(followingIndex, nextChosenCount);
+                best = Math.max(best, bestWithThisCard);
             }
             return best;
         }
@@ -96,7 +116,8 @@ public final class PokerHandEvaluator implements HandEvaluator {
         if (ranks.size() == HAND_SIZE) {
             return rankDistinctCards(cards, ranks);
         }
-        return score(matchingRankCategory(counts, ranks), ranks);
+        Category category = matchingRankCategory(counts, ranks);
+        return score(category, ranks);
     }
 
     private int rankDistinctCards(Card[] cards, List<Integer> ranks) {
@@ -104,27 +125,34 @@ public final class PokerHandEvaluator implements HandEvaluator {
         int straightHigh = straightHighCard(ranks);
         if (straightHigh > 0) {
             Category category = flush ? Category.STRAIGHT_FLUSH : Category.STRAIGHT;
-            return score(category, List.of(straightHigh));
+            List<Integer> straightTieBreaker = List.of(straightHigh);
+            return score(category, straightTieBreaker);
         }
-        return score(flush ? Category.FLUSH : Category.HIGH_CARD, ranks);
+        Category category = flush ? Category.FLUSH : Category.HIGH_CARD;
+        return score(category, ranks);
     }
 
     private Category matchingRankCategory(int[] counts, List<Integer> ranks) {
-        int largestGroup = counts[ranks.get(0)];
-        int secondGroup = counts[ranks.get(1)];
-        if (largestGroup == QUAD_SIZE) {
+        int mostFrequentRank = ranks.get(0);
+        int largestGroupSize = counts[mostFrequentRank];
+        int nextMostFrequentRank = ranks.get(1);
+        int secondGroupSize = counts[nextMostFrequentRank];
+        if (largestGroupSize == QUAD_SIZE) {
             return Category.FOUR_OF_A_KIND;
         }
-        if (largestGroup == TRIP_SIZE) {
-            return secondGroup == PAIR_SIZE ? Category.FULL_HOUSE : Category.THREE_OF_A_KIND;
+        boolean secondGroupIsPair = secondGroupSize == PAIR_SIZE;
+        if (largestGroupSize == TRIP_SIZE) {
+            return secondGroupIsPair ? Category.FULL_HOUSE : Category.THREE_OF_A_KIND;
         }
-        return secondGroup == PAIR_SIZE ? Category.TWO_PAIR : Category.ONE_PAIR;
+        return secondGroupIsPair ? Category.TWO_PAIR : Category.ONE_PAIR;
     }
 
     private int[] countRanks(Card[] cards) {
         int[] counts = new int[RANK_RADIX];
         for (Card card : cards) {
-            counts[card.getRank().highCardValue()]++;
+            Rank rank = card.getRank();
+            int rankValue = rank.highCardValue();
+            counts[rankValue]++;
         }
         return counts;
     }
@@ -141,36 +169,47 @@ public final class PokerHandEvaluator implements HandEvaluator {
 
     private List<Integer> ranksByMultiplicity(int[] counts) {
         List<Integer> groups = new ArrayList<>();
-        for (int rank = Rank.ACE.highCardValue(); rank >= Rank.TWO.highCardValue(); rank--) {
+        int highAce = Rank.ACE.highCardValue();
+        int lowRank = Rank.TWO.highCardValue();
+        for (int rank = highAce; rank >= lowRank; rank--) {
             if (counts[rank] > 0) {
                 groups.add(rank);
             }
         }
         // Stable sorting keeps equally frequent ranks in descending rank order.
-        groups.sort(Comparator.comparingInt((Integer rank) -> counts[rank]).reversed());
+        Comparator<Integer> byFrequency = Comparator.comparingInt(rank -> counts[rank]);
+        groups.sort(byFrequency.reversed());
         return groups;
     }
 
     private int straightHighCard(List<Integer> descendingRanks) {
         int highest = descendingRanks.get(0);
-        int lowest = descendingRanks.get(HAND_SIZE - 1);
-        if (highest - lowest == HAND_SIZE - 1) {
+        int lastRankIndex = HAND_SIZE - 1;
+        int lowest = descendingRanks.get(lastRankIndex);
+        int span = highest - lowest;
+        if (span == lastRankIndex) {
             return highest;
         }
         // With five distinct ranks, an ace followed by a five can only be A-5-4-3-2.
         int nextHighest = descendingRanks.get(1);
-        return highest == Rank.ACE.highCardValue() && nextHighest == Rank.FIVE.highCardValue()
-                ? nextHighest : 0;
+        if (highest != Rank.ACE.highCardValue()) {
+            return 0;
+        }
+        if (nextHighest != Rank.FIVE.highCardValue()) {
+            return 0;
+        }
+        return nextHighest;
     }
 
     private int score(Category category, List<Integer> tieBreakers) {
         // Base 15 preserves the category and lexicographic rank order.
-        int result = category.ordinal();
+        int encodedScore = category.ordinal();
         for (int position = 0; position < HAND_SIZE; position++) {
-            int rank = position < tieBreakers.size() ? tieBreakers.get(position) : 0;
-            result = result * RANK_RADIX + rank;
+            int rankDigit = position < tieBreakers.size() ? tieBreakers.get(position) : 0;
+            int shiftedScore = encodedScore * RANK_RADIX;
+            encodedScore = shiftedScore + rankDigit;
         }
-        return result;
+        return encodedScore;
     }
 
     void validate(List<Card> cards) {

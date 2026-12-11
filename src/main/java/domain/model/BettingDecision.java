@@ -1,9 +1,11 @@
 package domain.model;
 
 import java.util.Optional;
+import java.util.Set;
 
 /** Legal options and accepted actions for one player in one betting snapshot. */
 final class BettingDecision {
+    private static final String INVALID_WAGER = "Choose a legal wager type and target.";
     private final GameState state;
     private final PlayerState actor;
 
@@ -13,20 +15,36 @@ final class BettingDecision {
     }
 
     LegalActions legalActions() {
-        return LegalActions.forDecision(callCost(), wager());
+        long cost = callCost();
+        Optional<LegalActions.Wager> wagerLimits = wager();
+        return LegalActions.forDecision(cost, wagerLimits);
     }
 
     AcceptedAction accept(ActionRequest request) {
         long chipsAdded = chipsAdded(request);
         ResolvedActionType type = request.getType().resolvedType();
-        long contributionAfter = actor.getRoundContribution() + chipsAdded;
-        boolean becameAllIn = chipsAdded > 0 && chipsAdded == actor.getPlayer().getChipStack();
-        BettingStreet street = state.getPhase().bettingStreet().orElseThrow();
+        long previousContribution = actor.getRoundContribution();
+        long contributionAfter = previousContribution + chipsAdded;
+        boolean becameAllIn = commitsRemainingStack(chipsAdded);
+        GamePhase phase = state.getPhase();
+        Optional<BettingStreet> bettingStreet = phase.bettingStreet();
+        BettingStreet street = bettingStreet.orElseThrow();
         ResolvedAction action = new ResolvedAction(street, type, chipsAdded);
-        StatsAction observation = new StatsAction(StatsAction.Outcome.ACCEPTED, action,
-                contextFor(type));
-        return new AcceptedAction(state.getHandId(), actor.getPlayer().getId(), observation,
-                contributionAfter, becameAllIn);
+        StatsContext context = contextFor(type);
+        StatsAction observation = new StatsAction(StatsAction.Outcome.ACCEPTED, action, context);
+        String handId = state.getHandId();
+        return new AcceptedAction(handId, actor.getPlayerId(), observation, contributionAfter,
+                becameAllIn);
+    }
+
+    private boolean commitsRemainingStack(long chipsAdded) {
+        if (chipsAdded <= 0) {
+            return false;
+        }
+
+        Player player = actor.getPlayer();
+        long remainingStack = player.getChipStack();
+        return chipsAdded == remainingStack;
     }
 
     private long chipsAdded(ActionRequest request) {
@@ -50,19 +68,28 @@ final class BettingDecision {
     }
 
     private long callCost() {
-        long chipsOwed = state.getCurrentBet() - actor.getRoundContribution();
-        long stack = actor.getPlayer().getChipStack();
+        long currentTarget = state.getCurrentBet();
+        long roundContribution = actor.getRoundContribution();
+        long chipsOwed = currentTarget - roundContribution;
+        Player player = actor.getPlayer();
+        long stack = player.getChipStack();
         return Math.min(chipsOwed, stack);
     }
 
     private long wagerDelta(ActionRequest request) {
         long target = request.getTargetAmount().orElseThrow();
-        LegalActions.Wager limits = wager().orElseThrow(() ->
+        Optional<LegalActions.Wager> availableWager = wager();
+        LegalActions.Wager limits = availableWager.orElseThrow(() ->
                 new IllegalArgumentException("This player cannot increase the wager."));
-        if (request.getType() != limits.getType() || !limits.allows(target)) {
-            throw new IllegalArgumentException("Choose a legal wager type and target.");
+        ActionType requestedType = request.getType();
+        if (requestedType != limits.getType()) {
+            throw new IllegalArgumentException(INVALID_WAGER);
         }
-        return target - actor.getRoundContribution();
+        if (!limits.allows(target)) {
+            throw new IllegalArgumentException(INVALID_WAGER);
+        }
+        long roundContribution = actor.getRoundContribution();
+        return target - roundContribution;
     }
 
     private Optional<LegalActions.Wager> wager() {
@@ -71,24 +98,57 @@ final class BettingDecision {
         }
         long current = state.getCurrentBet();
         ActionType wagerType = current == 0 ? ActionType.BET : ActionType.RAISE;
-        return Optional.of(new LegalActions.Wager(wagerType, current, state.minimumFullIncrease(),
-                maximumTarget()));
+        long minimumIncrease = state.minimumFullIncrease();
+        long allInTarget = maximumTarget();
+        LegalActions.Wager limits = new LegalActions.Wager(
+                wagerType, current, minimumIncrease, allInTarget);
+        return Optional.of(limits);
     }
 
     private boolean canWager() {
-        boolean unopenedPreflop = state.getPhase() == GamePhase.PREFLOP
-                && state.getCurrentBet() == 0;
-        return !unopenedPreflop && hasWagerRights() && maximumTarget() > state.getCurrentBet();
+        if (isUnopenedPreflop()) {
+            return false;
+        }
+        if (!hasWagerRights()) {
+            return false;
+        }
+        return canIncreaseCurrentBet();
+    }
+
+    private boolean isUnopenedPreflop() {
+        if (state.getPhase() != GamePhase.PREFLOP) {
+            return false;
+        }
+        long currentTarget = state.getCurrentBet();
+        return currentTarget == 0;
+    }
+
+    private boolean canIncreaseCurrentBet() {
+        long allInTarget = maximumTarget();
+        long currentTarget = state.getCurrentBet();
+        return allInTarget > currentTarget;
     }
 
     private long maximumTarget() {
-        return actor.getRoundContribution() + actor.getPlayer().getChipStack();
+        long roundContribution = actor.getRoundContribution();
+        Player player = actor.getPlayer();
+        long remainingStack = player.getChipStack();
+        return roundContribution + remainingStack;
     }
 
     private boolean hasWagerRights() {
-        boolean allowed = state.getBettingProgress().getPlayersAllowedToRaise()
-                .contains(actor.getPlayerId());
-        return allowed && state.getPlayerStates().stream().filter(PlayerState::canAct).count() > 1;
+        BettingProgress progress = state.getBettingProgress();
+        Set<String> raiseRights = progress.getPlayersAllowedToRaise();
+        if (!raiseRights.contains(actor.getPlayerId())) {
+            return false;
+        }
+        long activePlayers = 0;
+        for (PlayerState player : state.getPlayerStates()) {
+            if (player.canAct()) {
+                activePlayers++;
+            }
+        }
+        return activePlayers > 1;
     }
 
     private StatsContext contextFor(ResolvedActionType type) {
@@ -105,24 +165,53 @@ final class BettingDecision {
         BettingHistory history = state.getBettingHistory();
         PreflopRaiseType level = type == ResolvedActionType.RAISE
                 ? history.nextRaiseType() : PreflopRaiseType.NONE;
-        boolean threeBetOpportunity = type != ResolvedActionType.CHECK
-                && history.getPreflopRaiseCount() == 1
-                && canWager();
+        boolean threeBetOpportunity = hasThreeBetOpportunity(type, history);
         return StatsContext.preflop(level, threeBetOpportunity);
     }
 
-    private StatsContext flopContext() {
-        String playerId = actor.getPlayer().getId();
-        BettingHistory history = state.getBettingHistory();
-        boolean isAggressor = history.getFinalPreflopAggressorId()
-                .filter(playerId::equals).isPresent();
-        if (isAggressor) {
-            boolean canOpen = state.getCurrentBet() == 0 && canWager();
-            return canOpen ? StatsContext.flopCBetOpportunity() : StatsContext.none();
+    private boolean hasThreeBetOpportunity(ResolvedActionType type, BettingHistory history) {
+        if (type == ResolvedActionType.CHECK) {
+            return false;
         }
-        long cBet = history.getFlopCBetAmount().orElse(0);
-        boolean facing = cBet > 0 && state.getCurrentBet() == cBet
-                && actor.getRoundContribution() < state.getCurrentBet();
-        return facing ? StatsContext.facingFlopCBet() : StatsContext.none();
+        if (history.getPreflopRaiseCount() != 1) {
+            return false;
+        }
+        return canWager();
+    }
+
+    private StatsContext flopContext() {
+        String playerId = actor.getPlayerId();
+        BettingHistory history = state.getBettingHistory();
+        Optional<String> aggressor = history.getFinalPreflopAggressorId();
+        if (aggressor.filter(playerId::equals).isPresent()) {
+            return flopOpeningContext();
+        }
+        if (facesOriginalContinuationBet(history)) {
+            return StatsContext.facingFlopCBet();
+        }
+        return StatsContext.none();
+    }
+
+    private StatsContext flopOpeningContext() {
+        if (state.getCurrentBet() != 0) {
+            return StatsContext.none();
+        }
+        if (!canWager()) {
+            return StatsContext.none();
+        }
+        return StatsContext.flopCBetOpportunity();
+    }
+
+    private boolean facesOriginalContinuationBet(BettingHistory history) {
+        long continuationBet = history.getFlopCBetAmount().orElse(0);
+        if (continuationBet <= 0) {
+            return false;
+        }
+        long currentTarget = state.getCurrentBet();
+        if (currentTarget != continuationBet) {
+            return false;
+        }
+        long roundContribution = actor.getRoundContribution();
+        return roundContribution < currentTarget;
     }
 }

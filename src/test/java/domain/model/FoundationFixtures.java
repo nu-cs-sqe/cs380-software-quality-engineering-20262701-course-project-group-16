@@ -5,7 +5,13 @@ import java.util.*;
 /** Test inputs describe explicit snapshots; expected values stay in individual tests. */
 final class FoundationFixtures {
     static Card[] cards() {
-        return new Deck().deal(52).toArray(new Card[0]);
+        List<Card> cards = new ArrayList<>();
+        for (Suit suit : Suit.values()) {
+            for (Rank rank : Rank.values()) {
+                cards.add(new Card(rank, suit));
+            }
+        }
+        return cards.toArray(new Card[0]);
     }
     static final class Fixture {
         GameConfig config = new GameConfig();
@@ -19,24 +25,29 @@ final class FoundationFixtures {
         BettingProgress betting = new BettingProgress(0, 20, allIds(), allIds());
         Fixture() {
             for (int seat = 0; seat < 6; seat++) {
-                players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN, 1000),
-                    PlayerStatus.ACTIVE, List.of(), 0, 0));
+                Player player = new Player("p" + seat, seat, PlayerType.HUMAN, 1000);
+                PlayerState seatBeforeDeal = new PlayerState(
+                        player, PlayerStatus.ACTIVE, List.of(), 0, 0);
+                players.add(seatBeforeDeal);
             }
         }
         void player(int seat, long chips, PlayerStatus status, long round, long hand) {
             List<Card> cards = players.get(seat).getHoleCards();
-            players.set(seat, new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN, chips),
-                status, status == PlayerStatus.ELIMINATED ? List.of() : cards, round, hand));
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, chips);
+            List<Card> holeCards = status == PlayerStatus.ELIMINATED ? List.of() : cards;
+            PlayerState updated = new PlayerState(player, status, holeCards, round, hand);
+            players.set(seat, updated);
         }
         void deal() {
+            Card[] cards = FoundationFixtures.cards();
             for (int seat = 0; seat < 6; seat++) {
                 PlayerState old = players.get(seat);
                 if (old.getStatus() != PlayerStatus.ELIMINATED) {
                     Player player = old.getPlayer();
                     PlayerStatus status = old.getStatus();
                     int firstHoleIndex = seat * 2;
-                    Card firstHoleCard = FoundationFixtures.cards()[firstHoleIndex];
-                    Card secondHoleCard = FoundationFixtures.cards()[firstHoleIndex + 1];
+                    Card firstHoleCard = cards[firstHoleIndex];
+                    Card secondHoleCard = cards[firstHoleIndex + 1];
                     List<Card> holeCards = List.of(firstHoleCard, secondHoleCard);
                     PlayerState dealt = new PlayerState(player, status, holeCards,
                             old.getRoundContribution(), old.getHandContribution());
@@ -44,7 +55,7 @@ final class FoundationFixtures {
                     players.set(seat, dealt);
                 }
             }
-            deck = new ArrayList<>(Arrays.asList(FoundationFixtures.cards()).subList(12, 52));
+            deck = new ArrayList<>(Arrays.asList(cards).subList(12, 52));
             phase = GamePhase.PREFLOP;
         }
         void board(GamePhase target, int size) {
@@ -68,6 +79,14 @@ final class FoundationFixtures {
     }
     static Fixture fixture() {
         return new Fixture();
+    }
+    static Fixture opening() {
+        Fixture fixture = fixture();
+        fixture.deal();
+        fixture.player(1, 990, PlayerStatus.ACTIVE, 10, 10);
+        fixture.player(2, 980, PlayerStatus.ACTIVE, 20, 20);
+        fixture.betting = new BettingProgress(20, 20, allIds(), allIds());
+        return fixture;
     }
     static Set<String> allIds() {
         return Set.of("p0", "p1", "p2", "p3", "p4", "p5");

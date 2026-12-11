@@ -22,10 +22,13 @@ final class HandTally {
     }
 
     void recordAction(StatsAction action) {
-        if (action.getStreet() == BettingStreet.PREFLOP) {
-            recordPreflopAction(action.getType(), action.getContext());
+        BettingStreet street = action.getStreet();
+        ResolvedActionType type = action.getType();
+        StatsContext context = action.getContext();
+        if (street == BettingStreet.PREFLOP) {
+            recordPreflopAction(type, context);
         } else {
-            recordPostflopAction(action.getType(), action.getContext());
+            recordPostflopAction(type, context);
         }
     }
 

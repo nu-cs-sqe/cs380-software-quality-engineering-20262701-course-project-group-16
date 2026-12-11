@@ -13,7 +13,7 @@ StoredProfileTest retains SP-C02; SP-C01 is a historical retired caller-null cas
 
 The two-argument constructor creates empty completed data; the three-argument
 constructor accepts an immutable completed snapshot. getStatistics exposes that
-snapshot without pending match data. ST-C04 in LifetimeStorageTest checks exact immutable
+snapshot without pending match data. ST-C04 in StoredProfileTest checks exact immutable
 identity/credential/statistics retention under the non-null caller contract;
 ST-C01/02/05 cover save/reload and legacy empty totals.
 

@@ -1,6 +1,7 @@
 package domain.model;
 
 import domain.model.StatsAction.Outcome;
+import org.junit.jupiter.api.Tag;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.function.Function;
@@ -21,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlayStatsTest {
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}: a new statistic is unavailable")
     @MethodSource("emptyStatistics")
     void startsWithUnavailableStatistics(String caseId,
@@ -42,12 +44,14 @@ class PlayStatsTest {
                 metric("PS-Z10", PlayStats::getWonAtShowdownPercent));
     }
 
+    @Tag("unit")
     @Test
     @DisplayName("PS-L01: a new instance has played zero hands")
     void startsWithZeroHandsPlayed() {
         assertEquals(0L, new PlayStats().getHandsPlayed());
     }
 
+    @Tag("unit")
     @Test
     @DisplayName("PS-L02: an unfinished hand does not affect lifetime statistics")
     void doesNotCountAnUnfinishedHand() {
@@ -59,6 +63,7 @@ class PlayStatsTest {
         assertEquals(before, snapshot(stats));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-L03: a completed dealt-in hand counts once")
     void countsACompletedDealtInHand() {
@@ -70,6 +75,7 @@ class PlayStatsTest {
         assertEquals(1L, stats.getHandsPlayed());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-L04: a completed hand without participation does not count")
     void doesNotCountAHandWithoutParticipation() {
@@ -82,6 +88,7 @@ class PlayStatsTest {
         assertEquals(before, snapshot(stats));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-L05: starting a second active hand is rejected atomically")
     void rejectsASecondActiveHand() {
@@ -97,6 +104,7 @@ class PlayStatsTest {
         assertEquals(1L, stats.getHandsPlayed());
     }
 
+    @Tag("unit")
     @Test
     @DisplayName("PS-L06: completing without an active hand is rejected")
     void rejectsCompletionWithoutAnActiveHand() {
@@ -108,6 +116,7 @@ class PlayStatsTest {
         assertEquals(0L, stats.getHandsPlayed());
     }
 
+    @Tag("unit")
     @Test
     @DisplayName("PS-L07: recording an action without an active hand is rejected")
     void rejectsActionWithoutAnActiveHand() {
@@ -119,6 +128,7 @@ class PlayStatsTest {
         assertEquals(0L, stats.getHandsPlayed());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-L08: a mismatched completion ID is rejected without losing the hand")
     void rejectsAMismatchedCompletionId() {
@@ -134,6 +144,7 @@ class PlayStatsTest {
         assertEquals(1L, stats.getHandsPlayed());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-L09: completing the same hand twice cannot change totals")
     void rejectsDoubleCompletion() {
@@ -148,6 +159,7 @@ class PlayStatsTest {
         assertEquals(before, snapshot(stats));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-L10: a previously completed hand ID cannot be reused")
     void rejectsAReusedHandId() {
@@ -162,6 +174,7 @@ class PlayStatsTest {
         assertEquals(before, snapshot(stats));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}: invalid hand IDs are rejected")
     @MethodSource("invalidHandIds")
     void rejectsInvalidHandIds(String caseId, String handId) {
@@ -181,6 +194,7 @@ class PlayStatsTest {
                 Arguments.of("PS-L15", "\u2003"));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-L17: separate completed hand IDs count separately")
     void countsSeparateCompletedHands() {
@@ -193,6 +207,7 @@ class PlayStatsTest {
         assertEquals(2L, stats.getHandsPlayed());
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("preflopCases")
     void classifiesPreflopInvestmentOncePerHand(String id, String description,
@@ -228,6 +243,7 @@ class PlayStatsTest {
                 Arguments.of("PS-V18", "stack-exhausting forced blind", actions(pre(ResolvedActionType.FORCED_POST, 100)), 0.0, 0.0));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-V19: mixed hands use hand denominators and a percentage-point gap")
     void aggregatesPreflopHandRatesWithoutRounding() {
@@ -246,6 +262,7 @@ class PlayStatsTest {
         assertAvailable(100.0 / 3.0, stats.getVpipPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-T01: opening raises create no three-bet denominator")
     void doesNotTreatAnOpeningRaiseAsAThreeBet() {
@@ -254,6 +271,7 @@ class PlayStatsTest {
         assertFalse(stats.getThreeBetPercent().isPresent());
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: declining an eligible three-bet is a zero percent opportunity")
     @MethodSource("declinedThreeBets")
     void countsDeclinedThreeBetOpportunities(String id, ResolvedActionType response,
@@ -269,6 +287,7 @@ class PlayStatsTest {
                 Arguments.of("PS-T03", ResolvedActionType.CALL, 40L));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-T04: an explicitly resolved three-bet qualifies")
     void countsAnExplicitThreeBet() {
@@ -277,6 +296,7 @@ class PlayStatsTest {
         assertAvailable(100.0, stats.getThreeBetPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-T05: a later four-bet does not undo an earlier declined opportunity")
     void distinguishesFourBetsAfterAnOpportunity() {
@@ -287,6 +307,7 @@ class PlayStatsTest {
         assertAvailable(100.0, stats.getPfrPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-T06: a four-bet alone is not a three-bet opportunity")
     void doesNotInferAThreeBetFromBetSize() {
@@ -297,6 +318,7 @@ class PlayStatsTest {
         assertAvailable(100.0, stats.getThreeBetPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-T07: eligible decisions contribute one opportunity hand")
     void countsOpportunityHandsRatherThanDecisions() {
@@ -308,6 +330,7 @@ class PlayStatsTest {
         assertAvailable(50.0, stats.getThreeBetPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-T08: rejected opportunity observations do not create a denominator")
     void ignoresRejectedOpportunities() {
@@ -320,6 +343,7 @@ class PlayStatsTest {
         assertFalse(stats.getThreeBetPercent().isPresent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-A01: accepted actions after a fold are rejected without contaminating the hand")
     void rejectsAcceptedActionsAfterFold() {
@@ -335,6 +359,7 @@ class PlayStatsTest {
         assertAvailable(0.0, stats.getVpipPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-A02: nonparticipants cannot contribute accepted actions")
     void rejectsAcceptedActionsWhenNotDealtIn() {
@@ -348,6 +373,7 @@ class PlayStatsTest {
         assertFalse(stats.getVpipPercent().isPresent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-A03: accepted streets cannot move backwards")
     void rejectsBackwardAcceptedStreets() {
@@ -362,6 +388,7 @@ class PlayStatsTest {
         assertAvailable(0.0, stats.getVpipPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-A04: rejected actions do not advance or rewind the accepted street")
     void ignoresTheStreetOfRejectedActions() {
@@ -373,6 +400,7 @@ class PlayStatsTest {
         assertAvailable(0.0, stats.getVpipPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-A05: actions after completion cannot change aggregates")
     void rejectsActionsAfterCompletion() {
@@ -384,6 +412,7 @@ class PlayStatsTest {
         assertEquals(before, snapshot(stats));
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("aggressionCases")
     void distinguishesAggressionRatioAndFrequency(String id, String description,
@@ -481,6 +510,7 @@ class PlayStatsTest {
                     OptionalDouble.of(0.0)));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-G12: lifetime action counts are not averages of hand percentages")
     void aggregatesActionsAcrossHands() {
@@ -494,6 +524,7 @@ class PlayStatsTest {
         assertAvailable(60.0, stats.getAggressionFrequencyPercent());
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("cBetCases")
     void usesExplicitFlopCBetEligibility(String id, String description,
@@ -546,6 +577,7 @@ class PlayStatsTest {
                     OptionalDouble.of(0.0)));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-C08: hands without c-bet eligibility do not dilute its percentage")
     void countsOnlyEligibleCBetHands() {
@@ -558,6 +590,7 @@ class PlayStatsTest {
         assertAvailable(50.0, stats.getFlopCBetPercent());
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("facedCBetCases")
     void countsResponsesToActualFlopCBets(String id, String description,
@@ -604,6 +637,7 @@ class PlayStatsTest {
                     OptionalDouble.of(0.0)));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-F07: only eligible faced-c-bet hands form the denominator")
     void usesEligibleFacedCBetHandDenominators() {
@@ -614,6 +648,7 @@ class PlayStatsTest {
         assertAvailable(50.0, stats.getFoldToFlopCBetPercent());
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("showdownCases")
     void separatesFlopParticipationShowdownAndPayout(String id, String description,
@@ -773,6 +808,7 @@ class PlayStatsTest {
                     OptionalDouble.of(0.0)));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-S12: later nonparticipant hands do not change existing statistics")
     void doesNotCountHandsAfterElimination() {
@@ -783,6 +819,7 @@ class PlayStatsTest {
         assertEquals(before, snapshot(stats));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-S13: WTSD and W$SD use different hand denominators")
     void usesFlopAndShowdownDenominators() {
@@ -799,6 +836,7 @@ class PlayStatsTest {
         assertAvailable(50.0, stats.getWonAtShowdownPercent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-S14: percentages retain fractional precision")
     void leavesRoundingToPresentation() {
@@ -813,6 +851,7 @@ class PlayStatsTest {
         assertAvailable(100.0 / 3.0, stats.getWonAtShowdownPercent());
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: rejects inconsistent completion atomically")
     @MethodSource("invalidCompletions")
     void rejectsInvalidCompletionsWithoutChangingExistingTotals(String id,
@@ -858,6 +897,7 @@ class PlayStatsTest {
                         SHOWDOWN, 0L, 0L));
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: invalid completion IDs leave a populated instance unchanged")
     @MethodSource("invalidCompletionIds")
     void rejectsInvalidCompletionIdsWithExistingStatistics(String id, String badId) {
@@ -877,6 +917,7 @@ class PlayStatsTest {
                 Arguments.of("PS-I17", "another-hand"));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-D01: a c-bettor cannot also face another actual c-bet in the same hand")
     void rejectsFacingACBetAfterOpeningOne() {
@@ -891,6 +932,7 @@ class PlayStatsTest {
         assertFalse(stats.getAggressionFactor().isPresent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-D02: facing a c-bet cannot become an opening opportunity later")
     void rejectsOpeningACBetAfterFacingOne() {
@@ -905,6 +947,7 @@ class PlayStatsTest {
         assertAvailable(0.0, stats.getAggressionFactor());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-D03: a rejected flop bet creates no c-bet denominator or aggression")
     void ignoresARejectedOnlyCBetOpportunity() {
@@ -917,6 +960,7 @@ class PlayStatsTest {
         assertFalse(stats.getAggressionFrequencyPercent().isPresent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-D04: a rejected response creates no faced-c-bet denominator")
     void ignoresARejectedOnlyFacedCBetOpportunity() {
@@ -928,6 +972,7 @@ class PlayStatsTest {
         assertFalse(stats.getFoldToFlopCBetPercent().isPresent());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-D05: completed nonparticipant IDs cannot be replayed as participating hands")
     void rejectsReplayingANonparticipantHand() {
@@ -938,6 +983,7 @@ class PlayStatsTest {
         assertEquals(0L, stats.getHandsPlayed());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-D06: accepted pending actions remain invisible until valid completion")
     void doesNotPublishPendingActions() {
@@ -951,6 +997,7 @@ class PlayStatsTest {
         assertEquals(3L, stats.getHandsPlayed());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("PS-D07: a rejected preflop raise leaves a populated hand ready to continue")
     void rejectsOutOfOrderRaiseAndStillRecordsTheNextFlopAction() {

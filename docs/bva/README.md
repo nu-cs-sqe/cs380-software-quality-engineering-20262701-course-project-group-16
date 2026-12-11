@@ -1,9 +1,8 @@
 # BVA index
 
-Every listed case identifies methods, input/system state, expected output and implementation
-status. Tables map case IDs to JUnit methods (parameterized methods may cover
-several IDs). Enums are excluded under the course rule; view models also have
-privacy and immutability cases.
+Use the class index below for the published input partitions and expected results. The [component boundary table](component-boundaries.md) connects current application, domain, persistence and Java desktop responsibilities to executable cases. It also covers Electron and React scenarios. [TDD and behavior evidence](../tdd/README.md) identifies which feature increments have recorded test-first evidence.
+
+The current inventory contains 114 classes, 10 interfaces and 16 enums. The inventory counts one top-level production type per `.java` file under `src/main/java`. Nested types stay with their owner. The index maps classes and interfaces, including view projections. The course exempts enums from individual tables. Enum behavior such as a street's permitted board sizes is exercised in the owning contract. An index entry identifies a documented boundary. It does not establish exhaustive method coverage, a passing run or the development order of a test.
 
 ## Funded-table-only migration
 
@@ -72,7 +71,7 @@ case. No new null-input tests were introduced. See the [shared API contract](../
 | `GameState`, `HandContext`, `BoardState`, `RoundState` | [GameState.md](GameState.md) |
 | `GameSetup` | [GameSetup.md](GameSetup.md) |
 | `GameInitializer` | [GameInitializer.md](GameInitializer.md) |
-| `ReviewedHand`, `ShowdownChoices`, `ReviewCards` | [Showdown and disclosure cases](../../src/test/java/application/ReviewedHandTest.java) |
+| `ReviewedHand`, `ShowdownChoices`, `ShowdownClaims`, `ReviewCards`, `HandHistory` | [Disclosure order, voluntary shows and public history](component-boundaries.md#application-and-domain) |
 | `SetupSession`, `SessionHand`, `AuthenticatedSeats`, `SettlementCycle` | [SetupSession.md](SetupSession.md), [played-hand lifecycle](SessionBetting.md), [departure](Departure.md) |
 | `GameView` | [GameView.md](GameView.md) |
 | `PlayerView` | [PlayerView.md](PlayerView.md) |
@@ -110,6 +109,15 @@ case. No new null-input tests were introduced. See the [shared API contract](../
 | `BotComputer` | [BotComputer.md](BotComputer.md) |
 | `BotWorker`, `DecisionBudget` / `BotScheduler` port | [BotWorker.md](BotWorker.md) |
 | `BotController` / `BotSession` port | [BotController.md](BotController.md) |
+| `CallValue`, `PolicyRequest`, `ActionDistribution`, `BotPolicy` | [Call value](CallValue.md), [policy inputs](PolicyRequest.md), [sampling](ActionDistribution.md), [decision policy](BotPolicy.md) |
+| `FundedTable`, `HandPayment`, `InitialDeal`, `SetupView`, `PrivateCardHandoff` | [Funded dealing, publication and privacy](component-boundaries.md#application-and-domain) |
+| `BotTurnCapture`, `BotRiverDecision` | [Captured calls and exact river outcomes](component-boundaries.md#application-and-domain) |
+| `ChipHistoryEntry`, `ProfileOverview` | [Account history projections](component-boundaries.md#application-and-domain) |
+| `BettingDecision`, `BettingRound`, `HandTally`, `RiverOutcomeEvaluator` | [Action costs, reopening rights, statistics and river proof](component-boundaries.md#application-and-domain) |
+| `HandReceipt`, `SqlSource`, `SqliteChipLedger` | [Receipt matching, resource validation and rollback](component-boundaries.md#persistence-and-java-desktop-boundary) |
+| `DesktopAccounts`, `DesktopBridge`, `DesktopLobby`, `DesktopMain`, `DesktopRecovery`, `DesktopRequest`, `DesktopSnapshot`, `DesktopTable` | [Java desktop command and snapshot boundaries](component-boundaries.md#persistence-and-java-desktop-boundary) |
+
+[Desktop request parsing](../../src/test/java/desktop/DesktopRequestTest.java) isolates signed 64-bit JSON numbers across the 32-bit endpoints, exact unsigned chip strings, arrays, and optional flags. Explicit JSON null, a missing field, wrong primitive types and overflow are separate input partitions.
 
 [Combined setup integration cases](setup-integration.md) cover the card/deck-to-state boundary.
 [Showdown integration](../design/showdown.md) covers the initialized-card-to-result boundary.
@@ -120,12 +128,4 @@ For each public method of a non-view, non-enum class, record the case ID,
 input or starting state, expected result and implementation status. Link the
 test that exercises the boundary.
 
-## E05 decision policy
-
-- [CallValue](CallValue.md)
-- [PolicyRequest](PolicyRequest.md)
-- [ActionDistribution](ActionDistribution.md)
-- [BotPolicy](BotPolicy.md)
-
-BotPersonality is an enum; its configurations are tested through BotPolicy.
-The aggression query extension is covered in [OpponentBeliefs](OpponentBeliefs.md).
+Bot personalities are exercised through the [decision policy](BotPolicy.md). The aggression query extension is covered in [OpponentBeliefs](OpponentBeliefs.md).

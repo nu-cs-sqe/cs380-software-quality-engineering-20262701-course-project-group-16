@@ -1,9 +1,9 @@
 package domain.model;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /** Player-specific read model; holds neither the internal GameState nor the remaining deck. */
 public final class GameView {
@@ -18,11 +18,19 @@ public final class GameView {
         viewerId = owner.getId();
         hand = state.handContext();
         round = state.currentRound();
-        this.players = state.getPlayerStates().stream()
-                .map(seat -> seat.getPlayerId().equals(viewerId) ? owner : new PlayerView(seat))
-                .collect(Collectors.toUnmodifiableList());
+        this.players = projectPlayers(state.getPlayerStates(), owner);
         this.community = state.getCommunityCards();
         this.pot = state.getPot();
+    }
+
+    private List<PlayerView> projectPlayers(List<PlayerState> seats, PlayerView owner) {
+        List<PlayerView> projected = new ArrayList<>();
+        for (PlayerState seat : seats) {
+            String playerId = seat.getPlayerId();
+            PlayerView visible = playerId.equals(viewerId) ? owner : new PlayerView(seat);
+            projected.add(visible);
+        }
+        return List.copyOf(projected);
     }
 
     public String getViewerId() { return viewerId; }

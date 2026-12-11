@@ -13,10 +13,16 @@ import domain.model.BettingEngine;
 import domain.model.BettingResult;
 import domain.model.BettingStreet;
 import domain.model.Card;
+import domain.model.Deck;
+import domain.model.HandPositions;
+import domain.model.PlayerType;
+import domain.model.Rank;
+import domain.model.Suit;
 import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.Player;
+import domain.model.PlayStats;
 import domain.model.PlayerState;
 import domain.model.PlayerStatus;
 import domain.model.BettingProgress;
@@ -25,17 +31,21 @@ import domain.model.PreflopRaiseType;
 import domain.model.ResolvedActionType;
 import domain.model.RoundState;
 import domain.model.Settlement;
+import domain.model.Statistic;
 import domain.model.StatsContext;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.Optional;
 import java.util.Random;
 import java.util.function.Supplier;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class CompletedStatisticsIntegrationTest {
     @Test
     void rejectingALaterPlayersCompletionKeepsOriginalCollectorsRetryable() {
@@ -49,27 +59,32 @@ class CompletedStatisticsIntegrationTest {
         }
         GameState showdown = runout;
         Settlement paid = new PotSettlement().settle(showdown);
-        MatchStatistics before = new MatchStatistics(showdown);
+        Map<String, PlayStats> collectors = collectorsFor(showdown);
+        HandStatistics before = new HandStatistics(showdown.getHandId(), collectors);
         StatsContext context = new StatsContext(PreflopRaiseType.NONE, false, false, false);
         StatsAction fold = new StatsAction(Outcome.ACCEPTED,
                 new ResolvedAction(BettingStreet.RIVER, ResolvedActionType.FOLD, 0), context);
         AcceptedAction contradictoryFold = new AcceptedAction(showdown.getHandId(), "p1",
                 fold, 0, false);
-        List<AcceptedAction> invalid = List.of(check.getAcceptedAction(), contradictoryFold);
+        AcceptedAction openingCheck = check.getAcceptedAction();
+        before.accept(openingCheck);
+        before.accept(contradictoryFold);
+        List<AcceptedAction> invalid = List.of(openingCheck, contradictoryFold);
 
         assertThrows(IllegalArgumentException.class, () -> {
             MatchStatistics unexpected = before.complete(showdown, paid, invalid);
             long completedHands = unexpected.snapshot().get("p1").getHandsPlayed();
             fail("Accepted the contradictory fold and completed " + completedHands + " hands.");
         });
-        assertEquals(0, before.snapshot().get("p0").getHandsPlayed());
-        assertEquals(0, before.snapshot().get("p1").getHandsPlayed());
+        assertEquals(0, collectors.get("p0").getHandsPlayed());
+        assertEquals(0, collectors.get("p1").getHandsPlayed());
 
-        List<AcceptedAction> corrected = List.of(check.getAcceptedAction());
-        MatchStatistics completed = before.complete(showdown, paid, corrected);
+        collectors.put("p1", pendingStatistics(showdown.getHandId(), true));
+        HandStatistics corrected = new HandStatistics(showdown.getHandId(), collectors);
+        MatchStatistics completed = corrected.complete(showdown, paid, List.of(openingCheck));
         assertEquals(1, completed.snapshot().get("p0").getHandsPlayed());
         assertEquals(1, completed.snapshot().get("p1").getHandsPlayed());
-        assertEquals(0, before.snapshot().get("p0").getHandsPlayed());
+        assertEquals(0, collectors.get("p0").getHandsPlayed());
     }
 
     @Test
@@ -87,6 +102,16 @@ class CompletedStatisticsIntegrationTest {
         assertTrue(view(session).getHoleCards().isEmpty());
         for (int i = 0; i < 5; i++) act(session, ActionType.FOLD);
         Map<String, StatisticsView> pending = session.getStatistics();
+        HandCompletion preview = session.prepareHandCompletion();
+        HandCompletion.AccountChange bigBlind = preview.getAccounts().get("fixture-account-2");
+        Map<Statistic, Long> counts = bigBlind.getStatistics().getCounts();
+        assertEquals(100_010L, bigBlind.getBalanceAfter());
+        assertEquals(1L, counts.get(Statistic.HANDS));
+        assertEquals(0L, counts.get(Statistic.VPIP));
+        assertEquals(0L, counts.get(Statistic.SHOWDOWN_PAYOUT));
+        assertEquals(0, session.getStatistics().get(ids.get(2)).getHandsPlayed());
+        assertEquals(30L, view(session).getPot());
+
         session.revealCards();
         assertEquals(2, view(session).getHoleCards().size());
         Settlement paid = session.settleHand();
@@ -135,12 +160,28 @@ class CompletedStatisticsIntegrationTest {
         act(session, ActionType.CHECK);
         Settlement paid = session.settleHand();
 
-        MatchStatistics totals = new MatchStatistics(beforeFlop);
+        Map<String, PlayStats> collectors = collectorsFor(beforeFlop);
+        HandStatistics pending = new HandStatistics(beforeFlop.getHandId(), collectors);
         Supplier<MatchStatistics> completeBeforeFlop =
-                () -> totals.complete(beforeFlop, paid, List.of());
+                () -> pending.complete(beforeFlop, paid, List.of());
         assertThrows(IllegalArgumentException.class, completeBeforeFlop::get);
-        assertTrue(totals.snapshot().values().stream()
-                .allMatch(stats -> stats.getHandsPlayed() == 0));
+        assertTrue(collectors.values().stream().allMatch(stats -> stats.getHandsPlayed() == 0));
+    }
+
+    private static Map<String, PlayStats> collectorsFor(GameState hand) {
+        Map<String, PlayStats> collectors = new LinkedHashMap<>();
+        for (PlayerState player : hand.getPlayerStates()) {
+            String id = player.getPlayer().getId();
+            boolean dealtIn = !player.getHoleCards().isEmpty();
+            collectors.put(id, pendingStatistics(hand.getHandId(), dealtIn));
+        }
+        return collectors;
+    }
+
+    private static PlayStats pendingStatistics(String handId, boolean dealtIn) {
+        PlayStats stats = new PlayStats();
+        stats.beginHand(handId, dealtIn);
+        return stats;
     }
 
     @Test
@@ -235,10 +276,15 @@ class CompletedStatisticsIntegrationTest {
         List<PlayerState> players = new ArrayList<>(hand.getPlayerStates());
         Player first = players.get(0).getPlayer();
         Player second = players.get(1).getPlayer();
-        players.set(0, new PlayerState(new Player(first.getId(), 0, first.getType(), 0),
-                PlayerStatus.ALL_IN, players.get(0).getHoleCards(), 3000, 3000));
-        players.set(1, new PlayerState(new Player(second.getId(), 1, second.getType(), 2990),
-                PlayerStatus.ACTIVE, players.get(1).getHoleCards(), 10, 10));
+        Player allIn = first.withChipStack(0);
+        PlayerState shover = new PlayerState(allIn, PlayerStatus.ALL_IN,
+                players.get(0).getHoleCards(), 3000, 3000);
+        players.set(0, shover);
+
+        Player facingRaise = second.withChipStack(2990);
+        PlayerState caller = new PlayerState(facingRaise, PlayerStatus.ACTIVE,
+                players.get(1).getHoleCards(), 10, 10);
+        players.set(1, caller);
         return new GameState(
                 new HandContext(hand.getConfig(), hand.getHandId(), hand.getPositions()),
                 players,
@@ -248,37 +294,45 @@ class CompletedStatisticsIntegrationTest {
                 new BettingHistory());
     }
 
-    private static domain.model.GameState headsUpHand() {
+    private static GameState headsUpHand() {
         return headsUpHand(new GameConfig());
     }
 
-    private static domain.model.GameState headsUpHand(GameConfig config) {
-        List<domain.model.Card> deck = new java.util.ArrayList<>(new domain.model.Deck().deal(52));
-        List<Card> first = List.of(new Card(domain.model.Rank.ACE, domain.model.Suit.CLUBS),
-                new domain.model.Card(domain.model.Rank.ACE, domain.model.Suit.DIAMONDS));
-        List<Card> second = List.of(new Card(domain.model.Rank.KING, domain.model.Suit.CLUBS),
-                new domain.model.Card(domain.model.Rank.QUEEN, domain.model.Suit.HEARTS));
+    private static GameState headsUpHand(GameConfig config) {
+        List<Card> deck = new ArrayList<>(new Deck().deal(52));
+        List<Card> first = List.of(new Card(Rank.ACE, Suit.CLUBS),
+                new Card(Rank.ACE, Suit.DIAMONDS));
+        List<Card> second = List.of(new Card(Rank.KING, Suit.CLUBS),
+                new Card(Rank.QUEEN, Suit.HEARTS));
         deck.removeAll(first);
         deck.removeAll(second);
-        List<domain.model.PlayerState> players = new java.util.ArrayList<>();
+        List<PlayerState> players = headsUpPlayers(config, first, second);
+
+        // Board after burns is 3C 4C 5C 7C 9C; p0's AC makes the stronger flush.
+        HandContext hand = new HandContext(config, "last", new HandPositions(0, 0, 1));
+        BoardState board = new BoardState(List.of(), deck);
+        BettingProgress bets = new BettingProgress(10, 20, Set.of("p0"), Set.of());
+        RoundState round = new RoundState(GamePhase.PREFLOP, Optional.of("p0"), bets);
+        return new GameState(hand, players, board, round, new BettingHistory());
+    }
+
+    private static List<PlayerState> headsUpPlayers(GameConfig config, List<Card> first,
+            List<Card> second) {
+        List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
             long stack = seat == 0 ? config.getInitialTotalChips() - 20 : 0;
-            PlayerStatus status = seat == 0 ? PlayerStatus.ACTIVE : seat == 1
-                    ? domain.model.PlayerStatus.ALL_IN : domain.model.PlayerStatus.ELIMINATED;
-            players.add(new domain.model.PlayerState(new domain.model.Player("p" + seat, seat,
-                    domain.model.PlayerType.HUMAN, stack), status,
-                    seat == 0 ? first : seat == 1 ? second : List.of(), seat < 2 ? 10 : 0,
-                    seat < 2 ? 10 : 0));
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, stack);
+            PlayerState participant;
+            if (seat == 0) {
+                participant = new PlayerState(player, PlayerStatus.ACTIVE, first, 10, 10);
+            } else if (seat == 1) {
+                participant = new PlayerState(player, PlayerStatus.ALL_IN, second, 10, 10);
+            } else {
+                participant = new PlayerState(player, PlayerStatus.ELIMINATED, List.of(), 0, 0);
+            }
+            players.add(participant);
         }
-        // Board after burns is 3C 4C 5C 7C 9C; p0's AC makes the stronger flush.
-        return new GameState(
-                new HandContext(config, "last", new domain.model.HandPositions(0, 0, 1)),
-                players,
-                new BoardState(List.of(), deck),
-                new RoundState(GamePhase.PREFLOP, java.util.Optional.of("p0"),
-                        new domain.model.BettingProgress(10, 20, java.util.Set.of("p0"),
-                                java.util.Set.of())),
-                new BettingHistory());
+        return players;
     }
 
     private static SetupSession session() {

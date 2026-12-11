@@ -16,7 +16,9 @@ final class BotTable {
             Map<String, OpponentModel> previous) {
         this.matchId = matchId;
         this.sequence = sequence;
-        players = roster.stream().map(Player::getId).collect(Collectors.toUnmodifiableSet());
+        players = roster.stream()
+                .map(Player::getId)
+                .collect(Collectors.toUnmodifiableSet());
         models = seatBots(roster, previous);
     }
 
@@ -28,11 +30,14 @@ final class BotTable {
     }
 
     static BotTable start(GameState state) {
-        return new BotTable(UUID.randomUUID().toString(), 0, state.getPlayers(), Map.of());
+        String matchId = UUID.randomUUID().toString();
+        List<Player> roster = state.getPlayers();
+        return new BotTable(matchId, 0, roster, Map.of());
     }
 
     BotTable reseat(GameState hand) {
-        return new BotTable(matchId, sequence, hand.getPlayers(), models);
+        List<Player> roster = hand.getPlayers();
+        return new BotTable(matchId, sequence, roster, models);
     }
 
     private Map<String, OpponentModel> seatBots(List<Player> roster,
@@ -40,8 +45,9 @@ final class BotTable {
         Map<String, OpponentModel> seated = new LinkedHashMap<>();
         for (Player player : roster) {
             if (player.getType() == PlayerType.BOT) {
-                String id = player.getId();
-                seated.put(id, seatModel(id, previous));
+                String botId = player.getId();
+                OpponentModel model = seatModel(botId, previous);
+                seated.put(botId, model);
             }
         }
         return Map.copyOf(seated);
@@ -49,8 +55,11 @@ final class BotTable {
 
     private OpponentModel seatModel(String bot, Map<String, OpponentModel> previous) {
         Set<String> opponents = opponentsOf(bot);
-        return previous.containsKey(bot) ? previous.get(bot).reseat(opponents)
-                : new OpponentModel(matchId, bot, opponents);
+        if (previous.containsKey(bot)) {
+            OpponentModel model = previous.get(bot);
+            return model.reseat(opponents);
+        }
+        return new OpponentModel(matchId, bot, opponents);
     }
 
     private Set<String> opponentsOf(String bot) {
@@ -59,21 +68,36 @@ final class BotTable {
 
     BotTable after(AcceptedAction action, LegalActions before, boolean position) {
         long next = Math.incrementExact(sequence);
-        Set<ResolvedActionType> choices = before.getActions().stream()
-                .map(type -> ResolvedActionType.valueOf(type.name())).collect(Collectors.toSet());
-        DecisionContext context = new DecisionContext(action.getStreet(), choices, position);
-        return new BotTable(this, new PublicDecision(matchId, next, action, context,
-                DecisionOrigin.PLAYER_CHOICE));
+        DecisionContext context = decisionContext(action, before, position);
+        PublicDecision observation = new PublicDecision(matchId, next, action, context,
+                DecisionOrigin.PLAYER_CHOICE);
+        return new BotTable(this, observation);
+    }
+
+    private DecisionContext decisionContext(AcceptedAction action, LegalActions legal,
+            boolean inPosition) {
+        Set<ResolvedActionType> choices = new HashSet<>();
+        for (ActionType actionType : legal.getActions()) {
+            String actionName = actionType.name();
+            ResolvedActionType resolvedAction = ResolvedActionType.valueOf(actionName);
+            choices.add(resolvedAction);
+        }
+        return new DecisionContext(action.getStreet(), choices, inPosition);
     }
 
     BotTable afterDeparture(AcceptedAction action) {
-        return new BotTable(this, new PublicDecision(matchId, Math.incrementExact(sequence), action,
-                DecisionOrigin.DEPARTURE));
+        long next = Math.incrementExact(sequence);
+        PublicDecision observation = new PublicDecision(matchId, next, action,
+                DecisionOrigin.DEPARTURE);
+        return new BotTable(this, observation);
     }
 
     private Map<String, OpponentModel> modelsAfter(PublicDecision event) {
         Map<String, OpponentModel> updated = new LinkedHashMap<>();
-        models.forEach((id, model) -> updated.put(id, model.after(event)));
+        models.forEach((id, model) -> {
+            OpponentModel learned = model.after(event);
+            updated.put(id, learned);
+        });
         return Map.copyOf(updated);
     }
 
@@ -81,10 +105,13 @@ final class BotTable {
         if (!models.containsKey(bot)) {
             throw new IllegalArgumentException("Choose a bot in the current match.");
         }
-        Map<String, OpponentBeliefs> result = new LinkedHashMap<>();
+        Map<String, OpponentBeliefs> beliefs = new LinkedHashMap<>();
         OpponentModel model = models.get(bot);
-        opponentsOf(bot).forEach(id -> result.put(id, model.snapshot(id)));
-        return Map.copyOf(result);
+        for (String opponentId : opponentsOf(bot)) {
+            OpponentBeliefs opponent = model.snapshot(opponentId);
+            beliefs.put(opponentId, opponent);
+        }
+        return Map.copyOf(beliefs);
     }
 
     String getMatchId() { return matchId; }

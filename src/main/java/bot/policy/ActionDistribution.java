@@ -2,14 +2,19 @@ package bot.policy;
 
 import domain.model.ActionRequest;
 import domain.model.ActionType;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
-import java.util.stream.Collectors;
+import java.util.stream.DoubleStream;
 
 /** Immutable normalized policy; sampling is pure and uses explicit enum order. */
 public final class ActionDistribution {
+    private static final String INVALID_WEIGHTS =
+            "Use an identity and finite positive action weights.";
     private final String playerId;
     private final Map<ActionType, Double> probabilities;
     private final List<ActionType> order;
@@ -19,38 +24,89 @@ public final class ActionDistribution {
         requireIdentityAndWeights(playerId, weights);
         requireTarget(weights, target);
         this.playerId = playerId;
-        probabilities = Map.copyOf(normalize(weights));
-        order = weights.keySet().stream().sorted().collect(Collectors.toUnmodifiableList());
+        Map<ActionType, Double> normalized = normalize(weights);
+        probabilities = Map.copyOf(normalized);
+        order = samplingOrder(weights);
         this.target = target;
     }
 
     private void requireIdentityAndWeights(String id, Map<ActionType, Double> weights) {
-        if (id.isBlank() || weights.isEmpty()
-                || weights.values().stream().anyMatch(value -> !Double.isFinite(value)
-                || value <= 0)) {
-            throw new IllegalArgumentException(
-                    "Use an identity and finite positive action weights.");
+        if (id.isBlank() || weights.isEmpty()) {
+            throw new IllegalArgumentException(INVALID_WEIGHTS);
+        }
+        if (hasInvalidWeight(weights)) {
+            throw new IllegalArgumentException(INVALID_WEIGHTS);
         }
     }
 
+    private boolean hasInvalidWeight(Map<ActionType, Double> weights) {
+        for (double weight : weights.values()) {
+            if (isInvalidWeight(weight)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isInvalidWeight(double weight) {
+        if (!Double.isFinite(weight)) {
+            return true;
+        }
+        return weight <= 0;
+    }
+
     private void requireTarget(Map<ActionType, Double> weights, OptionalLong target) {
-        boolean bet = weights.containsKey(ActionType.BET);
-        boolean raise = weights.containsKey(ActionType.RAISE);
-        if ((bet && raise) || (bet || raise) != target.isPresent()
-                || (target.isPresent() && target.getAsLong() <= 0)) {
+        if (!targetMatchesWagers(weights, target)) {
             throw new IllegalArgumentException("One positive target is required only for a wager.");
         }
     }
 
-    private Map<ActionType, Double> normalize(Map<ActionType, Double> weights) {
-        double total = weights.values().stream().mapToDouble(Double::doubleValue).sum();
-        Map<ActionType, Double> result = new EnumMap<>(ActionType.class);
-        weights.forEach((type, weight) -> result.put(type, weight / total));
-        if (result.values().stream().anyMatch(value -> value == 0)) {
-            throw new IllegalArgumentException(
-                    "Weights cannot be normalized to positive probabilities.");
+    private boolean targetMatchesWagers(Map<ActionType, Double> weights, OptionalLong target) {
+        boolean hasBet = weights.containsKey(ActionType.BET);
+        boolean hasRaise = weights.containsKey(ActionType.RAISE);
+        if (hasBet && hasRaise) {
+            return false;
         }
-        return result;
+
+        boolean hasWager = hasBet || hasRaise;
+        if (hasWager != target.isPresent()) {
+            return false;
+        }
+        if (!hasWager) {
+            return true;
+        }
+        return target.getAsLong() > 0;
+    }
+
+    private Map<ActionType, Double> normalize(Map<ActionType, Double> weights) {
+        // Preserve the compensated floating-point sum used for normalization.
+        Collection<Double> actionWeights = weights.values();
+        DoubleStream numericWeights = actionWeights.stream().mapToDouble(Double::doubleValue);
+        double totalWeight = numericWeights.sum();
+        Map<ActionType, Double> normalized = new EnumMap<>(ActionType.class);
+        for (Map.Entry<ActionType, Double> entry : weights.entrySet()) {
+            ActionType action = entry.getKey();
+            double weight = entry.getValue();
+            double probability = weight / totalWeight;
+            normalized.put(action, probability);
+        }
+        requirePositiveProbabilities(normalized);
+        return normalized;
+    }
+
+    private void requirePositiveProbabilities(Map<ActionType, Double> normalized) {
+        for (double probability : normalized.values()) {
+            if (probability == 0) {
+                throw new IllegalArgumentException(
+                        "Weights cannot be normalized to positive probabilities.");
+            }
+        }
+    }
+
+    private List<ActionType> samplingOrder(Map<ActionType, Double> weights) {
+        List<ActionType> actions = new ArrayList<>(weights.keySet());
+        actions.sort(Comparator.naturalOrder());
+        return List.copyOf(actions);
     }
 
     public Map<ActionType, Double> getProbabilities() { return probabilities; }
@@ -64,7 +120,8 @@ public final class ActionDistribution {
         double remaining = quantile;
         for (ActionType type : order) {
             selected = type;
-            remaining -= probabilities.get(type);
+            double actionProbability = probabilities.get(type);
+            remaining -= actionProbability;
             if (remaining < 0) {
                 break;
             }
@@ -73,8 +130,10 @@ public final class ActionDistribution {
     }
 
     private ActionRequest request(ActionType type) {
-        return type == ActionType.BET || type == ActionType.RAISE
-                ? new ActionRequest(playerId, type, target.orElseThrow())
-                : new ActionRequest(playerId, type);
+        if (type == ActionType.BET || type == ActionType.RAISE) {
+            long wagerTarget = target.orElseThrow();
+            return new ActionRequest(playerId, type, wagerTarget);
+        }
+        return new ActionRequest(playerId, type);
     }
 }

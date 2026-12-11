@@ -33,8 +33,11 @@ final class DesktopRecovery {
                 .filter(current -> current.getId().equals(challengeId))
                 .orElseThrow(() -> new IllegalArgumentException("Choose the current challenge."));
         List<Integer> answers = new ArrayList<>();
-        request.array("answers").forEach(value -> answers.add(
-                Math.toIntExact(DesktopRequest.integer(value, "answers"))));
+        request.array("answers").forEach(value -> {
+            long numericChoice = DesktopRequest.integer(value, "answers");
+            int choice = Math.toIntExact(numericChoice);
+            answers.add(choice);
+        });
         return service.claim(account, challenge, answers);
     }
 

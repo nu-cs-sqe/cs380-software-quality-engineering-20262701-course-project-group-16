@@ -68,8 +68,8 @@ public final class BettingHistory {
             return new BettingHistory(action.getPlayerId(), 0, nextRaiseCount);
         }
         if (action.isFlopContinuationBet()) {
-            return new BettingHistory(finalPreflopAggressorId,
-                    action.getRoundContributionAfter(), preflopRaiseCount);
+            long cBetTarget = action.getRoundContributionAfter();
+            return new BettingHistory(finalPreflopAggressorId, cBetTarget, preflopRaiseCount);
         }
         return this;
     }

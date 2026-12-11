@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /** Settles main and side pots. Folded chips stay in the pot, and uncalled bets are refunded. */
 public final class PotSettlement {
@@ -42,18 +41,24 @@ public final class PotSettlement {
         Settlement.Awards awards = new Settlement.Awards(layout);
         for (PotLayout.Layer layer : layout.getLayers()) {
             List<PlayerState> eligible = eligibleClaimants(layer, claimants);
-            Map<String, Long> shares = calculateShares(state, eligible, layer.getAmount());
+            long layerChips = layer.getAmount();
+            Map<String, Long> shares = calculateShares(state, eligible, layerChips);
             awards.award(layer, shares);
         }
-        return new Settlement(completedState(state, awards), awards);
+        GameState paid = completedState(state, awards);
+        return new Settlement(paid, awards);
     }
 
     private List<PlayerState> eligibleClaimants(PotLayout.Layer layer,
             List<PlayerState> claimants) {
         Set<String> eligibleIds = layer.getEligiblePlayers();
-        List<PlayerState> eligible = claimants.stream()
-                .filter(player -> eligibleIds.contains(player.getPlayerId()))
-                .collect(Collectors.toList());
+        List<PlayerState> eligible = new ArrayList<>();
+        for (PlayerState claimant : claimants) {
+            String claimantId = claimant.getPlayerId();
+            if (eligibleIds.contains(claimantId)) {
+                eligible.add(claimant);
+            }
+        }
         if (eligible.isEmpty()) {
             throw new IllegalStateException("A pot must have a remaining claimant.");
         }
@@ -64,8 +69,11 @@ public final class PotSettlement {
             long layerChips) {
         List<PlayerState> winners = showdown.winners(state, eligible);
         int dealerSeat = state.getDealerSeat();
-        winners.sort(Comparator.comparingInt(player ->
-                SeatOrder.clockwiseOffsetAfter(dealerSeat, player.getPlayer().getSeat())));
+        Comparator<PlayerState> oddChipOrder = Comparator.comparingInt(winner -> {
+            Player player = winner.getPlayer();
+            return SeatOrder.clockwiseOffsetAfter(dealerSeat, player.getSeat());
+        });
+        winners.sort(oddChipOrder);
         return splitPot(layerChips, winners);
     }
 
@@ -75,8 +83,10 @@ public final class PotSettlement {
         long oddChipCount = layerChips % winnerCount;
         Map<String, Long> shares = new LinkedHashMap<>();
         for (int index = 0; index < winnerCount; index++) {
-            String playerId = winners.get(index).getPlayerId();
-            long share = equalShare + (index < oddChipCount ? 1 : 0);
+            PlayerState winner = winners.get(index);
+            String playerId = winner.getPlayerId();
+            int oddChip = index < oddChipCount ? 1 : 0;
+            long share = equalShare + oddChip;
             shares.put(playerId, share);
         }
         return Map.copyOf(shares);
@@ -84,16 +94,21 @@ public final class PotSettlement {
 
     private GameState completedState(GameState before, Settlement.Awards awards) {
         List<PlayerState> players = paidPlayers(before, awards);
-        BettingProgress closed = new BettingProgress(0, before.getConfig().getBigBlind(),
-                Set.of(), Set.of());
+        GameConfig config = before.getConfig();
+        long bigBlind = config.getBigBlind();
+        BettingProgress closed = new BettingProgress(0, bigBlind, Set.of(), Set.of());
         RoundState complete = new RoundState(GamePhase.COMPLETION, Optional.empty(), closed);
-        return before.afterBetting(players, complete, before.getBettingHistory());
+        BettingHistory history = before.getBettingHistory();
+        return before.afterBetting(players, complete, history);
     }
 
     private List<PlayerState> paidPlayers(GameState before, Settlement.Awards awards) {
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState state : before.getPlayerStates()) {
-            players.add(state.afterSettlement(awards.chipsFor(state.getPlayerId())));
+            String playerId = state.getPlayerId();
+            long creditedChips = awards.chipsFor(playerId);
+            PlayerState paidPlayer = state.afterSettlement(creditedChips);
+            players.add(paidPlayer);
         }
         return players;
     }

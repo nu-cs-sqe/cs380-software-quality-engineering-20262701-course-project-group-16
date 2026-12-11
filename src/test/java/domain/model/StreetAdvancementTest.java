@@ -1,12 +1,9 @@
 package domain.model;
 
-import static application.FundedTableFixture.dealtHand;
-
-import application.GameInitializer;
+import org.junit.jupiter.api.Tag;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class StreetAdvancementTest {
     private final BettingEngine engine = new BettingEngine();
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: {1} to {2}")
     @CsvSource({
         "BE-SA01, PREFLOP, FLOP,     3, 36,  0, 20",
@@ -77,6 +75,7 @@ class StreetAdvancementTest {
         assertEquals(original, snapshot(before));
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "{0}: {1} with {2} remaining cards")
     @CsvSource({
         "BE-SA05-0,  PREFLOP, 0, false, 4",
@@ -115,19 +114,15 @@ class StreetAdvancementTest {
         assertEquals(original, snapshot(before));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "BE-SA08-{0}: reject advancement with pending decisions")
     @ValueSource(ints = {1, 6})
     void aPendingDecisionPreventsAdvancement(int pending) {
-        Random dealer = new SeatZeroRandom();
-        GameInitializer opening = new GameInitializer(new GameConfig(), dealer, new Random(7));
-        GameState state = dealtHand(opening, Set.of(0, 1));
-        if (pending == 1) {
-            for (int seat : new int[]{3, 4, 5, 0, 1}) {
-                state = engine.apply(state, new ActionRequest(state.getPlayers().get(seat).getId(),
-                        ActionType.CALL)).getState();
-            }
-        }
-        GameState before = state;
+        FoundationFixtures.Fixture fixture = closedRound(GamePhase.PREFLOP);
+        Set<String> actors = pending == 1 ? Set.of("p3") : FoundationFixtures.allIds();
+        fixture.actor = java.util.Optional.of("p3");
+        fixture.betting = new BettingProgress(60, 20, actors, actors);
+        GameState before = fixture.build();
         List<Object> original = snapshot(before);
         assertEquals(pending, before.getBettingProgress().getPlayersToAct().size());
 
@@ -136,6 +131,7 @@ class StreetAdvancementTest {
         assertEquals(original, snapshot(before));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "BE-SA09-{0}: a hand needs at least two participants to advance")
     @ValueSource(ints = {0, 1})
     void anUncontestedOrEmptyHandDoesNotDealMoreCards(int remaining) {
@@ -152,6 +148,7 @@ class StreetAdvancementTest {
         assertEquals(original, snapshot(before));
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "BE-SA10-{0}: empty pending set cannot hide an unpaid active player")
     @ValueSource(longs = {1, 20})
     void anActivePlayerOwingChipsPreventsAdvancement(long owed) {
@@ -165,6 +162,7 @@ class StreetAdvancementTest {
         assertEquals(original, snapshot(before));
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "BE-SA11-{0}: this phase has no next betting street")
     @EnumSource(value = GamePhase.class, names = {"SETUP", "SHOWDOWN", "COMPLETION"})
     void setupAndTerminalPhasesCannotAdvance(GamePhase phase) {
@@ -180,6 +178,7 @@ class StreetAdvancementTest {
         assertEquals(original, snapshot(before));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("BE-SA13: postflop actor selection skips folded/all-in/eliminated seats")
     void postflopActorsExcludeIneligibleSeats() {
@@ -209,6 +208,7 @@ class StreetAdvancementTest {
         assertEquals(original, snapshot(before));
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("BE-SA14: heads-up postflop action starts with the big blind")
     void headsUpActionStartsWithTheNonDealer() {
@@ -229,6 +229,7 @@ class StreetAdvancementTest {
         assertEquals(6000, after.getTotalChips());
     }
 
+    @Tag("integration")
     @ParameterizedTest(name = "BE-SA15-{0}: fewer than two active players need no new decisions")
     @ValueSource(ints = {0, 1})
     void allInRunoutDoesNotCreateUnnecessaryChecks(int active) {
@@ -257,6 +258,7 @@ class StreetAdvancementTest {
         assertEquals(active == 0 ? 120 : 6000, after.getTotalChips());
     }
 
+    @Tag("integration")
     @Test
     @DisplayName("BE-SA16: river-to-showdown needs no cards and retains the river accounting")
     void showdownDoesNotBurnOrDealAnotherCard() {
@@ -283,10 +285,25 @@ class StreetAdvancementTest {
         fixture.deal();
         Card[] cards = FoundationFixtures.cards();
         List<Card> board = List.of(cards[13], cards[14], cards[15], cards[17], cards[19]);
-        int boardSize = phase == GamePhase.PREFLOP ? 0 : phase == GamePhase.FLOP ? 3
-                : phase == GamePhase.TURN ? 4 : 5;
-        int consumed = phase == GamePhase.PREFLOP ? 0 : phase == GamePhase.FLOP ? 4
-                : phase == GamePhase.TURN ? 6 : 8;
+        int boardSize;
+        int consumed;
+        switch (phase) {
+            case PREFLOP:
+                boardSize = 0;
+                consumed = 0;
+                break;
+            case FLOP:
+                boardSize = 3;
+                consumed = 4;
+                break;
+            case TURN:
+                boardSize = 4;
+                consumed = 6;
+                break;
+            default:
+                boardSize = 5;
+                consumed = 8;
+        }
         fixture.community = new ArrayList<>(board.subList(0, boardSize));
         fixture.deck = new ArrayList<>(Arrays.asList(cards).subList(12 + consumed, 52));
         fixture.phase = phase;
@@ -323,12 +340,4 @@ class StreetAdvancementTest {
         return values;
     }
 
-    private static final class SeatZeroRandom extends Random {
-        private static final long serialVersionUID = 1L;
-
-        @Override
-        public int nextInt(int bound) {
-            return 0;
-        }
-    }
 }

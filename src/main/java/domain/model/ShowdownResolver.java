@@ -31,18 +31,26 @@ public final class ShowdownResolver {
     public ShowdownResult resolve(GameState state, Set<String> withdrawn) {
         List<PlayerState> eligible = eligibleContenders(state, withdrawn);
         boolean uncontested = eligible.size() == 1;
-        List<String> winnerIds = winners(state, eligible).stream()
-                .map(seat -> seat.getPlayer().getId()).collect(Collectors.toList());
+        List<PlayerState> winningSeats = winners(state, eligible);
+        List<String> winnerIds = winningSeats.stream()
+                .map(PlayerState::getPlayerId).collect(Collectors.toList());
         return new ShowdownResult(state.getHandId(), winnerIds, uncontested);
     }
 
     private void requireDecisionFreeHand(GameState state) {
-        GamePhase phase = state.getPhase();
-        boolean handInPlay = phase != GamePhase.SETUP && phase != GamePhase.COMPLETION;
-        if (!handInPlay || state.getBettingProgress().hasOpenDecisions()) {
+        if (!isDecisionFreeHand(state)) {
             throw new IllegalStateException(
                     "A result requires a dealt hand with no pending decisions.");
         }
+    }
+
+    private boolean isDecisionFreeHand(GameState state) {
+        GamePhase phase = state.getPhase();
+        if (phase == GamePhase.SETUP || phase == GamePhase.COMPLETION) {
+            return false;
+        }
+        BettingProgress betting = state.getBettingProgress();
+        return !betting.hasOpenDecisions();
     }
 
     List<PlayerState> eligibleContenders(GameState state, Set<String> withdrawn) {
@@ -63,16 +71,25 @@ public final class ShowdownResolver {
     }
 
     private void requireMuckingAllowed(GameState state, List<PlayerState> eligible) {
-        if (state.getPhase() != GamePhase.SHOWDOWN || eligible.stream()
-                .anyMatch(seat -> seat.getStatus() == PlayerStatus.ALL_IN)) {
+        if (state.getPhase() != GamePhase.SHOWDOWN || hasAllInClaimant(eligible)) {
             throw new IllegalStateException("Only a non-all-in showdown permits mucking.");
         }
     }
 
+    private boolean hasAllInClaimant(List<PlayerState> eligible) {
+        for (PlayerState seat : eligible) {
+            if (seat.getStatus() == PlayerStatus.ALL_IN) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void removeWithdrawnHands(List<PlayerState> eligible, Set<String> withdrawn) {
         int claimantsBeforeWithdrawal = eligible.size();
-        eligible.removeIf(seat -> withdrawn.contains(seat.getPlayer().getId()));
-        int removedClaimants = claimantsBeforeWithdrawal - eligible.size();
+        eligible.removeIf(seat -> withdrawn.contains(seat.getPlayerId()));
+        int remainingClaimants = eligible.size();
+        int removedClaimants = claimantsBeforeWithdrawal - remainingClaimants;
         if (removedClaimants != withdrawn.size()) {
             throw new IllegalArgumentException("Only live hands can withdraw a claim.");
         }
@@ -87,11 +104,14 @@ public final class ShowdownResolver {
     /** Returns a new list of tied winners in the order the eligible seats were supplied. */
     List<PlayerState> winners(GameState state, List<PlayerState> eligible) {
         List<PlayerState> winners = new ArrayList<>();
-        winners.add(eligible.get(0));
+        PlayerState firstContender = eligible.get(0);
+        winners.add(firstContender);
         for (int index = 1; index < eligible.size(); index++) {
             PlayerState candidate = eligible.get(index);
-            int comparison = evaluator.compare(holding(state, candidate),
-                    holding(state, winners.get(0)));
+            List<Card> challenger = holding(state, candidate);
+            PlayerState leader = winners.get(0);
+            List<Card> leadingHand = holding(state, leader);
+            int comparison = evaluator.compare(challenger, leadingHand);
             if (comparison > 0) {
                 winners.clear();
             }
@@ -104,7 +124,8 @@ public final class ShowdownResolver {
 
     private List<Card> holding(GameState state, PlayerState player) {
         List<Card> cards = new ArrayList<>(state.getCommunityCards());
-        cards.addAll(player.getHoleCards());
+        List<Card> holeCards = player.getHoleCards();
+        cards.addAll(holeCards);
         return cards;
     }
 }

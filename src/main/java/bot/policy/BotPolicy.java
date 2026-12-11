@@ -1,12 +1,17 @@
 package bot.policy;
 
+import bot.learning.OpponentBeliefs;
 import bot.learning.TendencyEstimate;
 import domain.model.ActionType;
 import domain.model.LegalActions;
 import domain.model.PlayerView;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalLong;
+import java.util.stream.DoubleStream;
 
 /** Bounded heuristic over estimated pot shares and authoritative options. */
 public final class BotPolicy {
@@ -22,107 +27,177 @@ public final class BotPolicy {
     public ActionDistribution distribution(PolicyRequest request, BotPersonality personality) {
         double pressure = opponentPressure(request);
         Map<ActionType, Double> weights = passiveWeights(request, personality, pressure);
-        OptionalLong target = addWager(request, personality, pressure, weights);
-        return new ActionDistribution(request.getHero().getId(), weights, target);
+        OptionalLong selectedWagerTarget = OptionalLong.empty();
+        Optional<LegalActions.Wager> supportedWager = wagerWithSufficientEquity(request);
+        if (supportedWager.isPresent()) {
+            LegalActions.Wager limits = supportedWager.orElseThrow();
+            long target = wagerTarget(request, personality, limits);
+            double weight = wagerWeight(request, personality, pressure, target);
+            if (weight > 0) {
+                ActionType action = limits.getType();
+                weights.put(action, weight);
+                selectedWagerTarget = OptionalLong.of(target);
+            }
+        }
+        PlayerView bot = request.getHero();
+        String botId = bot.getId();
+        return new ActionDistribution(botId, weights, selectedWagerTarget);
     }
 
     private Map<ActionType, Double> passiveWeights(PolicyRequest request,
             BotPersonality personality, double pressure) {
-        Map<ActionType, Double> weights = new EnumMap<>(ActionType.class);
-        long grossCallCost = request.getLegalActions().getCallCost();
+        LegalActions legal = request.getLegalActions();
+        long grossCallCost = legal.getCallCost();
         if (grossCallCost == 0) {
-            weights.put(ActionType.CHECK, 1.0);
-        } else if (request.getCallValue().riskedChips(grossCallCost) == 0) {
-            weights.put(ActionType.CALL, 1.0);
-        } else {
-            addPaidCallOrFoldWeights(request, personality, pressure, weights);
+            return singleWeight(ActionType.CHECK);
         }
+        CallValue call = request.getCallValue();
+        long chipsAtRisk = call.riskedChips(grossCallCost);
+        if (chipsAtRisk == 0) {
+            return singleWeight(ActionType.CALL);
+        }
+        return paidCallOrFoldWeights(request, personality, pressure);
+    }
+
+    private Map<ActionType, Double> paidCallOrFoldWeights(PolicyRequest request,
+            BotPersonality personality, double pressure) {
+        double equity = request.getCallValue().getEquity();
+        // These are heuristic endpoints. A finite sample does not prove a river outcome.
+        if (equity == 0) {
+            return singleWeight(ActionType.FOLD);
+        }
+        if (equity == 1) {
+            return singleWeight(ActionType.CALL);
+        }
+
+        double edge = callEdge(request, personality, pressure);
+        double callWeight = edge + MIXING_MARGIN;
+        double foldWeight = MIXING_MARGIN - edge;
+        Map<ActionType, Double> weights = new EnumMap<>(ActionType.class);
+        addPositive(weights, ActionType.CALL, callWeight);
+        addPositive(weights, ActionType.FOLD, foldWeight);
         return weights;
     }
 
-    private void addPaidCallOrFoldWeights(PolicyRequest request, BotPersonality personality,
-            double pressure, Map<ActionType, Double> weights) {
-        double equity = request.getCallValue().getEquity();
-        // These are heuristic endpoints. A finite sample does not prove a river outcome.
-        if (equity == 0 || equity == 1) {
-            weights.put(equity == 0 ? ActionType.FOLD : ActionType.CALL, 1.0);
-        } else {
-            double edge = callEdge(request, personality, pressure);
-            addPositive(weights, ActionType.CALL, edge + MIXING_MARGIN);
-            addPositive(weights, ActionType.FOLD, MIXING_MARGIN - edge);
-        }
+    private Map<ActionType, Double> singleWeight(ActionType action) {
+        Map<ActionType, Double> weights = new EnumMap<>(ActionType.class);
+        weights.put(action, 1.0);
+        return weights;
     }
 
     private double callEdge(PolicyRequest request, BotPersonality personality,
             double pressure) {
-        long cost = request.getLegalActions().getCallCost();
-        double commitment = request.getCallValue().riskedChips(cost)
-                / (double) request.getHero().getChipStack();
-        double equityEdge = request.getCallValue().getEquity() - breakEvenCallEquity(request);
+        LegalActions legal = request.getLegalActions();
+        long cost = legal.getCallCost();
+        CallValue call = request.getCallValue();
+        long chipsAtRisk = call.riskedChips(cost);
+        PlayerView hero = request.getHero();
+        long remainingStack = hero.getChipStack();
+        double commitment = chipsAtRisk / (double) remainingStack;
+        double equity = call.getEquity();
+        double breakEvenEquity = breakEvenCallEquity(request);
+        double equityEdge = equity - breakEvenEquity;
         double personalityAdjustedEdge = equityEdge + personality.equityBias();
-        double positionAdjustedEdge =
-                personalityAdjustedEdge + (request.isInPosition() ? POSITION_CALL_BONUS : 0);
-        return positionAdjustedEdge - OPPONENT_PRESSURE * pressure - CALL_COMMITMENT * commitment;
+        double positionBonus = request.isInPosition() ? POSITION_CALL_BONUS : 0;
+        double positionAdjustedEdge = personalityAdjustedEdge + positionBonus;
+        double pressurePenalty = OPPONENT_PRESSURE * pressure;
+        double pressureAdjustedEdge = positionAdjustedEdge - pressurePenalty;
+        double commitmentPenalty = CALL_COMMITMENT * commitment;
+        return pressureAdjustedEdge - commitmentPenalty;
     }
 
     private double breakEvenCallEquity(PolicyRequest request) {
-        return request.getCallValue().breakEvenEquity(
-                request.getLegalActions().getCallCost()).orElse(0);
+        CallValue call = request.getCallValue();
+        LegalActions legal = request.getLegalActions();
+        long cost = legal.getCallCost();
+        OptionalDouble breakEven = call.breakEvenEquity(cost);
+        return breakEven.orElse(0);
     }
 
     private double opponentPressure(PolicyRequest request) {
-        return request.getActiveOpponents().stream()
-                .mapToDouble(opponent -> pressureFor(request, opponent)).average().orElse(0);
+        List<PlayerView> activeOpponents = request.getActiveOpponents();
+        DoubleStream pressures = activeOpponents.stream()
+                .mapToDouble(opponent -> pressureFor(request, opponent));
+        OptionalDouble meanPressure = pressures.average();
+        return meanPressure.orElse(0);
     }
 
     private double pressureFor(PolicyRequest request, PlayerView opponent) {
-        if (!request.getOpponents().containsKey(opponent.getId())) {
+        Map<String, OpponentBeliefs> beliefsByOpponentId = request.getOpponents();
+        String opponentId = opponent.getId();
+        if (!beliefsByOpponentId.containsKey(opponentId)) {
             return 0;
         }
-        TendencyEstimate estimate = request.getOpponents().get(opponent.getId())
-                .getAggressionEstimate(request.getStreet());
-        return (estimate.getProbability() - 0.5) * estimate.getEvidenceWeight();
+        OpponentBeliefs beliefs = beliefsByOpponentId.get(opponentId);
+        TendencyEstimate aggression = beliefs.getAggressionEstimate(request.getStreet());
+        double aggressionProbability = aggression.getProbability();
+        double excessAggression = aggressionProbability - 0.5;
+        double evidenceWeight = aggression.getEvidenceWeight();
+        return excessAggression * evidenceWeight;
     }
 
-    private OptionalLong addWager(PolicyRequest request, BotPersonality personality,
-            double pressure, Map<ActionType, Double> weights) {
-        if (request.getLegalActions().getWager().isEmpty()
-                || request.getCallValue().getEquity() < breakEvenCallEquity(request)) {
-            return OptionalLong.empty();
+    private Optional<LegalActions.Wager> wagerWithSufficientEquity(PolicyRequest request) {
+        Optional<LegalActions.Wager> legalWager = request.getLegalActions().getWager();
+        if (legalWager.isEmpty()) {
+            return legalWager;
         }
-        LegalActions.Wager limits = request.getLegalActions().getWager().orElseThrow();
-        long target = wagerTarget(request, personality, limits);
-        double weight = wagerWeight(request, personality, pressure, target);
-        addPositive(weights, limits.getType(), weight);
-        return weight > 0 ? OptionalLong.of(target) : OptionalLong.empty();
+        double equity = request.getCallValue().getEquity();
+        double breakEvenEquity = breakEvenCallEquity(request);
+        return equity < breakEvenEquity ? Optional.empty() : legalWager;
     }
 
     private double wagerWeight(PolicyRequest request, BotPersonality personality,
             double pressure, long target) {
-        double strength = request.getCallValue().getEquity()
-                - 1.0 / request.getParticipantCount() - VALUE_MARGIN + personality.equityBias()
-                + (request.isInPosition() ? POSITION_VALUE_BONUS : 0)
-                - OPPONENT_PRESSURE * pressure;
-        long additionalWagerChips = target - request.getHero().getRoundContribution();
-        long availableStack = request.getHero().getChipStack();
+        double strength = valueBetStrength(request, personality, pressure);
+        PlayerView hero = request.getHero();
+        long roundContribution = hero.getRoundContribution();
+        long additionalWagerChips = target - roundContribution;
+        long availableStack = hero.getChipStack();
         double commitment = additionalWagerChips / (double) availableStack;
-        return Math.max(0, strength) * AGGRESSION_WEIGHT * personality.aggressionScale()
-                * (1 - WAGER_COMMITMENT * commitment);
+        double positiveStrength = Math.max(0, strength);
+        double baseAggression = positiveStrength * AGGRESSION_WEIGHT;
+        double adjustedAggression = baseAggression * personality.aggressionScale();
+        double commitmentPenalty = WAGER_COMMITMENT * commitment;
+        double stackDiscount = 1 - commitmentPenalty;
+        return adjustedAggression * stackDiscount;
+    }
+
+    private double valueBetStrength(PolicyRequest request, BotPersonality personality,
+            double pressure) {
+        CallValue call = request.getCallValue();
+        double equity = call.getEquity();
+        int participants = request.getParticipantCount();
+        double equalShare = 1.0 / participants;
+        double edgeAboveEqualShare = equity - equalShare;
+        double valueEdge = edgeAboveEqualShare - VALUE_MARGIN;
+        double personalityAdjustedEdge = valueEdge + personality.equityBias();
+        double positionBonus = request.isInPosition() ? POSITION_VALUE_BONUS : 0;
+        double positionAdjustedEdge = personalityAdjustedEdge + positionBonus;
+        double pressurePenalty = OPPONENT_PRESSURE * pressure;
+        return positionAdjustedEdge - pressurePenalty;
     }
 
     private long wagerTarget(PolicyRequest request, BotPersonality personality,
             LegalActions.Wager limits) {
-        if (limits.getShortAllInTarget().isPresent()) {
-            return limits.getShortAllInTarget().getAsLong();
+        OptionalLong shortAllIn = limits.getShortAllInTarget();
+        if (shortAllIn.isPresent()) {
+            return shortAllIn.getAsLong();
         }
-        long calledRoundTotal = request.getHero().getRoundContribution()
-                + request.getLegalActions().getCallCost();
-        long remainingRaiseCapacity = limits.getMaximumTarget() - calledRoundTotal;
-        long desiredRaiseIncrement = Math.round(request.getCallValue().getEligiblePotAfterCall()
-                * personality.potFraction());
+        PlayerView hero = request.getHero();
+        long roundContribution = hero.getRoundContribution();
+        LegalActions legal = request.getLegalActions();
+        long callCost = legal.getCallCost();
+        long calledRoundTotal = roundContribution + callCost;
+        long allInTarget = limits.getMaximumTarget();
+        long remainingRaiseCapacity = allInTarget - calledRoundTotal;
+        CallValue call = request.getCallValue();
+        long eligiblePot = call.getEligiblePotAfterCall();
+        double unroundedRaiseIncrement = eligiblePot * personality.potFraction();
+        long desiredRaiseIncrement = Math.round(unroundedRaiseIncrement);
         long cappedRaiseIncrement = Math.min(remainingRaiseCapacity, desiredRaiseIncrement);
         long target = calledRoundTotal + cappedRaiseIncrement;
-        return Math.max(limits.getMinimumFullTarget().orElseThrow(), target);
+        long minimumFullTarget = limits.getMinimumFullTarget().orElseThrow();
+        return Math.max(minimumFullTarget, target);
     }
 
     private void addPositive(Map<ActionType, Double> weights, ActionType type,

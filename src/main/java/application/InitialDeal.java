@@ -1,13 +1,7 @@
 package application;
 
-import domain.model.Card;
-import domain.model.Deck;
-import domain.model.GameConfig;
-import domain.model.GameState;
-import domain.model.PlayerState;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import domain.model.*;
+import java.util.*;
 
 /** Deals a new deck into an initialized table; never owns match setup or player counts. */
 final class InitialDeal {
@@ -22,11 +16,14 @@ final class InitialDeal {
         deck.shuffle();
         List<List<Card>> hands = dealHoleCards(table, deck);
         List<PlayerState> players = playersWithCards(table, hands);
-        return table.afterInitialDeal(players, deck.deal(deck.remainingCards()));
+        int undealtCardCount = deck.remainingCards();
+        List<Card> remainingDeck = deck.deal(undealtCardCount);
+        return table.afterInitialDeal(players, remainingDeck);
     }
 
     private List<List<Card>> dealHoleCards(GameState table, Deck deck) {
-        int seatCount = table.getConfig().getSeatCount();
+        GameConfig config = table.getConfig();
+        int seatCount = config.getSeatCount();
         List<List<Card>> hands = emptyHands(seatCount);
         for (int round = 0; round < GameConfig.HOLE_CARDS_PER_PLAYER; round++) {
             dealClockwise(table, hands, deck);
@@ -43,20 +40,30 @@ final class InitialDeal {
     }
 
     private void dealClockwise(GameState table, List<List<Card>> hands, Deck deck) {
-        for (int distance = 1; distance <= hands.size(); distance++) {
-            int seat = (table.getDealerSeat() + distance) % hands.size();
-            if (table.getPlayerStates().get(seat).isDealtSeat()) {
-                hands.get(seat).addAll(deck.deal(1));
+        int seatCount = hands.size();
+        int dealerSeat = table.getDealerSeat();
+        List<PlayerState> players = table.getPlayerStates();
+        for (int distance = 1; distance <= seatCount; distance++) {
+            int seat = (dealerSeat + distance) % seatCount;
+            PlayerState player = players.get(seat);
+            if (!player.isDealtSeat()) {
+                continue;
             }
+            List<Card> holeCards = hands.get(seat);
+            List<Card> nextCard = deck.deal(1);
+            holeCards.addAll(nextCard);
         }
     }
 
     private List<PlayerState> playersWithCards(GameState table, List<List<Card>> hands) {
         List<PlayerState> players = new ArrayList<>();
         for (PlayerState before : table.getPlayerStates()) {
-            players.add(new PlayerState(before.getPlayer(), before.getStatus(),
-                    hands.get(before.getPlayer().getSeat()),
-                    before.getRoundContribution(), before.getHandContribution()));
+            Player player = before.getPlayer();
+            PlayerStatus status = before.getStatus();
+            List<Card> holeCards = hands.get(player.getSeat());
+            PlayerState dealt = new PlayerState(player, status, holeCards,
+                    before.getRoundContribution(), before.getHandContribution());
+            players.add(dealt);
         }
         return players;
     }

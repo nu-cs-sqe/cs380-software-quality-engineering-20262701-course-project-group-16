@@ -13,9 +13,12 @@ final class AuthenticatedSeats {
             throw new IllegalArgumentException("Choose one to six authenticated human accounts.");
         }
         Set<String> accountIds = new HashSet<>();
-        for (AuthenticatedProfile account : new TreeMap<>(seats).values()) {
+        Map<Integer, AuthenticatedProfile> orderedSeats = new TreeMap<>(seats);
+        for (AuthenticatedProfile account : orderedSeats.values()) {
             profiles.requireAccount(account);
-            if (!accountIds.add(account.getProfile().getProfileId())) {
+            PlayerProfile profile = account.getProfile();
+            String accountId = profile.getProfileId();
+            if (!accountIds.add(accountId)) {
                 throw new IllegalArgumentException("A profile may occupy only one seat.");
             }
         }
@@ -26,17 +29,24 @@ final class AuthenticatedSeats {
         List<Player> humans = opening.getPlayers().stream()
                 .filter(player -> player.getType() == PlayerType.HUMAN)
                 .collect(Collectors.toList());
-        boolean seatsMatch = humans.size() == seats.size()
-                && humans.stream().allMatch(player -> seats.containsKey(player.getSeat()));
-        if (!seatsMatch) {
+        if (!matchesSelectedSeats(humans)) {
             throw new IllegalArgumentException("Selected players must match authenticated seats.");
         }
 
         Map<String, String> accounts = new LinkedHashMap<>();
         for (Player player : humans) {
-            AuthenticatedProfile account = seats.get(player.getSeat());
-            accounts.put(player.getId(), account.getProfile().getProfileId());
+            int seat = player.getSeat();
+            AuthenticatedProfile account = seats.get(seat);
+            PlayerProfile profile = account.getProfile();
+            accounts.put(player.getId(), profile.getProfileId());
         }
         return Map.copyOf(accounts);
+    }
+
+    private boolean matchesSelectedSeats(List<Player> humans) {
+        if (humans.size() != seats.size()) {
+            return false;
+        }
+        return humans.stream().allMatch(player -> seats.containsKey(player.getSeat()));
     }
 }

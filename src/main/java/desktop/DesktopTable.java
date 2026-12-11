@@ -24,17 +24,14 @@ final class DesktopTable {
     private Set<ReviewedHand.Rule> reviewRules = Set.of();
     private boolean shared;
     private Optional<String> owner = Optional.empty();
-    private Optional<ReviewedHand> review = Optional.empty();
     private final List<Map<String, Object>> pastHands = new ArrayList<>();
     private long revision;
     private long handNumber;
-    private int reportedActions;
     private final String engineId = UUID.randomUUID().toString();
     private long snapshotSequence;
     private boolean projectedDealAuthorization;
     private Optional<Map<String, Object>> publicSnapshot = Optional.empty();
     private Optional<String> projectedOwner = Optional.empty();
-    private Map<String, String> before = Map.of();
 
     DesktopTable(ProfileService profiles, TableAccountStore store, DesktopAccounts accounts,
             BotScheduler scheduler, Executor storage, Executor tableOwner) {
@@ -43,7 +40,8 @@ final class DesktopTable {
         this.accounts = accounts;
         this.storage = storage;
         this.tableOwner = tableOwner;
-        bots = new BotController(session, scheduler, this::botStateChanged);
+        bots = new BotController(session, scheduler, this::invalidateSnapshot,
+                this::botActionAccepted);
     }
 
     Map<String, Object> start(DesktopRequest request) {
@@ -82,28 +80,23 @@ final class DesktopTable {
         if (shared) {
             owner = Optional.empty();
         }
-        review = Optional.of(session.beginReview(reviewRules));
+        session.beginReview(reviewRules);
         handNumber++;
-        reportedActions = 0;
         payment = Payment.IDLE;
-        SetupView view = view();
-        Map<String, String> stacks = new LinkedHashMap<>();
-        for (Player player : view.getPlayers()) {
-            long invested = view.getHandContribution(player.getSeat());
-            long opening = Math.addExact(player.getChipStack(), invested);
-            stacks.put(player.getId(), Long.toString(opening));
-        }
-        before = Map.copyOf(stacks);
     }
 
-    private boolean hasSignedInSeat() {
-        return session.getProfileIds().values().stream().anyMatch(accounts::active);
+    private boolean hasSignedInRemainingPlayer() {
+        return session.getProfileIds().entrySet().stream()
+                .filter(seat -> !session.hasDeparted(seat.getKey()))
+                .map(Map.Entry::getValue)
+                .anyMatch(accounts::active);
     }
 
     Map<String, Object> state() {
         requireOpen();
         Optional<String> activeOwner = owner.filter(accounts::active);
-        boolean dealAuthorized = session.getSettlement().isPresent() && hasSignedInSeat();
+        boolean dealAuthorized = session.getSettlement().isPresent()
+                && hasSignedInRemainingPlayer();
         if (!projectedOwner.equals(activeOwner) || projectedDealAuthorization != dealAuthorized) {
             projectedDealAuthorization = dealAuthorized;
             projectedOwner = activeOwner;
@@ -131,8 +124,8 @@ final class DesktopTable {
     private Map<String, Object> buildSnapshot() {
         DesktopSnapshot snapshot = new DesktopSnapshot(session, accounts);
         Map<String, Object> response =
-                snapshot.render(revision, handNumber, before, projectedDealAuthorization);
-        ReviewedHand hand = review.orElseThrow();
+                snapshot.render(revision, handNumber, projectedDealAuthorization);
+        ReviewedHand hand = session.currentReview();
         response.put("visibility", hand.visibility());
         response.put("shown", hand.shown());
         response.put("events", hand.events());
@@ -147,7 +140,6 @@ final class DesktopTable {
             response.put("runout", runout);
         }
         response.put("mode", shared ? "SHARED" : "SOLO");
-        response.put("capacity", view().getPlayers().size());
         response.put("seatOptions", seatOptions(hand));
         response.put("lifecycle", lifecycle());
         response.put("engineId", engineId);
@@ -200,7 +192,7 @@ final class DesktopTable {
         if (bots.isThinking()) {
             return "BOT_THINKING";
         }
-        if (review.orElseThrow().nextToShow().isPresent()) {
+        if (session.currentReview().nextToShow().isPresent()) {
             return "AWAITING_DISCLOSURE";
         }
         return "AWAITING_ACTION";
@@ -283,7 +275,6 @@ final class DesktopTable {
                 throw new IllegalArgumentException("Unknown desktop operation.");
         }
         lockPreviousOwnerOnHandoff(previous);
-        reportedActions = session.getAcceptedActions().size();
         revision++;
         invalidateSnapshot();
         bots.continuePlay();
@@ -296,15 +287,18 @@ final class DesktopTable {
             return Optional.empty();
         }
         Map<String, String> bindings = session.getProfileIds();
-        Optional<String> showing = review.flatMap(ReviewedHand::nextToShow);
+        Optional<String> showing = session.currentReview().nextToShow();
         if (showing.isPresent()) {
             return showing.map(bindings::get);
         }
         SetupView current = view();
         int seat = current.getCurrentActorSeat();
-        return seat < 0 ? Optional.empty()
-                : Optional.of(current.getPlayers().get(seat).getId())
-                        .filter(bindings::containsKey).map(bindings::get);
+        if (seat < 0) {
+            return Optional.empty();
+        }
+        Player actor = current.getPlayers().get(seat);
+        String playerId = actor.getId();
+        return Optional.of(playerId).filter(bindings::containsKey).map(bindings::get);
     }
 
     private void lockPreviousOwnerOnHandoff(Optional<String> before) {
@@ -315,7 +309,7 @@ final class DesktopTable {
     }
 
     private void startNextHand() {
-        if (!hasSignedInSeat()) {
+        if (!hasSignedInRemainingPlayer()) {
             throw new IllegalStateException("Sign in to deal the next hand.");
         }
         Map<String, Object> previous = publicHistory();
@@ -328,7 +322,6 @@ final class DesktopTable {
     private void closeTable() {
         session.endTable();
         pastHands.clear();
-        review = Optional.empty();
         owner = Optional.empty();
         open = false;
         bots.cancel();
@@ -380,7 +373,7 @@ final class DesktopTable {
     private void showdownHandoff(DesktopRequest request) {
         String account = request.text("accountId");
         String player = playerFor(account);
-        if (!review.orElseThrow().nextToShow().filter(player::equals).isPresent()) {
+        if (session.currentReview().nextToShow().filter(player::equals).isEmpty()) {
             throw new IllegalStateException("Wait for this seat's showdown turn.");
         }
         owner = Optional.of(account);
@@ -400,7 +393,7 @@ final class DesktopTable {
 
     private Map<String, Object> inspect(DesktopRequest request) {
         String player = authorizedPlayer(request);
-        ReviewedHand hand = review.orElseThrow();
+        ReviewedHand hand = session.currentReview();
         return Map.of("cards", hand.ownerCards(player), "deferred", hand.showAfterHand(player),
                 "validForMillis", accounts.idleLimitMillis(), "engineId", engineId,
                 "handId", view().getHandId(), "revision", revision);
@@ -430,8 +423,9 @@ final class DesktopTable {
     }
 
     private Map<String, Object> publicHistory() {
+        SetupView hand = view();
         List<Map<String, Object>> seats = new ArrayList<>();
-        for (Player player : view().getPlayers()) {
+        for (Player player : hand.getPlayers()) {
             String id = player.getId();
             String name = Optional.ofNullable(session.getProfileIds().get(id))
                     .map(accounts::displayName)
@@ -439,8 +433,8 @@ final class DesktopTable {
             seats.add(Map.of("playerId", id, "name", name, "seat", player.getSeat(),
                     "type", player.getType()));
         }
-        return Map.of("number", handNumber, "handId", view().getHandId(),
-                "players", seats, "events", review.orElseThrow().events());
+        return Map.of("number", handNumber, "handId", hand.getHandId(),
+                "players", seats, "events", session.currentReview().events());
     }
 
     static final class StaleCommand extends IllegalStateException {
@@ -534,15 +528,10 @@ final class DesktopTable {
                 "quote", snapshot.wagerQuote(target));
     }
 
-    private void botStateChanged() {
-        invalidateSnapshot();
-        int actions = session.getAcceptedActions().size();
-        if (open && actions != reportedActions) {
-            reportedActions = actions;
-            lockPreviousOwnerOnHandoff(Optional.empty());
-            revision++;
-            settleIfEligible();
-        }
+    private void botActionAccepted() {
+        lockPreviousOwnerOnHandoff(Optional.empty());
+        revision++;
+        settleIfEligible();
     }
 
     boolean binds(String accountId) {

@@ -35,6 +35,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -44,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("integration")
 class ReviewedHandTest {
     private static final int PASSIVE_ACTION_LIMIT = 4 * GameConfig.SEAT_COUNT;
     private static final long DEALER_SEED = 17;
@@ -116,7 +118,7 @@ class ReviewedHandTest {
                         new BettingProgress(20, 20, pending, pending)),
                 new BettingHistory());
 
-        ReviewedHand review = new ReviewedHand(opening, Set.of());
+        ReviewedHand review = reviewOf(opening);
 
         assertEquals(Map.of("p5", "BTN/SB", "p1", "BB"), review.events().get(0).get("positions"));
     }
@@ -144,7 +146,7 @@ class ReviewedHandTest {
                 new RoundState(GamePhase.PREFLOP, Optional.of("p2"),
                         new BettingProgress(200, 100, Set.of("p2"), Set.of())),
                 new BettingHistory());
-        ReviewedHand review = new ReviewedHand(before, Set.of());
+        ReviewedHand review = reviewOf(before);
         assertTrue(review.shown().isEmpty());
         assertEquals(Map.of("p0", "BTN", "p1", "SB", "p2", "BB"),
                 review.events().get(0).get("positions"));
@@ -177,10 +179,16 @@ class ReviewedHandTest {
                 lastEvent(review).get("refunds"));
         assertEquals(List.of("p0", "p1", "p2"), review.events().get(0).get("dealt"));
 
-        ReviewedHand openedAtShowdown = new ReviewedHand(finalHand, Set.of());
+        Map<String, Long> openingStacks = TableRoster.startingStacks(before);
+        ReviewedHand openedAtShowdown = new ReviewedHand(finalHand, openingStacks, Set.of());
         assertEquals(review.shown(), openedAtShowdown.shown());
         assertEquals("SHOWDOWN", lastEvent(openedAtShowdown).get("kind"));
         assertTrue(openedAtShowdown.nextToShow().isEmpty());
+    }
+
+    private static ReviewedHand reviewOf(GameState opening) {
+        Map<String, Long> openingStacks = TableRoster.startingStacks(opening);
+        return new ReviewedHand(opening, openingStacks, Set.of());
     }
 
     @Test

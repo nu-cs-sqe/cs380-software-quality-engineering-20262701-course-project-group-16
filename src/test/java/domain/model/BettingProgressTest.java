@@ -1,9 +1,11 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class BettingProgressTest {
 
     @Test

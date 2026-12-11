@@ -19,12 +19,18 @@ public final class RoundState {
 
     private void validateCurrentActor() {
         Set<String> pending = betting.getPlayersToAct();
-        boolean actorMatchesPending = actor.map(pending::contains)
-                .orElse(pending.isEmpty());
-        if (!actorMatchesPending) {
+        if (!actorMatchesPending(pending)) {
             throw new IllegalArgumentException(
                     "The current actor must be a pending active player.");
         }
+    }
+
+    private boolean actorMatchesPending(Set<String> pending) {
+        if (actor.isEmpty()) {
+            return pending.isEmpty();
+        }
+        String actorId = actor.orElseThrow();
+        return pending.contains(actorId);
     }
 
     private void requireClosedTerminalBetting() {

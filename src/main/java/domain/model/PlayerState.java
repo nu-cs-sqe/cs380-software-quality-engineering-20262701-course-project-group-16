@@ -2,6 +2,7 @@ package domain.model;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Immutable per-hand state; hand contribution includes the current round contribution. */
 public final class PlayerState {
@@ -25,19 +26,33 @@ public final class PlayerState {
     }
 
     private void validateContributions() {
-        if (roundContribution < 0 || handContribution < roundContribution
-                || player.getChipStack() > Long.MAX_VALUE - handContribution) {
+        if (!contributionsFit()) {
             throw new IllegalArgumentException("Invalid player, status or contribution.");
         }
     }
 
+    private boolean contributionsFit() {
+        if (roundContribution < 0 || handContribution < roundContribution) {
+            return false;
+        }
+        long remainingStack = player.getChipStack();
+        long largestSafeStack = Long.MAX_VALUE - handContribution;
+        return remainingStack <= largestSafeStack;
+    }
+
     private void validateHoleCards() {
-        boolean incompleteHolding =
-                !holeCards.isEmpty() && holeCards.size() != GameConfig.HOLE_CARDS_PER_PLAYER;
-        if (incompleteHolding
-                || new HashSet<>(holeCards).size() != holeCards.size()) {
+        if (!hasValidHolding()) {
             throw new IllegalArgumentException("Hole cards must be empty or two distinct cards.");
         }
+    }
+
+    private boolean hasValidHolding() {
+        int cardCount = holeCards.size();
+        if (cardCount != 0 && cardCount != GameConfig.HOLE_CARDS_PER_PLAYER) {
+            return false;
+        }
+        Set<Card> distinctCards = new HashSet<>(holeCards);
+        return distinctCards.size() == cardCount;
     }
 
     private void validateStatus() {
@@ -75,17 +90,23 @@ public final class PlayerState {
     }
 
     PlayerState postingBlind(long blind) {
-        long posted = Math.min(player.getChipStack(), blind);
-        long remaining = player.getChipStack() - posted;
-        PlayerStatus status = remaining == 0 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE;
-        return new PlayerState(player.withChipStack(remaining), status, List.of(), posted, posted);
+        long openingStack = player.getChipStack();
+        long posted = Math.min(openingStack, blind);
+        long remainingStack = openingStack - posted;
+        PlayerStatus afterBlind = remainingStack == 0 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE;
+        Player updated = player.withChipStack(remainingStack);
+        return new PlayerState(updated, afterBlind, List.of(), posted, posted);
     }
 
     PlayerState afterAction(AcceptedAction action) {
         long added = action.getChipsAdded();
-        Player updated = player.withChipStack(player.getChipStack() - added);
-        return new PlayerState(updated, statusAfter(action), holeCards,
-                action.getRoundContributionAfter(), handContribution + added);
+        long previousStack = player.getChipStack();
+        long remainingStack = previousStack - added;
+        Player updated = player.withChipStack(remainingStack);
+        PlayerStatus nextStatus = statusAfter(action);
+        long roundAfter = action.getRoundContributionAfter();
+        long committedAfter = handContribution + added;
+        return new PlayerState(updated, nextStatus, holeCards, roundAfter, committedAfter);
     }
 
     private PlayerStatus statusAfter(AcceptedAction action) {
@@ -100,10 +121,13 @@ public final class PlayerState {
     }
 
     PlayerState afterSettlement(long credited) {
-        long chips = Math.addExact(player.getChipStack(), credited);
-        PlayerStatus settledStatus = chips == 0 ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE;
-        return new PlayerState(player.withChipStack(chips), settledStatus,
-                chips == 0 ? List.of() : holeCards, 0, 0);
+        long unpaidStack = player.getChipStack();
+        long settledStack = Math.addExact(unpaidStack, credited);
+        boolean eliminated = settledStack == 0;
+        PlayerStatus settledStatus = eliminated ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE;
+        Player updated = player.withChipStack(settledStack);
+        List<Card> paidHolding = eliminated ? List.of() : holeCards;
+        return new PlayerState(updated, settledStatus, paidHolding, 0, 0);
     }
 
     String getPlayerId() { return player.getId(); }

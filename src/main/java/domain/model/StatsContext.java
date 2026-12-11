@@ -51,7 +51,10 @@ public final class StatsContext {
 
     private void requireSingleStreetContext() {
         boolean flopContext = flopCBetOpportunity || facedFlopCBetOpportunity;
-        if (flopContext && (threeBetOpportunity || preflopRaiseType != PreflopRaiseType.NONE)) {
+        if (!flopContext) {
+            return;
+        }
+        if (threeBetOpportunity || preflopRaiseType != PreflopRaiseType.NONE) {
             throw new IllegalArgumentException("Preflop and flop context cannot be combined.");
         }
     }
@@ -60,7 +63,10 @@ public final class StatsContext {
         if (preflopRaiseType == PreflopRaiseType.THREE_BET && !threeBetOpportunity) {
             throw new IllegalArgumentException("A three-bet requires an eligible opportunity.");
         }
-        if (threeBetOpportunity && preflopRaiseType != PreflopRaiseType.NONE
+        if (!threeBetOpportunity) {
+            return;
+        }
+        if (preflopRaiseType != PreflopRaiseType.NONE
                 && preflopRaiseType != PreflopRaiseType.THREE_BET) {
             throw new IllegalArgumentException("This raise is not a three-bet decision.");
         }

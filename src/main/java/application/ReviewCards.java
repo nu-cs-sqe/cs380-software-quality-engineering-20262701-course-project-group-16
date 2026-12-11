@@ -19,11 +19,13 @@ final class ReviewCards {
     }
 
     private void registerSeat(PlayerState seat) {
-        String id = seat.getPlayer().getId();
+        Player player = seat.getPlayer();
+        String id = player.getId();
         if (seat.isDealtSeat()) {
-            holdings.put(id, new Holding(seat.getHoleCards()));
+            Holding holding = new Holding(seat.getHoleCards());
+            holdings.put(id, holding);
         }
-        if (seat.getPlayer().getType() == PlayerType.BOT) {
+        if (player.getType() == PlayerType.BOT) {
             bots.add(id);
         }
     }
@@ -35,10 +37,13 @@ final class ReviewCards {
 
     void exposeForRunout(List<PlayerState> live, int finalBoardSize) {
         for (PlayerState seat : live) {
-            table(seat.getPlayer().getId());
+            Player player = seat.getPlayer();
+            table(player.getId());
         }
-        if (board.size() < finalBoardSize) {
-            runout = Map.of("from", board.size(), "shown", shown());
+        int cardsDealt = board.size();
+        if (cardsDealt < finalBoardSize) {
+            Map<String, List<Card>> exposed = shown();
+            runout = Map.of("from", cardsDealt, "shown", exposed);
         }
     }
 
@@ -47,9 +52,9 @@ final class ReviewCards {
     boolean isBot(String id) { return bots.contains(id); }
 
     Map<String, Visibility> visibility() {
-        Map<String, Visibility> result = new LinkedHashMap<>();
-        holdings.forEach((id, hand) -> result.put(id, hand.visibility));
-        return Map.copyOf(result);
+        Map<String, Visibility> visibilityByPlayer = new LinkedHashMap<>();
+        holdings.forEach((id, hand) -> visibilityByPlayer.put(id, hand.visibility));
+        return Map.copyOf(visibilityByPlayer);
     }
 
     Map<String, List<Card>> shown() {
@@ -64,22 +69,30 @@ final class ReviewCards {
 
     List<Card> ownerCards(String id) {
         requireDealtHuman(id);
-        return holdings.get(id).cards;
+        Holding hand = holdings.get(id);
+        return hand.cards;
     }
 
     void requireDealtHuman(String id) {
-        if (bots.contains(id) || !holdings.containsKey(id)) {
+        if (!isDealtHuman(id)) {
             throw new IllegalArgumentException("Choose a dealt human seat.");
         }
     }
 
-    boolean mayChangeDisclosure(String id, Set<String> forfeited) {
-        if (bots.contains(id) || !holdings.containsKey(id)) {
+    private boolean isDealtHuman(String id) {
+        return !bots.contains(id) && holdings.containsKey(id);
+    }
+
+    boolean mayChangeDisclosure(String id, boolean forfeited) {
+        if (!isDealtHuman(id)) {
             return false;
         }
-        Visibility current = holdings.get(id).visibility;
-        return current == Visibility.HIDDEN
-                || (current == Visibility.MUCKED && !forfeited.contains(id));
+        Holding hand = holdings.get(id);
+        Visibility current = hand.visibility;
+        if (current == Visibility.HIDDEN) {
+            return true;
+        }
+        return current == Visibility.MUCKED && !forfeited;
     }
 
     void exposeHiddenBots() {
@@ -96,14 +109,24 @@ final class ReviewCards {
 
     boolean canBeatTabled(String id) {
         List<Card> candidate = holding(id);
-        return holdings.entrySet().stream()
-                .filter(entry -> entry.getValue().isTabled())
-                .allMatch(entry -> evaluator.compare(candidate, holding(entry.getKey())) >= 0);
+        for (Map.Entry<String, Holding> opponent : holdings.entrySet()) {
+            Holding opponentHand = opponent.getValue();
+            if (!opponentHand.isTabled()) {
+                continue;
+            }
+            List<Card> tabled = holding(opponent.getKey());
+            int comparison = evaluator.compare(candidate, tabled);
+            if (comparison < 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private List<Card> holding(String id) {
         List<Card> cards = new ArrayList<>(board);
-        cards.addAll(holdings.get(id).cards);
+        Holding hand = holdings.get(id);
+        cards.addAll(hand.cards);
         return cards;
     }
 
@@ -132,13 +155,17 @@ final class ReviewCards {
 
     private Optional<String> category(String id) {
         List<Card> cards = holding(id);
-        return cards.size() >= PokerHandEvaluator.HAND_SIZE
-                ? Optional.of(evaluator.category(cards)) : Optional.empty();
+        if (cards.size() < PokerHandEvaluator.HAND_SIZE) {
+            return Optional.empty();
+        }
+        String category = evaluator.category(cards);
+        return Optional.of(category);
     }
 
     void recordWinners(Map<String, Long> payouts) {
         holdings.forEach((id, hand) -> {
-            if (payouts.getOrDefault(id, 0L) > 0) {
+            long payout = payouts.getOrDefault(id, 0L);
+            if (payout > 0) {
                 hand.winner = true;
             }
         });
@@ -146,14 +173,26 @@ final class ReviewCards {
 
     Map<String, List<Card>> winningCards() {
         Map<String, List<Card>> best = new LinkedHashMap<>();
-        categories().keySet().forEach(id -> best.put(id, evaluator.winningCards(holding(id))));
+        Map<String, String> publicCategories = categories();
+        Set<String> publicWinners = publicCategories.keySet();
+        for (String id : publicWinners) {
+            List<Card> revealedHolding = holding(id);
+            List<Card> winningFive = evaluator.winningCards(revealedHolding);
+            best.put(id, winningFive);
+        }
         return Map.copyOf(best);
     }
 
     Map<String, String> categories() {
         Map<String, String> categories = new LinkedHashMap<>();
-        shown().keySet().stream().filter(id -> holdings.get(id).winner).forEach(id ->
-                category(id).ifPresent(name -> categories.put(id, name)));
+        Set<String> exposed = shown().keySet();
+        for (String id : exposed) {
+            Holding hand = holdings.get(id);
+            if (hand.winner) {
+                Optional<String> category = category(id);
+                category.ifPresent(name -> categories.put(id, name));
+            }
+        }
         return Map.copyOf(categories);
     }
 

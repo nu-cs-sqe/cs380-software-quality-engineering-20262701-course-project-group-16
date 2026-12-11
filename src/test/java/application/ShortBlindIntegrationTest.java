@@ -6,9 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class ShortBlindIntegrationTest {
     private static NextHand dealer() {
         return new NextHand(new InitialDeal(new Random(1))::deal);
@@ -29,6 +31,17 @@ class ShortBlindIntegrationTest {
         GameState paid = completed(5, 5885, 100, 15, 0, 0, 0);
         GameState state = dealer().dealNextRoster(paid, paid.getPlayers());
         assertEquals(20, state.getCurrentBet());
+
+        SetupSession session = FundedTableFixture.at(state);
+        ReviewedHand review = session.beginReview(false, false);
+        Map<String, Long> stacksAtDeal = session.getOpeningStacks();
+        Map<String, String> openingStacks = Map.of(
+                "p0", "5885", "p1", "100", "p2", "15", "p3", "0", "p4", "0", "p5", "0");
+        assertEquals(15L, stacksAtDeal.get("p2"));
+        assertThrows(UnsupportedOperationException.class, () -> stacksAtDeal.put("p2", 0L));
+        assertEquals(openingStacks, review.events().get(0).get("stacks"));
+        assertEquals("15", review.events().get(2).get("amount"));
+
         BettingResult accepted = new BettingEngine().apply(state,
                 new ActionRequest("p0", ActionType.CALL));
         assertEquals(20, accepted.getAcceptedAction().getChipsAdded());
@@ -38,14 +51,18 @@ class ShortBlindIntegrationTest {
     void foldingClosesTheMatchedLoneActiveDecisionBeforeAnEligibleSidePotCanBeLost() {
         List<Card> cards = new Deck().deal(52);
         List<PlayerState> players = new ArrayList<>();
+        long[] remainingStacks = {5940, 15, 0, 0, 0, 0};
+        long[] commitments = {20, 20, 5, 0, 0, 0};
         for (int seat = 0; seat < 6; seat++) {
-            PlayerStatus status = seat < 2 ? PlayerStatus.ACTIVE : seat == 2
-                    ? PlayerStatus.ALL_IN : PlayerStatus.ELIMINATED;
-            long contribution = seat < 2 ? 20 : seat == 2 ? 5 : 0;
-            players.add(new PlayerState(new Player("p" + seat, seat, PlayerType.HUMAN,
-                    seat == 0 ? 5940 : seat == 1 ? 15 : 0), status,
-                    seat < 3 ? cards.subList(3 + seat * 2, 5 + seat * 2) : List.of(), 0,
-                        contribution));
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, remainingStacks[seat]);
+            PlayerStatus status = PlayerStatus.ELIMINATED;
+            List<Card> holes = List.of();
+            if (seat < 3) {
+                status = seat == 2 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE;
+                int firstCard = 3 + seat * 2;
+                holes = cards.subList(firstCard, firstCard + 2);
+            }
+            players.add(new PlayerState(player, status, holes, 0, commitments[seat]));
         }
         GameState before = new GameState(
                 new HandContext(new GameConfig(), "short", new HandPositions(0, 1, 2)),
@@ -57,7 +74,9 @@ class ShortBlindIntegrationTest {
         BettingEngine engine = new BettingEngine();
         GameState after = engine.apply(before, new ActionRequest("p1", ActionType.FOLD)).getState();
         assertTrue(after.getCurrentActorId().isEmpty());
-        while (after.getPhase() != GamePhase.SHOWDOWN) after = engine.advanceStreet(after);
+        while (after.getPhase() != GamePhase.SHOWDOWN) {
+            after = engine.advanceStreet(after);
+        }
         Settlement paid = new PotSettlement().settle(after);
         assertEquals(2, paid.getPots().size());
         assertEquals(15L, paid.getPots().get(0).values().stream().mapToLong(Long::longValue).sum());

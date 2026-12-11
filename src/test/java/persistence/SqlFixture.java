@@ -10,8 +10,11 @@ public final class SqlFixture {
     public static final String CORRUPT_SETTLED_TIME =
             SqlSource.read("fixture/corrupt-settled-time");
     public static final String CORRUPT_STATISTICS = SqlSource.read("fixture/corrupt-statistics");
+    public static final String COUNT_HAND = SqlSource.read("fixture/count-hand");
     public static final String DROP_CHIP_HISTORY = SqlSource.read("fixture/drop-chip-history");
     public static final String DROP_IGNORE_CLAIM = SqlSource.read("fixture/drop-ignore-claim");
+    public static final String DROP_IGNORE_SECOND_UPDATE =
+            SqlSource.read("fixture/drop-ignore-second-update");
     public static final String DROP_PROFILES = SqlSource.read("fixture/drop-profiles");
     public static final String DROP_RECEIPT = SqlSource.read("fixture/drop-receipt");
     public static final String DROP_RECOVERY_CLAIMS =

@@ -1,10 +1,12 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PotLayoutTest {
+    @Tag("unit")
     @Test
     void pl01BuildsLayersAndSeparatesUncalledRefunds() {
         GameState state = table(new long[] {10, 20, 30, 0, 0, 0}, Set.of(0, 1, 2));
@@ -29,6 +31,7 @@ class PotLayoutTest {
                 () -> layout.getLayers().get(0).getEligiblePlayers().clear());
     }
 
+    @Tag("unit")
     @Test
     void pl02FoldedMoneyStaysInPotsAndFoldedUncalledMoneyIsRefunded() {
         PotLayout layout = PotLayout.from(table(new long[] {10, 20, 30, 0, 0, 0},
@@ -41,6 +44,7 @@ class PotLayoutTest {
         assertEquals(10, folded.getRefunds().get("p2"));
     }
 
+    @Tag("unit")
     @Test
     void pl03ZeroAndOneChipBoundariesAndSixDistinctLevels() {
         assertTrue(PotLayout.from(table(new long[6], Set.of(0, 1))).getLayers().isEmpty());
@@ -55,6 +59,7 @@ class PotLayoutTest {
         assertEquals(1, six.getRefunds().get("p5"));
     }
 
+    @Tag("integration")
     @Test
     void pl04DeadOpeningPotBelongsToTheRemainingLiveHands() {
         GameState hand = table(new long[] {10, 10, 0, 0, 0, 0}, Set.of(2, 3));
@@ -67,6 +72,7 @@ class PotLayoutTest {
         assertEquals(10, paid.getPayouts().get("p3"));
     }
 
+    @Tag("integration")
     @Test
     void pl05SettlementConsumesTheSameLayout() {
         Settlement paid = new PotSettlement((first, second) -> 0)
@@ -78,6 +84,7 @@ class PotLayoutTest {
         assertEquals(6000, paid.getState().getTotalChips());
     }
 
+    @Tag("integration")
     @Test
     void deadSidePotMovesToTheNearestLowerEligibleLayer() {
         GameState state = table(new long[] {10, 20, 40, 50, 0, 0}, Set.of(0, 1));
@@ -93,6 +100,7 @@ class PotLayoutTest {
         assertEquals(6000, paid.getState().getTotalChips());
     }
 
+    @Tag("unit")
     @Test
     void deadPotWithoutAnyRemainingHandRejectsInvalidInput() {
         GameState hand = table(new long[] {10, 10, 0, 0, 0, 0}, Set.of());
@@ -100,21 +108,21 @@ class PotLayoutTest {
     }
 
     private static GameState table(long[] contributions, Set<Integer> live) {
-        List<Card> cards = new Deck().deal(52);
+        List<Card> cards = List.of(FoundationFixtures.cards());
         List<PlayerState> players = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
-            Player player = new Player("p" + seat, seat, PlayerType.HUMAN,
-                    1000 - contributions[seat]);
-            players.add(new PlayerState(player, live.contains(seat)
-                    ? PlayerStatus.ACTIVE : PlayerStatus.FOLDED,
-                    cards.subList(seat * 2, seat * 2 + 2), 0, contributions[seat]));
+            long committed = contributions[seat];
+            Player player = new Player("p" + seat, seat, PlayerType.HUMAN, 1000 - committed);
+            PlayerStatus status = live.contains(seat) ? PlayerStatus.ACTIVE : PlayerStatus.FOLDED;
+            int firstHoleIndex = seat * 2;
+            List<Card> holeCards = cards.subList(firstHoleIndex, firstHoleIndex + 2);
+            PlayerState dealt = new PlayerState(player, status, holeCards, 0, committed);
+            players.add(dealt);
         }
-        return new GameState(
-                new HandContext(new GameConfig(), "layout", new HandPositions(0, 1, 2)),
-                players,
-                new BoardState(cards.subList(12, 17), List.of()),
-                new RoundState(GamePhase.SHOWDOWN, Optional.empty(),
-                        new BettingProgress(0, 20, Set.of(), Set.of())),
-                new BettingHistory());
+        HandContext hand = new HandContext(new GameConfig(), "layout", new HandPositions(0, 1, 2));
+        BoardState board = new BoardState(cards.subList(12, 17), List.of());
+        BettingProgress closed = new BettingProgress(0, 20, Set.of(), Set.of());
+        RoundState showdown = new RoundState(GamePhase.SHOWDOWN, Optional.empty(), closed);
+        return new GameState(hand, players, board, showdown, new BettingHistory());
     }
 }

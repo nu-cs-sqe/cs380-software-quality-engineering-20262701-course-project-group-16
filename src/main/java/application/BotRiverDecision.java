@@ -3,7 +3,7 @@ package application;
 import bot.*;
 import domain.model.*;
 import domain.model.RiverOutcomeEvaluator.Outcome;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.BooleanSupplier;
 
 /** Uses provable river outcomes and collectible chips to choose a legal passive action. */
@@ -15,12 +15,13 @@ final class BotRiverDecision {
     }
 
     Optional<ActionType> exactAction(BooleanSupplier cancelled) {
-        if (turn.getView().getPhase() != GamePhase.RIVER) {
+        GameView view = turn.getView();
+        if (view.getPhase() != GamePhase.RIVER) {
             return Optional.empty();
         }
         EquityRequest cards = turn.getScenario();
-        Outcome outcome = new RiverOutcomeEvaluator().evaluate(cards.getBoard(),
-                cards.getHoleCards(), cancelled);
+        RiverOutcomeEvaluator evaluator = new RiverOutcomeEvaluator();
+        Outcome outcome = evaluator.evaluate(cards.getBoard(), cards.getHoleCards(), cancelled);
         if (outcome == Outcome.UNCERTAIN) {
             return Optional.empty();
         }
@@ -28,21 +29,36 @@ final class BotRiverDecision {
     }
 
     ActionType actionForKnownOutcome(Outcome outcome) {
-        if (turn.getLegalActions().getActions().contains(ActionType.CHECK)) {
+        LegalActions legal = turn.getLegalActions();
+        if (legal.getActions().contains(ActionType.CHECK)) {
             return ActionType.CHECK;
         }
-        return outcome == Outcome.GUARANTEED_LOSS && !coversCallRisk()
-                ? ActionType.FOLD : ActionType.CALL;
+        if (outcome != Outcome.GUARANTEED_LOSS) {
+            return ActionType.CALL;
+        }
+        return coversCallRisk() ? ActionType.CALL : ActionType.FOLD;
     }
 
     /** Even a losing holding can recover a refund or a pot with no opposing claimant. */
     private boolean coversCallRisk() {
         EquityRequest scenario = turn.getScenario();
-        long solePayout = scenario.getPots().stream()
-                .filter(pot -> pot.getEligiblePlayers().size() == 1
-                        && pot.getEligiblePlayers().contains(scenario.getHeroId()))
-                .mapToLong(EquityPot::getAmount).sum();
-        long risk = turn.getLegalActions().getCallCost() - turn.getCallRefund();
-        return solePayout >= risk;
+        long solePayout = uncontestedPayout(scenario);
+        LegalActions legal = turn.getLegalActions();
+        long callCost = legal.getCallCost();
+        long refund = turn.getCallRefund();
+        long callRisk = callCost - refund;
+        return solePayout >= callRisk;
+    }
+
+    private long uncontestedPayout(EquityRequest scenario) {
+        long payout = 0;
+        String actorId = scenario.getHeroId();
+        for (EquityPot pot : scenario.getPots()) {
+            Set<String> eligible = pot.getEligiblePlayers();
+            if (eligible.size() == 1 && eligible.contains(actorId)) {
+                payout += pot.getAmount();
+            }
+        }
+        return payout;
     }
 }

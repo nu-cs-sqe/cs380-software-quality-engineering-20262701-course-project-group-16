@@ -1,9 +1,11 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class DecisionPositionTest {
     @Test
     void dp01UsesStreetOrderAndSkipsMissingSeats() {

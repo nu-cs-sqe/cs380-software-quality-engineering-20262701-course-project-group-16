@@ -27,7 +27,7 @@ public final class DesktopMain {
         ExecutorService storage = Executors.newSingleThreadExecutor();
         BotComputer computer = new BotComputer();
         BotWorker worker = BotWorker.interruptible(computer::decide, owner::execute);
-        DesktopBridge bridge = new DesktopBridge(directory, Instant::now, worker, storage, owner);
+        DesktopBridge bridge = DesktopBridge.open(directory, Instant::now, worker, storage, owner);
         DesktopMain engine = new DesktopMain(bridge, owner);
         try (BufferedReader input = new BufferedReader(
                 new InputStreamReader(System.in, StandardCharsets.UTF_8));

@@ -33,16 +33,18 @@ public final class AcceptedAction {
         if (!observation.isAccepted()) {
             throw new IllegalArgumentException("Cannot apply a rejected observation.");
         }
-        if (roundContributionAfter < observation.getChipsAdded()) {
+        long addedChips = observation.getChipsAdded();
+        if (roundContributionAfter < addedChips) {
             throw new IllegalArgumentException("Round contribution must include the added chips.");
         }
-        if (becameAllIn && observation.getChipsAdded() == 0) {
+        if (becameAllIn && addedChips == 0) {
             throw new IllegalArgumentException("Going all-in requires committing chips.");
         }
     }
 
     boolean isWager() {
-        return getType() == ResolvedActionType.BET || getType() == ResolvedActionType.RAISE;
+        ResolvedActionType type = getType();
+        return type == ResolvedActionType.BET || type == ResolvedActionType.RAISE;
     }
 
     public boolean isRiverWager() {
@@ -58,9 +60,14 @@ public final class AcceptedAction {
     }
 
     boolean isFlopContinuationBet() {
-        return getStreet() == BettingStreet.FLOP
-                && getType() == ResolvedActionType.BET
-                && getStatsContext().hasFlopCBetOpportunity();
+        if (getStreet() != BettingStreet.FLOP) {
+            return false;
+        }
+        if (getType() != ResolvedActionType.BET) {
+            return false;
+        }
+        StatsContext context = getStatsContext();
+        return context.hasFlopCBetOpportunity();
     }
 
     public String getHandId() { return handId; }

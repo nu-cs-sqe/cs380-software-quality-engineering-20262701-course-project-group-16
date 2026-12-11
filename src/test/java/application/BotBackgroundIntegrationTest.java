@@ -19,9 +19,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class BotBackgroundIntegrationTest {
     private final AtomicReference<Thread> ownerThread = new AtomicReference<>();
     private final ExecutorService ownerExecutor = Executors.newSingleThreadExecutor(command -> {
@@ -136,7 +138,7 @@ class BotBackgroundIntegrationTest {
             sessions.add(session);
             BotWorker worker = BotWorker.background(seededComputer()::decide,
                     ownerExecutor::execute);
-            BotController controller = new BotController(session, worker, () -> {
+            Runnable observeStatus = () -> {
                 owner.compareAndSet(true, isOwner());
                 BotController current = controllers.get(0);
                 if (current.getFailure().isPresent()) {
@@ -144,7 +146,10 @@ class BotBackgroundIntegrationTest {
                 } else if (!current.isThinking() && session.getBotTurn(1).isEmpty()) {
                     done.get().countDown();
                 }
-            });
+            };
+            Runnable observeAcceptance = () -> owner.compareAndSet(true, isOwner());
+            BotController controller = new BotController(session, worker, observeStatus,
+                    observeAcceptance);
             controllers.add(controller);
             controller.advance();
         });

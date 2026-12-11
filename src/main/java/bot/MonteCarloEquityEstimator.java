@@ -74,30 +74,40 @@ public final class MonteCarloEquityEstimator implements EquityEstimator {
         }
         int tied = 1;
         for (String opponent : opponents) {
-            if (pot.getEligiblePlayers().contains(opponent)) {
-                int comparison = comparisons.get(opponent);
-                if (comparison < 0) {
-                    return 0;
-                }
-                if (comparison == 0) {
-                    tied++;
-                }
+            if (!pot.getEligiblePlayers().contains(opponent)) {
+                continue;
+            }
+            int comparison = comparisons.get(opponent);
+            if (comparison < 0) {
+                return 0;
+            }
+            if (comparison == 0) {
+                tied++;
             }
         }
         return 1.0 / tied;
     }
 
     private EquityEstimate summarize(EquityRequest request, Map<String, Double> totals) {
-        Map<String, Double> shares = new LinkedHashMap<>();
-        totals.forEach((potId, totalShare) -> {
-            double averageShare = totalShare / request.getSimulations();
-            shares.put(potId, averageShare);
-        });
-        double payout = request.getPots().stream().mapToDouble(pot ->
-                pot.getAmount() * shares.get(pot.getId())).sum();
+        int trials = request.getSimulations();
+        Map<String, Double> shares = averagePotShares(totals, trials);
+        double payout = request.getPots().stream().mapToDouble(pot -> {
+            long potChips = pot.getAmount();
+            double share = shares.get(pot.getId());
+            return potChips * share;
+        }).sum();
         // Bound floating-point accumulation at the mathematical maximum; do not round rates.
         double boundedPayout = Math.min(payout, request.getEligiblePotAmount());
-        return new EquityEstimate(request.getSimulations(), shares,
-                boundedPayout / request.getEligiblePotAmount(), boundedPayout);
+        double equity = boundedPayout / request.getEligiblePotAmount();
+        return new EquityEstimate(trials, shares, equity, boundedPayout);
+    }
+
+    private Map<String, Double> averagePotShares(Map<String, Double> totals, int trials) {
+        Map<String, Double> shares = new LinkedHashMap<>();
+        totals.forEach((potId, totalShare) -> {
+            double averageShare = totalShare / trials;
+            shares.put(potId, averageShare);
+        });
+        return shares;
     }
 }

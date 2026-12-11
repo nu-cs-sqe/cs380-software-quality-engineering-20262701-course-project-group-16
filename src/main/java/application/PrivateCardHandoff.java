@@ -1,10 +1,7 @@
 package application;
 
-import domain.model.GameState;
-import domain.model.Player;
-import domain.model.PlayerType;
-import java.util.List;
-import java.util.OptionalInt;
+import domain.model.*;
+import java.util.*;
 import java.util.function.Predicate;
 
 /** Tracks who holds the shared screen and whether that player has revealed their cards. */
@@ -22,28 +19,44 @@ final class PrivateCardHandoff {
         hide();
     }
 
-    void select(GameState hand, String id) {
+    void select(GameState hand, String playerId) {
         hide();
-        Player viewer = hand.getPlayers().stream()
-                .filter(player -> player.getId().equals(id) && canView(player))
-                .findFirst().orElseThrow(() ->
-                        new IllegalArgumentException("Select a human in this match."));
+        Optional<Player> selected = hand.getPlayers().stream()
+                .filter(player -> player.getId().equals(playerId))
+                .filter(this::canView)
+                .findFirst();
+        Player viewer = selected.orElseThrow(() ->
+                new IllegalArgumentException("Select a human in this match."));
         seat = viewer.getSeat();
     }
 
     void followActor(GameState hand) {
         List<Player> players = hand.getPlayers();
-        OptionalInt actor = hand.getCurrentActorSeat();
-        if (actor.isPresent() && canView(players.get(actor.getAsInt()))) {
-            giveScreenTo(actor.getAsInt());
-        } else if (!canView(players.get(seat))) {
-            players.stream().filter(this::canView).findFirst()
-                    .ifPresent(player -> giveScreenTo(player.getSeat()));
+        OptionalInt actorSeat = hand.getCurrentActorSeat();
+        if (actorSeat.isPresent()) {
+            int nextSeat = actorSeat.getAsInt();
+            Player actor = players.get(nextSeat);
+            if (canView(actor)) {
+                giveScreenTo(nextSeat);
+                return;
+            }
         }
+        keepOrReplaceViewer(players);
+    }
+
+    private void keepOrReplaceViewer(List<Player> players) {
+        Player currentViewer = players.get(seat);
+        if (canView(currentViewer)) {
+            return;
+        }
+        Optional<Player> nextViewer = players.stream().filter(this::canView).findFirst();
+        nextViewer.ifPresent(viewer -> giveScreenTo(viewer.getSeat()));
     }
 
     void reveal(GameState hand) {
-        if (!canView(hand.getPlayers().get(seat))) {
+        List<Player> players = hand.getPlayers();
+        Player viewer = players.get(seat);
+        if (!canView(viewer)) {
             throw new IllegalStateException("Select a remaining human player.");
         }
         revealed = true;
@@ -65,6 +78,10 @@ final class PrivateCardHandoff {
     }
 
     private boolean canView(Player player) {
-        return player.getType() == PlayerType.HUMAN && !hasDeparted.test(player.getId());
+        if (player.getType() != PlayerType.HUMAN) {
+            return false;
+        }
+        String playerId = player.getId();
+        return !hasDeparted.test(playerId);
     }
 }

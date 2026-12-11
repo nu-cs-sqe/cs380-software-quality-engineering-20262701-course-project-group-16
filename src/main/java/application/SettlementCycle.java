@@ -13,7 +13,8 @@ class SettlementCycle {
 
     PreparedSettlement prepare(Supplier<PreparedSettlement> create) {
         if (pending.isEmpty()) {
-            pending = Optional.of(create.get());
+            PreparedSettlement prepared = create.get();
+            pending = Optional.of(prepared);
         }
         return pending.orElseThrow();
     }
@@ -24,17 +25,20 @@ class SettlementCycle {
         saving = true;
         save.whenCompleteAsync((ignored, failure) -> {
             saving = false;
-            finished.accept(Optional.ofNullable(failure).isEmpty());
+            boolean saved = Optional.ofNullable(failure).isEmpty();
+            finished.accept(saved);
         }, owner);
     }
 
     Settlement publish(PreparedSettlement prepared) {
-        if (pending.filter(token -> token == prepared).isEmpty() || !prepared.isSaved()) {
+        boolean currentToken = pending.filter(token -> token == prepared).isPresent();
+        if (!currentToken || !prepared.isSaved()) {
             throw new IllegalStateException("Save this session's prepared settlement first.");
         }
-        published = Optional.of(prepared.paid());
+        Settlement paid = prepared.paid();
+        published = Optional.of(paid);
         pending = Optional.empty();
-        return prepared.paid();
+        return paid;
     }
 
     Optional<PreparedSettlement> pending() { return pending; }

@@ -31,11 +31,12 @@ public final class ReviewedHand {
     private final HandHistory history;
     private final ShowdownChoices choices;
 
-    ReviewedHand(GameState opening, Set<Rule> rules) {
-        history = new HandHistory(opening);
+    ReviewedHand(GameState opening, Map<String, Long> openingStacks, Set<Rule> rules) {
+        history = new HandHistory(opening, openingStacks);
         cards = new ReviewCards(opening.getPlayerStates(), history);
         choices = new ShowdownChoices(cards, rules);
-        advance(opening, opening.getPhase() == GamePhase.SHOWDOWN);
+        boolean alreadyAtShowdown = opening.getPhase() == GamePhase.SHOWDOWN;
+        advance(opening, alreadyAtShowdown);
     }
 
     void accepted(AcceptedAction action, boolean showFold) {
@@ -46,20 +47,23 @@ public final class ReviewedHand {
 
     void advance(GameState next, boolean terminal) {
         List<PlayerState> live = next.getPlayerStates().stream()
-                .filter(PlayerState::isParticipating).collect(Collectors.toList());
+                .filter(PlayerState::isParticipating).collect(Collectors.toUnmodifiableList());
         boolean revealAllIn = terminal && isContestedAllIn(live);
+        List<Card> communityCards = next.getCommunityCards();
         if (revealAllIn) {
-            cards.exposeForRunout(live, next.getCommunityCards().size());
+            cards.exposeForRunout(live, communityCards.size());
         }
-        cards.deal(next.getCommunityCards());
+        cards.deal(communityCards);
         if (terminal) {
             startShowdown(next, live, revealAllIn);
         }
     }
 
     private boolean isContestedAllIn(List<PlayerState> live) {
-        return live.size() > 1 && live.stream()
-                .anyMatch(seat -> seat.getStatus() == PlayerStatus.ALL_IN);
+        if (live.size() < 2) {
+            return false;
+        }
+        return live.stream().anyMatch(seat -> seat.getStatus() == PlayerStatus.ALL_IN);
     }
 
     private void startShowdown(GameState state, List<PlayerState> live, boolean exposedAllIn) {
@@ -88,8 +92,10 @@ public final class ReviewedHand {
     public boolean showAfterHand(String id) { return choices.showAfterHand(id); }
 
     void paid(Settlement settlement) {
-        cards.recordWinners(settlement.getPayouts());
-        history.award(settlement, categories());
+        Map<String, Long> payouts = settlement.getPayouts();
+        cards.recordWinners(payouts);
+        Map<String, String> revealedCategories = categories();
+        history.award(settlement, revealedCategories);
     }
 
     public Map<String, List<Card>> winningCards() { return cards.winningCards(); }

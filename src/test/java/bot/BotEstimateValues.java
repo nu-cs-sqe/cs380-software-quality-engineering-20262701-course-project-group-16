@@ -9,9 +9,13 @@ public final class BotEstimateValues {
 
     public static EquityEstimate fixed(EquityRequest request, double equity) {
         Map<String, Double> shares = new LinkedHashMap<>();
-        request.getPots().forEach(pot -> shares.put(pot.getId(),
-                pot.getEligiblePlayers().contains(request.getHeroId()) ? equity : 0));
-        return new EquityEstimate(request.getSimulations(), shares, equity,
-                request.getEligiblePotAmount() * equity);
+        for (EquityPot pot : request.getPots()) {
+            String potId = pot.getId();
+            boolean canWinPot = pot.getEligiblePlayers().contains(request.getHeroId());
+            shares.put(potId, canWinPot ? equity : 0);
+        }
+        int trials = request.getSimulations();
+        double expectedPayout = request.getEligiblePotAmount() * equity;
+        return new EquityEstimate(trials, shares, equity, expectedPayout);
     }
 }

@@ -16,12 +16,14 @@ final class NextHand {
     GameState dealOpeningRoster(GameState initial, List<Player> roster) {
         SeatOrder seats = fundedSeats(roster);
         GameConfig config = fundedConfig(initial.getConfig(), roster);
-        return dealFundedRoster(config, seats, initial.getDealerSeat());
+        int openingDealer = initial.getDealerSeat();
+        return dealFundedRoster(config, seats, openingDealer);
     }
 
     GameState dealNextRoster(GameState previous, List<Player> roster) {
         SeatOrder seats = fundedSeats(roster);
-        int dealer = seats.nextDealerAfter(previous.getDealerSeat()).orElseThrow();
+        int previousDealer = previous.getDealerSeat();
+        int dealer = seats.nextDealerAfter(previousDealer).orElseThrow();
         GameConfig config = fundedConfig(previous.getConfig(), roster);
         return dealFundedRoster(config, seats, dealer);
     }
@@ -29,7 +31,7 @@ final class NextHand {
     private GameState dealFundedRoster(GameConfig config, SeatOrder seats, int dealer) {
         HandPositions positions = seats.positionsFor(dealer);
         List<PlayerState> players = positions.postBlinds(seats, config);
-        GameState readyToDeal = table(config, players, positions);
+        GameState readyToDeal = handBeforeDeal(config, players, positions);
         return dealCards.apply(readyToDeal);
     }
 
@@ -38,22 +40,28 @@ final class NextHand {
         for (Player player : roster) {
             PlayerStatus status = player.getChipStack() == 0
                     ? PlayerStatus.ELIMINATED : PlayerStatus.ACTIVE;
-            players.add(new PlayerState(player, status, List.of(), 0, 0));
+            PlayerState fundedSeat = new PlayerState(player, status, List.of(), 0, 0);
+            players.add(fundedSeat);
         }
         return new SeatOrder(players);
     }
 
     private GameConfig fundedConfig(GameConfig config, List<Player> roster) {
-        long total = roster.stream().mapToLong(Player::getChipStack).reduce(0, Math::addExact);
-        return config.withTableTotal(total);
+        long fundedTotal = 0;
+        for (Player player : roster) {
+            long stack = player.getChipStack();
+            fundedTotal = Math.addExact(fundedTotal, stack);
+        }
+        return config.withTableTotal(fundedTotal);
     }
 
-    private GameState table(GameConfig config, List<PlayerState> players,
+    private GameState handBeforeDeal(GameConfig config, List<PlayerState> players,
             HandPositions positions) {
         BettingProgress openingBets = openingBets(config, players);
-        Optional<String> actor = firstPreflopActor(players, positions,
-                openingBets.getPlayersToAct());
-        HandContext hand = new HandContext(config, UUID.randomUUID().toString(), positions);
+        Set<String> pending = openingBets.getPlayersToAct();
+        Optional<String> actor = firstPreflopActor(players, positions, pending);
+        String handId = UUID.randomUUID().toString();
+        HandContext hand = new HandContext(config, handId, positions);
         return new GameState(hand, players, actor, openingBets);
     }
 
@@ -65,10 +73,15 @@ final class NextHand {
     }
 
     private long initialBetTarget(GameConfig config, List<PlayerState> players) {
-        long postedMaximum = players.stream().mapToLong(PlayerState::getRoundContribution)
-                .max().orElseThrow();
-        return players.stream().filter(PlayerState::canAct).count() > 1
-                ? Math.max(postedMaximum, config.getBigBlind()) : postedMaximum;
+        OptionalLong highestBlindPosted = players.stream()
+                .mapToLong(PlayerState::getRoundContribution)
+                .max();
+        long postedMaximum = highestBlindPosted.orElseThrow();
+        long playersWhoCanAct = players.stream().filter(PlayerState::canAct).count();
+        if (playersWhoCanAct <= 1) {
+            return postedMaximum;
+        }
+        return Math.max(postedMaximum, config.getBigBlind());
     }
 
     private Optional<String> firstPreflopActor(List<PlayerState> players,
@@ -76,18 +89,34 @@ final class NextHand {
         if (pending.isEmpty()) {
             return Optional.empty();
         }
-        int seat = new SeatOrder(players)
-                .firstPreflopActor(positions.getDealerSeat()).orElseThrow();
-        return Optional.of(players.get(seat).getPlayer().getId());
+        SeatOrder seats = new SeatOrder(players);
+        int dealer = positions.getDealerSeat();
+        int seat = seats.firstPreflopActor(dealer).orElseThrow();
+        PlayerState actingSeat = players.get(seat);
+        Player actor = actingSeat.getPlayer();
+        return Optional.of(actor.getId());
     }
 
     private Set<String> pendingPlayers(List<PlayerState> players, long currentBet) {
         List<PlayerState> active = players.stream().filter(PlayerState::canAct)
                 .collect(Collectors.toList());
-        if (active.size() == 1 && active.get(0).getRoundContribution() >= currentBet) {
+        if (lonePlayerHasMatchedBet(active, currentBet)) {
             return Set.of();
         }
-        return active.stream().map(player -> player.getPlayer().getId())
-                .collect(Collectors.toSet());
+        Set<String> pending = new HashSet<>();
+        for (PlayerState seat : active) {
+            Player player = seat.getPlayer();
+            pending.add(player.getId());
+        }
+        return pending;
+    }
+
+    private boolean lonePlayerHasMatchedBet(List<PlayerState> active, long currentBet) {
+        if (active.size() != 1) {
+            return false;
+        }
+        PlayerState lonePlayer = active.get(0);
+        long posted = lonePlayer.getRoundContribution();
+        return posted >= currentBet;
     }
 }

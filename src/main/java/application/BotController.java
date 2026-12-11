@@ -2,21 +2,25 @@ package application;
 
 import domain.model.ActionRequest;
 import java.util.Optional;
+import java.util.concurrent.RejectedExecutionException;
 
 /** Owner-thread live-turn coordinator; the worker never accesses the session. */
 public final class BotController implements AutoCloseable {
     private final BotSession session;
     private final BotScheduler scheduler;
     private final Runnable onBotStateChanged;
+    private final Runnable onBotActionAccepted;
     private Optional<BotFailure> failure = Optional.empty();
     private Optional<Object> activeTurnToken = Optional.empty();
     private boolean closed;
     private boolean paused;
 
-    public BotController(BotSession session, BotScheduler scheduler, Runnable onBotStateChanged) {
+    public BotController(BotSession session, BotScheduler scheduler, Runnable onBotStateChanged,
+            Runnable onBotActionAccepted) {
         this.session = session;
         this.scheduler = scheduler;
         this.onBotStateChanged = onBotStateChanged;
+        this.onBotActionAccepted = onBotActionAccepted;
     }
 
     public void advance() {
@@ -33,11 +37,13 @@ public final class BotController implements AutoCloseable {
 
     /** Starts an idle turn after a table transition, preserving work and failures. */
     public void continuePlay() {
-        boolean running = !closed && !paused;
-        boolean idle = !isThinking() && failure.isEmpty();
-        if (running && idle) {
-            captureNext();
+        if (closed || paused) {
+            return;
         }
+        if (isThinking() || failure.isPresent()) {
+            return;
+        }
+        captureNext();
     }
 
     public void pause() {
@@ -72,7 +78,7 @@ public final class BotController implements AutoCloseable {
         try {
             scheduler.start(turn, action -> completed(expected, turn, action),
                     reason -> failed(expected, turn, reason));
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             showFailure(BotFailure.FAILED);
         }
     }
@@ -81,15 +87,18 @@ public final class BotController implements AutoCloseable {
         if (!current(expected)) {
             return;
         }
+        boolean accepted;
         try {
-            session.applyBotDecision(turn, action);
+            accepted = session.applyBotDecision(turn, action);
         } catch (IllegalArgumentException | IllegalStateException
                 | UnsupportedOperationException invalid) {
             showFailure(BotFailure.FAILED);
             return;
         }
-        // Both acceptance and stale rejection recapture the owner's current turn.
         clearStatus();
+        if (accepted) {
+            onBotActionAccepted.run();
+        }
         captureNext();
     }
 
@@ -106,7 +115,10 @@ public final class BotController implements AutoCloseable {
     }
 
     private boolean current(Object expected) {
-        return !closed && activeTurnToken.filter(token -> token == expected).isPresent();
+        if (closed) {
+            return false;
+        }
+        return activeTurnToken.filter(token -> token == expected).isPresent();
     }
 
     private void showFailure(BotFailure reason) {

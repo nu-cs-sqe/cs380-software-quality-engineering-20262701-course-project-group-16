@@ -3,10 +3,12 @@ package bot.learning;
 import domain.model.StatsAction.Outcome;
 import domain.model.*;
 import java.util.*;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static bot.learning.LearningFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class OpponentBeliefsTest {
     @Test
     void obC01StartsWithPriorsWithoutFabricatingObservations() {

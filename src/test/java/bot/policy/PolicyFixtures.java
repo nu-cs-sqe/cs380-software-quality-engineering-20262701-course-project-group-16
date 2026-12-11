@@ -17,6 +17,7 @@ final class PolicyFixtures {
         int actor = 3;
         int dealer = 0;
         boolean raiseRights = true;
+        LegalActions options = PolicyLegalFixtures.wager(20, ActionType.RAISE, 20, 20, 1000);
         GamePhase phase = GamePhase.PREFLOP;
         long[] round = {0, 10, 20, 0, 0, 0};
         long[] hand = round.clone();
@@ -29,6 +30,7 @@ final class PolicyFixtures {
 
         Fixture street(GamePhase next) {
             phase = next;
+            options = PolicyLegalFixtures.wager(0, ActionType.BET, 0, 20, 960);
             Arrays.fill(round, 0);
             Arrays.fill(hand, 40);
             Arrays.fill(stacks, 960);
@@ -50,15 +52,17 @@ final class PolicyFixtures {
             Set<String> pending = players.stream().filter(PlayerState::canAct)
                     .map(player -> player.getPlayer().getId()).collect(Collectors.toSet());
             List<Card> community = cards.subList(12, 12 + boardSize());
-            return new GameState(
-                    new HandContext(new GameConfig(), "policy",
-                            new SeatOrder(players).positionsFor(dealer)),
-                    players,
-                    new BoardState(community, cards.subList(12 + boardSize(), cards.size())),
-                    new RoundState(phase, Optional.of("p" + actor),
-                            new BettingProgress(current, 20, pending,
-                                    raiseRights ? pending : Set.of())),
-                    new BettingHistory());
+            GameConfig config = new GameConfig();
+            HandPositions positions = new SeatOrder(players).positionsFor(dealer);
+            HandContext hand = new HandContext(config, "policy", positions);
+
+            List<Card> undealt = cards.subList(12 + boardSize(), cards.size());
+            BoardState board = new BoardState(community, undealt);
+            Optional<String> actingPlayer = Optional.of("p" + actor);
+            Set<String> mayRaise = raiseRights ? pending : Set.of();
+            BettingProgress betting = new BettingProgress(current, 20, pending, mayRaise);
+            RoundState roundState = new RoundState(phase, actingPlayer, betting);
+            return new GameState(hand, players, board, roundState, new BettingHistory());
         }
 
         private List<PlayerState> players(List<Card> cards) {
@@ -78,12 +82,21 @@ final class PolicyFixtures {
         }
 
         private int boardSize() {
-            return phase == GamePhase.FLOP ? 3 : phase == GamePhase.TURN ? 4
-                    : phase == GamePhase.RIVER ? 5 : 0;
+            switch (phase) {
+                case FLOP:
+                    return 3;
+                case TURN:
+                    return 4;
+                case RIVER:
+                    return 5;
+                default:
+                    return 0;
+            }
         }
 
-        LegalActions legal() {
-            return new BettingEngine().getLegalActions(state());
+        void closeRaiseRights(long callCost) {
+            raiseRights = false;
+            options = PolicyLegalFixtures.passive(callCost);
         }
 
         PolicyRequest request(double equity) {
@@ -92,9 +105,10 @@ final class PolicyFixtures {
 
         PolicyRequest request(double equity, Map<String, OpponentBeliefs> beliefs) {
             GameState state = state();
-            LegalActions legal = new BettingEngine().getLegalActions(state);
-            return new PolicyRequest(state.viewFor("p" + hero), legal,
-                    new CallValue(equity, state.getPot() + legal.getCallCost(), 0), beliefs);
+            GameView actingView = state.viewFor("p" + hero);
+            long eligiblePot = state.getPot() + options.getCallCost();
+            CallValue call = new CallValue(equity, eligiblePot, 0);
+            return new PolicyRequest(actingView, options, call, beliefs);
         }
     }
 

@@ -21,9 +21,13 @@ public final class LegalActions {
     public static LegalActions none() { return NONE; }
 
     static LegalActions forDecision(long callCost, Optional<Wager> wager) {
-        Set<ActionType> actions = EnumSet.of(ActionType.FOLD,
-                callCost == 0 ? ActionType.CHECK : ActionType.CALL);
-        wager.ifPresent(limits -> actions.add(limits.getType()));
+        ActionType response = callCost == 0 ? ActionType.CHECK : ActionType.CALL;
+        Set<ActionType> actions = EnumSet.of(ActionType.FOLD, response);
+        if (wager.isPresent()) {
+            Wager limits = wager.orElseThrow();
+            ActionType wagerType = limits.getType();
+            actions.add(wagerType);
+        }
         return new LegalActions(actions, callCost, wager);
     }
 
@@ -39,16 +43,23 @@ public final class LegalActions {
         private final OptionalLong minimumFullTarget;
         private final OptionalLong shortAllInTarget;
 
-        Wager(ActionType type, long current, long increment, long maximumTarget) {
+        Wager(ActionType type, long currentTarget, long requiredIncrease, long maximumTarget) {
             this.type = type;
             this.maximumTarget = maximumTarget;
-            boolean fullTargetFitsInLong = increment <= Long.MAX_VALUE - current;
-            minimumFullTarget = fullTargetFitsInLong
-                    ? OptionalLong.of(current + increment) : OptionalLong.empty();
-            long availableIncrease = maximumTarget - current;
-            boolean onlyShortAllInAvailable = availableIncrease < increment;
+            minimumFullTarget = fullTarget(currentTarget, requiredIncrease);
+            long availableIncrease = maximumTarget - currentTarget;
+            boolean onlyShortAllInAvailable = availableIncrease < requiredIncrease;
             shortAllInTarget = onlyShortAllInAvailable
                     ? OptionalLong.of(maximumTarget) : OptionalLong.empty();
+        }
+
+        private OptionalLong fullTarget(long currentTarget, long requiredIncrease) {
+            long representableIncrease = Long.MAX_VALUE - currentTarget;
+            if (requiredIncrease > representableIncrease) {
+                return OptionalLong.empty();
+            }
+            long minimumTarget = currentTarget + requiredIncrease;
+            return OptionalLong.of(minimumTarget);
         }
 
         public ActionType getType() { return type; }
@@ -57,8 +68,12 @@ public final class LegalActions {
         public long getMaximumTarget() { return maximumTarget; }
         public OptionalLong getShortAllInTarget() { return shortAllInTarget; }
         public boolean allows(long target) {
-            return shortAllInTarget.isPresent() ? target == shortAllInTarget.getAsLong()
-                    : target >= minimumFullTarget.orElseThrow() && target <= maximumTarget;
+            if (shortAllInTarget.isPresent()) {
+                long requiredAllInTarget = shortAllInTarget.getAsLong();
+                return target == requiredAllInTarget;
+            }
+            long minimum = minimumFullTarget.orElseThrow();
+            return target >= minimum && target <= maximumTarget;
         }
     }
 }

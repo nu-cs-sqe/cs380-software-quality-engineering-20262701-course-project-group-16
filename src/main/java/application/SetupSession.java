@@ -5,25 +5,20 @@ import domain.model.*;
 import java.util.*;
 import java.util.concurrent.Executor;
 import java.util.function.*;
-import java.util.stream.Collectors;
 
 /** Owns a funded table, its active hand and private-card handoffs on the Java owner thread. */
 public final class SetupSession implements BotSession {
     private final GameInitializer initializer;
     private final BettingEngine engine;
     private final ShowdownResolver resolver;
-    private final Function<GameState, Consumer<AcceptedAction>> statisticsFactory;
+    private final Function<GameState, HandStatistics> statisticsFactory;
     private Optional<SessionHand> currentHand = Optional.empty();
     private SettlementCycle payment = new SettlementCycle();
-    private Optional<MatchStatistics> totals = Optional.empty();
-    private final PotSettlement payoutService = new PotSettlement();
     private final NextHand continuation;
-    private final Set<String> departed = new HashSet<>();
     private Optional<BotTable> bots = Optional.empty();
-    private Optional<AccountTable> accountTable = Optional.empty();
-    private boolean tableStopped;
+    private Optional<FundedTable> fundedTable = Optional.empty();
     private long revision;
-    private final PrivateCardHandoff handoff = new PrivateCardHandoff(departed::contains);
+    private final PrivateCardHandoff handoff = new PrivateCardHandoff(this::hasDeparted);
 
     /** Enables ordered disclosure for this newly dealt hand in River Room. */
     public ReviewedHand beginReview(boolean immediate, boolean showBots) {
@@ -31,7 +26,9 @@ public final class SetupSession implements BotSession {
     }
 
     public ReviewedHand beginReview(boolean immediate, boolean showBots, boolean tableLiveHands) {
-        return beginReview(ReviewedHand.Rule.forTable(immediate, showBots, tableLiveHands));
+        Set<ReviewedHand.Rule> rules = ReviewedHand.Rule.forTable(immediate, showBots,
+                tableLiveHands);
+        return beginReview(rules);
     }
 
     public ReviewedHand beginReview(Set<ReviewedHand.Rule> rules) {
@@ -55,21 +52,26 @@ public final class SetupSession implements BotSession {
 
     private ReviewedHand requireDisclosureReview() {
         requireNoPendingSettlement();
+        return currentReview();
+    }
+
+    /** Returns the current deal's review after review has started. */
+    public ReviewedHand currentReview() {
         return currentHand.flatMap(SessionHand::review).orElseThrow();
     }
 
     private void updateShowdownClaims(ReviewedHand hand) {
-        if (requireHand().result().isEmpty() || payment.isPaid() || hand.nextToShow().isPresent()) {
+        SessionHand current = requireHand();
+        if (current.result().isEmpty() || payment.isPaid()) {
+            return;
+        }
+        if (hand.nextToShow().isPresent()) {
             return;
         }
         Set<String> withdrawn = hand.withdrawnClaims();
         if (!withdrawn.isEmpty()) {
-            requireHand().resolveWithdrawals(resolver, withdrawn);
+            current.resolveWithdrawals(resolver, withdrawn);
         }
-    }
-
-    private Set<String> withdrawnClaims() {
-        return requireHand().review().map(ReviewedHand::withdrawnClaims).orElseGet(Set::of);
     }
 
     public SetupSession() {
@@ -87,7 +89,7 @@ public final class SetupSession implements BotSession {
 
     // Recorders must reject invalid observations before modifying their pending collection.
     SetupSession(GameInitializer initializer, BettingEngine engine, ShowdownResolver resolver,
-            Function<GameState, Consumer<AcceptedAction>> statisticsFactory) {
+            Function<GameState, HandStatistics> statisticsFactory) {
         this.continuation = new NextHand(initializer::deal);
         this.initializer = initializer;
         this.engine = engine;
@@ -113,23 +115,29 @@ public final class SetupSession implements BotSession {
         if (currentHand.flatMap(SessionHand::review).isEmpty()) {
             throw new IllegalStateException("Start a reviewed hand before showing a fold.");
         }
-        return submitAction(new ActionRequest(id, ActionType.FOLD), true);
+        ActionRequest fold = new ActionRequest(id, ActionType.FOLD);
+        return submitAction(fold, true);
     }
 
     private AcceptedAction submitAction(ActionRequest request, boolean showFold) {
         requireNoPendingSettlement();
         hideCards();
-        GameState hand = requireHand().openState();
+        SessionHand current = requireHand();
+        GameState hand = current.openState();
         BettingResult accepted = engine.apply(hand, request);
         long nextRevision = Math.incrementExact(revision);
-        BotTable learned = bots.orElseThrow().after(accepted.getAcceptedAction(),
-                engine.getLegalActions(hand), decisionPosition(hand));
+        BotTable models = bots.orElseThrow();
+        AcceptedAction action = accepted.getAcceptedAction();
+        LegalActions choices = engine.getLegalActions(hand);
+        boolean inPosition = decisionPosition(hand);
+        BotTable learned = models.after(action, choices, inPosition);
         return commitAction(accepted, learned, nextRevision, showFold);
     }
 
     private AcceptedAction commitAction(BettingResult accepted, BotTable learned,
             long nextRevision, boolean showFold) {
-        GameState candidate = advanceClosedRounds(accepted.getState());
+        GameState afterAction = accepted.getState();
+        GameState candidate = advanceClosedRounds(afterAction);
         Optional<ShowdownResult> comparison = compareIfFinished(candidate);
         AcceptedAction action = accepted.getAcceptedAction();
         SessionHand hand = requireHand();
@@ -137,7 +145,8 @@ public final class SetupSession implements BotSession {
         handoff.followActor(candidate);
         hand.review().ifPresent(review -> {
             review.accepted(action, showFold);
-            review.advance(candidate, comparison.isPresent());
+            boolean handFinished = comparison.isPresent();
+            review.advance(candidate, handFinished);
             updateShowdownClaims(review);
         });
         bots = Optional.of(learned);
@@ -164,34 +173,58 @@ public final class SetupSession implements BotSession {
     public void quit(String playerId) {
         requireNoPendingSettlement();
         hideCards();
-        GameState match = requireMatch();
-        if (requireHand().awaitsDisclosure()) {
+        SessionHand hand = requireHand();
+        GameState match = hand.state();
+        if (hand.awaitsDisclosure()) {
             throw new IllegalStateException("Finish the showdown before leaving.");
         }
         PlayerState departing = requireRemainingHuman(match, playerId);
         long nextRevision = Math.incrementExact(revision);
-        if (requireHand().result().isEmpty() && departing.canAct()) {
-            BettingResult folded = engine.foldDepartingPlayer(match, playerId);
-            BotTable learned = bots.orElseThrow().afterDeparture(folded.getAcceptedAction());
-            commitAction(folded, learned, nextRevision, false);
+        if (mustFoldDeparture(hand, departing)) {
+            foldDepartingPlayer(match, playerId, nextRevision);
         }
-        departed.add(playerId);
+        requireTable().retire(playerId);
         revision = nextRevision;
         handoff.followActor(requireMatch());
+    }
+
+    private boolean mustFoldDeparture(SessionHand hand, PlayerState departing) {
+        if (hand.result().isPresent()) {
+            return false;
+        }
+        return departing.canAct();
+    }
+
+    private void foldDepartingPlayer(GameState match, String playerId, long nextRevision) {
+        BettingResult folded = engine.foldDepartingPlayer(match, playerId);
+        BotTable models = bots.orElseThrow();
+        AcceptedAction action = folded.getAcceptedAction();
+        BotTable learned = models.afterDeparture(action);
+        commitAction(folded, learned, nextRevision, false);
     }
 
     private PlayerState requireRemainingHuman(GameState match, String playerId) {
         if (hasDeparted(playerId)) {
             throw new IllegalArgumentException("Choose a human player who has not left.");
         }
-        return match.getPlayerStates().stream()
-                .filter(player -> player.getPlayer().getId().equals(playerId)
-                        && player.getPlayer().getType() == PlayerType.HUMAN)
-                .findFirst().orElseThrow(() -> new IllegalArgumentException(
-                        "Choose a human player who has not left."));
+        Optional<PlayerState> seated = match.getPlayerStates().stream()
+                .filter(seat -> matchesHumanSeat(seat, playerId))
+                .findFirst();
+        return seated.orElseThrow(() -> new IllegalArgumentException(
+                "Choose a human player who has not left."));
     }
 
-    public boolean hasDeparted(String playerId) { return departed.contains(playerId); }
+    private boolean matchesHumanSeat(PlayerState seat, String playerId) {
+        Player player = seat.getPlayer();
+        if (!player.getId().equals(playerId)) {
+            return false;
+        }
+        return player.getType() == PlayerType.HUMAN;
+    }
+
+    public boolean hasDeparted(String playerId) {
+        return fundedTable.map(table -> table.hasDeparted(playerId)).orElse(false);
+    }
 
     /** Comparison snapshot; getSettlement reports whether payment has since completed. */
     public Optional<ShowdownResult> getResult() {
@@ -203,18 +236,24 @@ public final class SetupSession implements BotSession {
         return currentHand.map(SessionHand::actions).orElseGet(List::of);
     }
 
+    /** Original pre-blind chip stacks for the current deal, keyed by player ID. */
+    public Map<String, Long> getOpeningStacks() {
+        return requireHand().openingStacks();
+    }
+
     /** Opens a funded table with one authenticated account per selected physical seat. */
     public void startSeatedTable(ProfileService profiles, Map<Integer, AuthenticatedProfile> seats,
             TableAccountStore store, Map<String, Long> buyIns) {
         requireNoPendingSettlement();
         hideCards();
-        Map<String, Long> choices = Map.copyOf(buyIns);
+        Map<String, Long> chosenBuyIns = Map.copyOf(buyIns);
         AuthenticatedSeats authenticated = new AuthenticatedSeats(profiles, seats);
 
-        GameState initial = initializer.prepareTable(seats.keySet());
-        Map<String, String> accounts = authenticated.bind(initial);
-        AccountTable table = AccountTable.open(store, accounts, initial);
-        GameState started = dealOpeningHand(initial, table, choices);
+        Set<Integer> humanSeats = seats.keySet();
+        GameState initial = initializer.prepareTable(humanSeats);
+        Map<String, String> accountIdsByPlayer = authenticated.bind(initial);
+        AccountTable table = AccountTable.open(store, accountIdsByPlayer, initial);
+        GameState started = dealOpeningHand(initial, table, chosenBuyIns);
         AccountTable startedTable = table.begin(started);
         Optional<ShowdownResult> comparison = compareIfFinished(started);
 
@@ -224,28 +263,27 @@ public final class SetupSession implements BotSession {
     private GameState dealOpeningHand(GameState initial, AccountTable table,
             Map<String, Long> buyIns) {
         List<Player> roster = table.openingRoster(initial, buyIns);
-        return advanceClosedRounds(continuation.dealOpeningRoster(initial, roster));
+        GameState dealt = continuation.dealOpeningRoster(initial, roster);
+        return advanceClosedRounds(dealt);
     }
 
     private void publishOpening(GameState started, AccountTable table,
             Optional<ShowdownResult> comparison) {
-        SessionHand hand = new SessionHand(started, statisticsFactory.apply(started), comparison);
-        MatchStatistics fresh = new MatchStatistics(started);
+        HandStatistics statistics = statisticsFactory.apply(started);
+        SessionHand hand = new SessionHand(started, statistics, comparison);
+        FundedTable fresh = new FundedTable(table, started);
         BotTable freshBots = BotTable.start(started);
 
-        departed.clear();
         publishStart(hand);
-        totals = Optional.of(fresh);
+        fundedTable = Optional.of(fresh);
         bots = Optional.of(freshBots);
         revision = 0;
-        accountTable = Optional.of(table);
-        tableStopped = false;
         handoff.followActor(started);
     }
 
     /** Public stable bindings; neither credentials nor private cards are included. */
     public Map<String, String> getProfileIds() {
-        return accountTable.map(AccountTable::profileIds).orElseGet(Map::of);
+        return fundedTable.map(table -> table.accounts().profileIds()).orElseGet(Map::of);
     }
 
     private void publishStart(SessionHand hand) {
@@ -286,8 +324,13 @@ public final class SetupSession implements BotSession {
     }
 
     private boolean shouldAdvanceClosedRound(GameState hand) {
-        return hand.getCurrentActorId().isEmpty() && participantCount(hand) > 1
-                && hand.getPhase() != GamePhase.SHOWDOWN;
+        if (hand.getCurrentActorId().isPresent()) {
+            return false;
+        }
+        if (participantCount(hand) <= 1) {
+            return false;
+        }
+        return hand.getPhase() != GamePhase.SHOWDOWN;
     }
 
     private long participantCount(GameState candidate) {
@@ -295,11 +338,18 @@ public final class SetupSession implements BotSession {
     }
 
     private Optional<ShowdownResult> compareIfFinished(GameState candidate) {
-        if (candidate.getPhase() == GamePhase.SHOWDOWN
-                || participantCount(candidate) == 1) {
-            return Optional.of(resolver.resolve(candidate));
+        if (canCompare(candidate)) {
+            ShowdownResult comparison = resolver.resolve(candidate);
+            return Optional.of(comparison);
         }
         return Optional.empty();
+    }
+
+    private boolean canCompare(GameState hand) {
+        if (hand.getPhase() == GamePhase.SHOWDOWN) {
+            return true;
+        }
+        return participantCount(hand) == 1;
     }
 
     /**
@@ -336,7 +386,7 @@ public final class SetupSession implements BotSession {
         hideCards();
         requireNextHand();
         long nextRevision = Math.incrementExact(revision);
-        AccountTable table = requireAccountTable();
+        FundedTable table = requireTable();
         GameState started = dealNextHand(table);
         publishNextHand(started, table, nextRevision);
     }
@@ -348,19 +398,24 @@ public final class SetupSession implements BotSession {
         }
     }
 
-    private GameState dealNextHand(AccountTable table) {
+    private GameState dealNextHand(FundedTable table) {
         GameState previous = requireMatch();
-        List<Player> roster = table.nextRoster(previous, departed);
-        return advanceClosedRounds(continuation.dealNextRoster(previous, roster));
+        List<Player> roster = table.nextRoster(previous);
+        GameState dealt = continuation.dealNextRoster(previous, roster);
+        return advanceClosedRounds(dealt);
     }
 
-    private void publishNextHand(GameState started, AccountTable table, long nextRevision) {
+    private void publishNextHand(GameState started, FundedTable table, long nextRevision) {
         Optional<ShowdownResult> comparison = compareIfFinished(started);
-        SessionHand hand = new SessionHand(started, statisticsFactory.apply(started), comparison);
-        AccountTable nextAccounts = table.begin(started);
-        BotTable nextBots = bots.orElseThrow().reseat(started);
+        HandStatistics statistics = statisticsFactory.apply(started);
+        SessionHand hand = new SessionHand(started, statistics, comparison);
+        AccountTable currentAccounts = table.accounts();
+        AccountTable nextAccounts = currentAccounts.begin(started);
+        BotTable currentBots = bots.orElseThrow();
+        BotTable nextBots = currentBots.reseat(started);
+
         publishStart(hand);
-        accountTable = Optional.of(nextAccounts);
+        table.beginHand(nextAccounts);
         bots = Optional.of(nextBots);
         revision = nextRevision;
         handoff.followActor(requireMatch());
@@ -370,27 +425,43 @@ public final class SetupSession implements BotSession {
 
     /** Immutable completed totals for the current match; no private cards or pending rates. */
     public Map<String, StatisticsView> getStatistics() {
-        return totals.map(MatchStatistics::snapshot).orElseGet(Map::of);
+        return fundedTable.map(FundedTable::statistics).orElseGet(Map::of);
     }
 
     /** Requires a paid hand and two funded seats, including a human. */
     public boolean canStartNextHand() {
-        return !tableStopped && payment.isPaid()
-                && requireAccountTable().canContinue(requireMatch(), departed);
+        if (!payment.isPaid()) {
+            return false;
+        }
+        FundedTable table = requireTable();
+        GameState paid = requireMatch();
+        return table.canContinue(paid);
     }
 
     /** Captures only immutable public data and this bot's own cards, without changing play. */
     public Optional<BotTurn> getBotTurn(int trials) {
         BotTurnCapture.requireTrials(trials);
-        return currentHand.map(SessionHand::state).filter(this::hasActingBot)
-                .map(hand -> new BotTurnCapture(bots.orElseThrow(), revision)
-                        .capture(hand, engine.getLegalActions(hand), trials));
+        Optional<GameState> actingHand = currentHand.map(SessionHand::state)
+                .filter(this::hasActingBot);
+        return actingHand.map(hand -> captureBotTurn(hand, trials));
+    }
+
+    private BotTurn captureBotTurn(GameState hand, int trials) {
+        BotTable models = bots.orElseThrow();
+        BotTurnCapture capture = new BotTurnCapture(models, revision);
+        LegalActions choices = engine.getLegalActions(hand);
+        return capture.capture(hand, choices, trials);
     }
 
     private boolean hasActingBot(GameState hand) {
-        return hand.getCurrentActorSeat().isPresent()
-                && hand.getPlayers().get(hand.getCurrentActorSeat().orElseThrow())
-                        .getType() == PlayerType.BOT;
+        OptionalInt actorSeat = hand.getCurrentActorSeat();
+        if (actorSeat.isEmpty()) {
+            return false;
+        }
+        List<Player> players = hand.getPlayers();
+        int seat = actorSeat.orElseThrow();
+        Player actor = players.get(seat);
+        return actor.getType() == PlayerType.BOT;
     }
 
     /** Stale asynchronous output is ignored before it can hide cards or affect statistics. */
@@ -408,12 +479,16 @@ public final class SetupSession implements BotSession {
             return false;
         }
         GameState hand = requireMatch();
-        return turn.decision().isCurrent(bots.orElseThrow().getMatchId(), revision, hand);
+        BotTurn.Decision decision = turn.decision();
+        BotTable models = bots.orElseThrow();
+        String matchId = models.getMatchId();
+        return decision.isCurrent(matchId, revision, hand);
     }
 
     public Map<String, OpponentBeliefs> getBotBeliefs(String botId) {
-        return bots.orElseThrow(() -> new IllegalStateException("Start a match first."))
-                .snapshot(botId);
+        BotTable models = bots.orElseThrow(() ->
+                new IllegalStateException("Start a match first."));
+        return models.snapshot(botId);
     }
 
     public void invalidateBotTurns() {
@@ -427,22 +502,32 @@ public final class SetupSession implements BotSession {
     }
 
     private boolean decisionPosition(GameState hand) {
-        Set<Integer> active = hand.getPlayerStates().stream().filter(PlayerState::canAct)
-                .map(player -> player.getPlayer().getSeat())
-                .collect(Collectors.toSet());
-        return hand.getPositions().isInPosition(hand.getCurrentActorSeat().orElseThrow(), active,
-                hand.getPhase() == GamePhase.PREFLOP);
+        Set<Integer> active = actingSeats(hand);
+        HandPositions positions = hand.getPositions();
+        int actor = hand.getCurrentActorSeat().orElseThrow();
+        boolean preflop = hand.getPhase() == GamePhase.PREFLOP;
+        return positions.isInPosition(actor, active, preflop);
+    }
+
+    private Set<Integer> actingSeats(GameState hand) {
+        Set<Integer> seats = new HashSet<>();
+        for (PlayerState state : hand.getPlayerStates()) {
+            if (state.canAct()) {
+                Player player = state.getPlayer();
+                seats.add(player.getSeat());
+            }
+        }
+        return seats;
     }
 
     /** Immutable totals and reserved funds, keyed by persistent account ID. */
     public Map<String, TableFunds> getTableFunds() {
-        return accountTable.map(table ->
-                table.displayedFunds(requireMatch(), departed, tableStopped)).orElseGet(Map::of);
+        return fundedTable.map(table -> table.funds(requireMatch())).orElseGet(Map::of);
     }
 
     /** Per-account session gains include former seats; buy-ins and top-ups are excluded. */
     public Map<String, Long> getSessionNetChanges() {
-        return accountTable.map(AccountTable::sessionNetChanges).orElseGet(Map::of);
+        return fundedTable.map(table -> table.accounts().sessionNetChanges()).orElseGet(Map::of);
     }
 
     /** Freezes payment for background saving; mutations wait until owner-thread publication. */
@@ -453,23 +538,18 @@ public final class SetupSession implements BotSession {
     }
 
     private PreparedSettlement newSettlement() {
-        GameState hand = requireMatch();
+        SessionHand hand = requireHand();
         long nextRevision = Math.incrementExact(revision);
-        return new PreparedSettlement(paymentFor(hand), totals.orElseThrow(),
-                requireAccountTable(), nextRevision);
-    }
-
-    private HandPayment paymentFor(GameState hand) {
-        Settlement paid = payoutService.settle(hand, withdrawnClaims());
-        return new HandPayment(hand, paid, requireHand().actions());
+        HandPayment handPayment = hand.payment();
+        FundedTable table = requireTable();
+        return table.prepare(handPayment, nextRevision);
     }
 
     /** Publishes a successfully saved token on this session's owner thread; performs no I/O. */
     public Settlement publishSettlement(PreparedSettlement prepared) {
         requireNoSettlementSave();
         Settlement paid = payment.publish(prepared);
-        accountTable = Optional.of(prepared.paidTable());
-        totals = Optional.of(prepared.completed());
+        requireTable().publishPayment(prepared);
         revision = prepared.nextRevision();
         requireHand().paid(paid);
         return paid;
@@ -477,63 +557,74 @@ public final class SetupSession implements BotSession {
 
     /** Prepares verified account changes without storage access or session publication. */
     public HandCompletion prepareHandCompletion() {
-        AccountTable table = requireAccountTable();
-        return payment.pending().map(PreparedSettlement::completion)
-                .orElseGet(() -> paymentFor(requireMatch()).completionFor(table));
+        FundedTable table = requireTable();
+        Optional<HandCompletion> pending = payment.pending().map(PreparedSettlement::completion);
+        if (pending.isPresent()) {
+            return pending.orElseThrow();
+        }
+        HandPayment preview = requireHand().payment();
+        AccountTable accounts = table.accounts();
+        return preview.completionFor(accounts);
     }
 
     /** Reserves existing account funds for the next hand, after payment. */
     public void addTableChips(String accountId, long chips) {
         requireNoPendingSettlement();
-        AccountTable table = requireAccountTable();
-        if (!payment.isPaid() || tableStopped) {
+        FundedTable table = requireTable();
+        if (!payment.isPaid() || table.isStopped()) {
             throw new IllegalStateException("Top up between settled hands at an open table.");
         }
-        table.addChips(requireMatch(), departed, accountId, chips);
+        table.addChips(requireMatch(), accountId, chips);
     }
 
     /** Reloads durable totals after a recovery reward, between settled hands. */
     public void refreshTableBalances() {
         requireNoPendingSettlement();
-        AccountTable table = requireAccountTable();
-        if (!payment.isPaid() || tableStopped) {
+        FundedTable table = requireTable();
+        if (!payment.isPaid() || table.isStopped()) {
             throw new IllegalStateException("Refresh balances between settled hands.");
         }
-        accountTable = Optional.of(table.refresh(requireMatch(), departed));
+        table.refresh(requireMatch());
     }
 
     /** Prevents account credits from invalidating an unsettled hand's opening balance. */
     public boolean canRecoverAccount(String accountId) {
-        return !getProfileIds().containsValue(accountId) || payment.isPaid();
+        Map<String, String> accountIdsByPlayer = getProfileIds();
+        if (!accountIdsByPlayer.containsValue(accountId)) {
+            return true;
+        }
+        return payment.isPaid();
     }
 
     /** Applies an already saved reward to a seated account between hands, without storage I/O. */
     public void applyRecoveredBalance(String accountId, long balance) {
-        if (tableStopped || !getTableFunds().containsKey(accountId)) {
+        Optional<FundedTable> eligible = fundedTable.filter(
+                table -> table.acceptsRecovery(requireMatch(), accountId));
+        if (eligible.isEmpty()) {
             return;
         }
         requireNoPendingSettlement();
         if (!payment.isPaid()) {
             throw new IllegalStateException("Apply recovery between settled hands.");
         }
-        AccountTable table = requireAccountTable();
-        accountTable = Optional.of(table.withRecoveredBalance(requireMatch(), departed,
-                accountId, balance));
+        FundedTable table = eligible.orElseThrow();
+        GameState paid = requireMatch();
+        table.recover(paid, accountId, balance);
     }
 
     /** Ends an account-table session between hands. Balances already contain all paid chips. */
     public void endTable() {
         requireNoPendingSettlement();
-        requireAccountTable();
+        FundedTable table = requireTable();
         if (!payment.isPaid()) {
             throw new IllegalStateException("Settle the current hand before leaving the table.");
         }
         hideCards();
-        tableStopped = true;
+        table.close();
     }
 
-    private AccountTable requireAccountTable() {
-        return accountTable.orElseThrow(() ->
+    private FundedTable requireTable() {
+        return fundedTable.orElseThrow(() ->
                 new IllegalStateException("Start an account table first."));
     }
 

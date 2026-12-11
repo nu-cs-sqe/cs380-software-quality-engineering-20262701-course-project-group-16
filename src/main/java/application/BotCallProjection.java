@@ -1,11 +1,9 @@
 package application;
 
-import bot.EquityPot;
-import bot.EquityRequest;
+import bot.*;
 import bot.policy.CallValue;
 import domain.model.*;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /** Equity inputs and the newly committed chips refunded after a hypothetical call. */
 final class BotCallProjection {
@@ -18,29 +16,44 @@ final class BotCallProjection {
     }
 
     BotCallProjection(GameState hand, GameView view, long cost, int trials) {
-        String actor = view.getViewerId();
-        PotLayout layout = PotLayout.from(afterCall(hand, actor, cost));
-        refund = Math.min(cost, layout.getRefunds().get(actor));
-        scenario = EquityRequest.fromView(view, equityPots(layout), trials);
+        String actorId = view.getViewerId();
+        GameState projectedHand = afterCall(hand, actorId, cost);
+        PotLayout layout = PotLayout.from(projectedHand);
+        long projectedRefund = layout.getRefunds().get(actorId);
+        refund = Math.min(cost, projectedRefund);
+
+        List<EquityPot> projectedPots = equityPots(layout);
+        scenario = EquityRequest.fromView(view, projectedPots, trials);
     }
 
     EquityRequest scenario() { return scenario; }
     long refund() { return refund; }
 
     CallValue valueAt(double equity) {
-        return new CallValue(equity, scenario.getEligiblePotAmount(), refund);
+        long eligiblePotAfterCall = scenario.getEligiblePotAmount();
+        return new CallValue(equity, eligiblePotAfterCall, refund);
     }
 
     private GameState afterCall(GameState state, String actor, long cost) {
-        return cost == 0 ? state : new BettingEngine()
-                .apply(state, new ActionRequest(actor, ActionType.CALL)).getState();
+        if (cost == 0) {
+            return state;
+        }
+        BettingEngine engine = new BettingEngine();
+        ActionRequest call = new ActionRequest(actor, ActionType.CALL);
+        BettingResult projected = engine.apply(state, call);
+        return projected.getState();
     }
 
     private List<EquityPot> equityPots(PotLayout layout) {
         List<EquityPot> pots = new ArrayList<>();
-        for (int index = 0; index < layout.getLayers().size(); index++) {
-            PotLayout.Layer layer = layout.getLayers().get(index);
-            pots.add(new EquityPot("pot-" + index, layer.getAmount(), layer.getEligiblePlayers()));
+        List<PotLayout.Layer> layers = layout.getLayers();
+        for (int index = 0; index < layers.size(); index++) {
+            PotLayout.Layer layer = layers.get(index);
+            String potId = "pot-" + index;
+            long amount = layer.getAmount();
+            Set<String> eligiblePlayers = layer.getEligiblePlayers();
+            EquityPot pot = new EquityPot(potId, amount, eligiblePlayers);
+            pots.add(pot);
         }
         return List.copyOf(pots);
     }

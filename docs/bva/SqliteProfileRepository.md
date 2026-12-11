@@ -1,5 +1,7 @@
 # SqliteProfileRepository BVA
 
+The historical profile-match suite named below became [FundedLifecycleIntegrationTest](../../src/test/java/application/FundedLifecycleIntegrationTest.java). Its PM cases now use the funded-table lifecycle. The [migration table](README.md#funded-table-only-migration) identifies corresponding lifetime and receipt checks.
+
 Tests use the real JDBC driver and isolated JUnit data directories. Registration
 inserts one row within a transaction. SQLite rejects duplicate profile IDs
 without updating the existing row.

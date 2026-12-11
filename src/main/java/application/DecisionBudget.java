@@ -1,8 +1,7 @@
 package application;
 
 import java.util.OptionalLong;
-import java.util.function.BooleanSupplier;
-import java.util.function.LongSupplier;
+import java.util.function.*;
 
 /** Starts a fresh timeout for each queued bot decision. */
 final class DecisionBudget {
@@ -27,7 +26,12 @@ final class DecisionBudget {
         if (limitNanos.isEmpty()) {
             return () -> false;
         }
-        long started = nanoTime.getAsLong();
-        return () -> nanoTime.getAsLong() - started >= limitNanos.getAsLong();
+        long startedAtNanos = nanoTime.getAsLong();
+        long budgetNanos = limitNanos.getAsLong();
+        return () -> {
+            long nowNanos = nanoTime.getAsLong();
+            long elapsedNanos = nowNanos - startedAtNanos;
+            return elapsedNanos >= budgetNanos;
+        };
     }
 }

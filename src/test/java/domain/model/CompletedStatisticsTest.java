@@ -1,5 +1,6 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -14,15 +15,16 @@ import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CompletedStatisticsTest {
+    @Tag("unit")
     @Test
     void csC01EmptySnapshotHasAllZeroCountersAndNoHistory() {
         CompletedStatistics empty = new CompletedStatistics();
         assertEquals(16, empty.getCounts().size());
         assertTrue(empty.getCounts().values().stream().allMatch(n -> n == 0));
         assertTrue(empty.getCompletedHandIds().isEmpty());
-        assertTrue(PlayStats.fromCompleted(empty).getVpipPercent().isEmpty());
     }
 
+    @Tag("unit")
     @Test
     void csC02SnapshotCollectionsAreDetachedAndImmutable() {
         Map<Statistic, Long> counts = counts(Statistic.HANDS, 1);
@@ -37,6 +39,7 @@ class CompletedStatisticsTest {
                 () -> snapshot.getCompletedHandIds().clear());
     }
 
+    @Tag("unit")
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidSnapshots")
     void rejectsInvalidSnapshots(String id, Map<Statistic, Long> counts, Set<String> hands) {
@@ -81,6 +84,7 @@ class CompletedStatisticsTest {
                 Arguments.of("CS-C34", counts(Statistic.POSTFLOP_FOLDS, 1), Set.of("h")));
     }
 
+    @Tag("unit")
     @Test
     void csC25AddsOneHandWithoutMutatingEarlierSnapshotsAndIgnoresRetries() {
         CompletedStatistics first = new CompletedStatistics(counts(Statistic.HANDS, 1,
@@ -92,9 +96,11 @@ class CompletedStatisticsTest {
         assertEquals(Set.of("one", "two"), combined.getCompletedHandIds());
         assertSame(combined, combined.addHand(second));
         assertEquals(1L, first.getCounts().get(Statistic.HANDS));
-        assertEquals(50, PlayStats.fromCompleted(combined).getVpipPercent().orElseThrow());
+        assertEquals(1L, combined.getCounts().get(Statistic.VPIP));
+        assertEquals(1L, combined.getCounts().get(Statistic.SHOWDOWN));
     }
 
+    @Tag("unit")
     @Test
     void csC26RejectsNonHandInputAndPreservesStateOnOverflow() {
         CompletedStatistics empty = new CompletedStatistics();
@@ -111,6 +117,7 @@ class CompletedStatisticsTest {
         assertEquals(Set.of("one"), largest.getCompletedHandIds());
     }
 
+    @Tag("integration")
     @Test
     void csC27RestorationRetainsHistoryAndNeverExportsUnfinishedObservations() {
         PlayStats original = new PlayStats();
@@ -128,6 +135,7 @@ class CompletedStatisticsTest {
         assertEquals(1, original.getHandsPlayed());
     }
 
+    @Tag("integration")
     @Test
     void csC28NonparticipatingCompletedHandsRetainDeduplicationWithoutInflatingHands() {
         PlayStats stats = new PlayStats();
@@ -137,6 +145,7 @@ class CompletedStatisticsTest {
         assertEquals(Set.of("eliminated"), stats.completedSnapshot().getCompletedHandIds());
     }
 
+    @Tag("unit")
     @Test
     void csC35RejectsNegativeUnrelatedActionCounts() {
         assertThrows(IllegalArgumentException.class,

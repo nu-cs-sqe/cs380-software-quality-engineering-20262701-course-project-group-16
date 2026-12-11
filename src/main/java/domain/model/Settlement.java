@@ -40,17 +40,24 @@ public final class Settlement {
             pots.add(shares);
             creditShares(payouts, shares);
             // Mucking can change a winner while the original pot remains contested.
-            if (layer.getEligiblePlayers().size() > 1) {
+            int originalClaimants = layer.getEligiblePlayers().size();
+            if (originalClaimants > 1) {
                 creditShares(contestedPayouts, shares);
             }
         }
 
         private void creditShares(Map<String, Long> totals, Map<String, Long> shares) {
-            shares.forEach((id, share) -> totals.merge(id, share, Math::addExact));
+            for (Map.Entry<String, Long> award : shares.entrySet()) {
+                String playerId = award.getKey();
+                long share = award.getValue();
+                totals.merge(playerId, share, Math::addExact);
+            }
         }
 
         long chipsFor(String playerId) {
-            return Math.addExact(payouts.get(playerId), refunds.get(playerId));
+            long payout = payouts.get(playerId);
+            long refund = refunds.get(playerId);
+            return Math.addExact(payout, refund);
         }
     }
 

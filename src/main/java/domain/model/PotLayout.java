@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /** Public contribution layers and refunds; retains no cards, deck or game snapshot. */
@@ -18,7 +20,9 @@ public final class PotLayout {
     }
 
     public static PotLayout from(GameState state) {
-        return new Contributions(state.getPlayerStates()).layout();
+        List<PlayerState> seats = state.getPlayerStates();
+        Contributions contributions = new Contributions(seats);
+        return contributions.layout();
     }
 
     /** Groups committed chips by level. Only the resulting layout leaves this calculation. */
@@ -29,14 +33,15 @@ public final class PotLayout {
 
         private Contributions(List<PlayerState> players) {
             this.players = players;
-            players.forEach(player -> refunds.put(player.getPlayer().getId(), 0L));
+            for (PlayerState player : players) {
+                String playerId = player.getPlayerId();
+                refunds.put(playerId, 0L);
+            }
         }
 
         private PotLayout layout() {
-            List<Long> levels = players.stream().map(PlayerState::getHandContribution)
-                    .filter(amount -> amount > 0).distinct().sorted().collect(Collectors.toList());
             long previousLevel = 0;
-            for (long level : levels) {
+            for (long level : contributionLevels()) {
                 long chipsPerContributor = level - previousLevel;
                 addLevel(level, chipsPerContributor);
                 previousLevel = level;
@@ -44,18 +49,40 @@ public final class PotLayout {
             return new PotLayout(layers, refunds);
         }
 
+        private SortedSet<Long> contributionLevels() {
+            SortedSet<Long> levels = new TreeSet<>();
+            for (PlayerState player : players) {
+                long commitment = player.getHandContribution();
+                if (commitment > 0) {
+                    levels.add(commitment);
+                }
+            }
+            return levels;
+        }
+
         private void addLevel(long level, long chipsPerContributor) {
-            List<PlayerState> contributors = players.stream()
-                    .filter(player -> player.getHandContribution() >= level)
-                    .collect(Collectors.toList());
+            List<PlayerState> contributors = contributorsAt(level);
             int contributorCount = contributors.size();
             long layerChips = Math.multiplyExact(chipsPerContributor, contributorCount);
             if (contributorCount == 1) {
-                String playerId = contributors.get(0).getPlayer().getId();
+                PlayerState soleContributor = contributors.get(0);
+                String playerId = soleContributor.getPlayerId();
                 refunds.merge(playerId, layerChips, Math::addExact);
                 return;
             }
-            addAwardableLayer(layerChips, eligibleIds(contributors));
+            Set<String> eligibleContributors = eligibleIds(contributors);
+            addAwardableLayer(layerChips, eligibleContributors);
+        }
+
+        private List<PlayerState> contributorsAt(long level) {
+            List<PlayerState> contributors = new ArrayList<>();
+            for (PlayerState player : players) {
+                long commitment = player.getHandContribution();
+                if (commitment >= level) {
+                    contributors.add(player);
+                }
+            }
+            return contributors;
         }
 
         private void addAwardableLayer(long amount, Set<String> eligible) {
@@ -63,31 +90,42 @@ public final class PotLayout {
                 mergeIntoLowerPot(amount);
                 return;
             }
-            Set<String> claimants = eligible.isEmpty() ? eligibleIds(players) : eligible;
+            Set<String> claimants = eligible;
+            if (claimants.isEmpty()) {
+                claimants = eligibleIds(players);
+            }
             if (claimants.isEmpty()) {
                 throw new IllegalStateException("A pot requires a remaining player.");
             }
-            layers.add(new Layer(amount, claimants));
+            Layer awardable = new Layer(amount, claimants);
+            layers.add(awardable);
         }
 
         private boolean continuesLowerPot(Set<String> eligible) {
             if (layers.isEmpty()) {
                 return false;
             }
-            Layer lower = layers.get(layers.size() - 1);
-            return eligible.isEmpty() || lower.getEligiblePlayers().equals(eligible);
+            if (eligible.isEmpty()) {
+                return true;
+            }
+            int lowerIndex = layers.size() - 1;
+            Layer lower = layers.get(lowerIndex);
+            Set<String> lowerClaimants = lower.getEligiblePlayers();
+            return lowerClaimants.equals(eligible);
         }
 
         private void mergeIntoLowerPot(long amount) {
             int lowerIndex = layers.size() - 1;
             Layer lower = layers.get(lowerIndex);
-            long combinedChips = Math.addExact(lower.getAmount(), amount);
-            layers.set(lowerIndex, new Layer(combinedChips, lower.getEligiblePlayers()));
+            long lowerChips = lower.getAmount();
+            long combinedChips = Math.addExact(lowerChips, amount);
+            Layer combined = new Layer(combinedChips, lower.getEligiblePlayers());
+            layers.set(lowerIndex, combined);
         }
 
         private Set<String> eligibleIds(List<PlayerState> seats) {
             return seats.stream().filter(PlayerState::isParticipating)
-                    .map(player -> player.getPlayer().getId()).collect(Collectors.toSet());
+                    .map(PlayerState::getPlayerId).collect(Collectors.toSet());
         }
     }
 

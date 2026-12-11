@@ -19,7 +19,9 @@ final class PostflopFixtures {
     }
 
     static void contribution(FoundationFixtures.Fixture fixture, int seat, long round) {
-        fixture.player(seat, 960 - round, PlayerStatus.ACTIVE, round, 40 + round);
+        long remainingStack = 960 - round;
+        long handContribution = 40 + round;
+        fixture.player(seat, remainingStack, PlayerStatus.ACTIVE, round, handContribution);
     }
 
     static GameState build(FoundationFixtures.Fixture fixture, BettingHistory history) {
@@ -32,13 +34,13 @@ final class PostflopFixtures {
     }
 
     static GameState withHistory(GameState before, BettingHistory history) {
-        return new GameState(
-                new HandContext(before.getConfig(), before.getHandId(), before.getPositions()),
-                before.getPlayerStates(),
-                new BoardState(before.getCommunityCards(), before.getRemainingDeck()),
-                new RoundState(before.getPhase(), before.getCurrentActorId(),
-                        before.getBettingProgress()),
-                history);
+        HandContext hand = new HandContext(before.getConfig(), before.getHandId(),
+                before.getPositions());
+        List<PlayerState> players = before.getPlayerStates();
+        BoardState board = new BoardState(before.getCommunityCards(), before.getRemainingDeck());
+        RoundState round = new RoundState(before.getPhase(), before.getCurrentActorId(),
+                before.getBettingProgress());
+        return new GameState(hand, players, board, round, history);
     }
 
     static void close(FoundationFixtures.Fixture fixture) {

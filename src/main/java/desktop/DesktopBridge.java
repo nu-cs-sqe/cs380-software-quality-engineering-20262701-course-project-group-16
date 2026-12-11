@@ -19,10 +19,15 @@ final class DesktopBridge {
     private final DesktopTable table;
     private final ProfileService profiles;
 
-    DesktopBridge(Path directory, Supplier<Instant> now, BotScheduler scheduler,
+    static DesktopBridge open(Path directory, Supplier<Instant> now, BotScheduler scheduler,
             Executor storage, Executor owner) {
         SqliteProfileRepository store = new SqliteProfileRepository(directory);
-        profiles = new ProfileService(store);
+        return new DesktopBridge(store, new ProfileService(store), now, scheduler, storage, owner);
+    }
+
+    DesktopBridge(SqliteProfileRepository store, ProfileService profiles, Supplier<Instant> now,
+            BotScheduler scheduler, Executor storage, Executor owner) {
+        this.profiles = profiles;
         accounts = new DesktopAccounts(profiles, now);
         recovery = new DesktopRecovery(new RecoveryService(profiles, store,
                 Clock.systemDefaultZone(), ThreadLocalRandom.current().nextLong()));

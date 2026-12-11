@@ -4,7 +4,7 @@ import bot.EquityRequest;
 import bot.learning.OpponentBeliefs;
 import bot.policy.BotPersonality;
 import domain.model.*;
-import java.util.Map;
+import java.util.*;
 
 /** Immutable worker input. Only the session constructs paired, validated snapshots. */
 public final class BotTurn {
@@ -36,13 +36,19 @@ public final class BotTurn {
         }
 
         boolean isCurrent(String match, long currentRevision, GameState hand) {
-            boolean sameRevision = matchId.equals(match) && revision == currentRevision;
-            return sameRevision && matchesHandAndActor(hand);
+            if (!matchId.equals(match) || revision != currentRevision) {
+                return false;
+            }
+            return matchesHandAndActor(hand);
         }
 
         private boolean matchesHandAndActor(GameState hand) {
-            return view.getHandId().equals(hand.getHandId())
-                    && hand.getCurrentActorId().filter(view.getViewerId()::equals).isPresent();
+            if (!view.getHandId().equals(hand.getHandId())) {
+                return false;
+            }
+            Optional<String> currentActor = hand.getCurrentActorId();
+            String capturedActorId = view.getViewerId();
+            return currentActor.filter(capturedActorId::equals).isPresent();
         }
     }
 

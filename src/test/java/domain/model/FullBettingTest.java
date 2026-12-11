@@ -1,5 +1,6 @@
 package domain.model;
 
+import org.junit.jupiter.api.Tag;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -8,6 +9,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class FullBettingTest {
     private final BettingEngine engine = new BettingEngine();
 
@@ -70,9 +72,11 @@ class FullBettingTest {
         assertEquals(60, call.getState().getCurrentBet());
         assertEquals(40, call.getState().getLastFullRaiseSize());
         assertEquals(ResolvedActionType.CALL, call.getAcceptedAction().getType());
-        assertEquals(PlayerStatus.FOLDED, engine.apply(before, request(before, ActionType.FOLD))
-                .getState().getPlayerStates().get(before.getCurrentActorSeat()
-                    .orElseThrow()).getStatus());
+
+        BettingResult fold = engine.apply(before, request(before, ActionType.FOLD));
+        List<PlayerState> seatsAfterFold = fold.getState().getPlayerStates();
+        int foldingSeat = before.getCurrentActorSeat().orElseThrow();
+        assertEquals(PlayerStatus.FOLDED, seatsAfterFold.get(foldingSeat).getStatus());
         assertThrows(IllegalArgumentException.class,
                 () -> engine.apply(before, request(before, ActionType.CHECK)));
     }

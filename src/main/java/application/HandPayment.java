@@ -1,22 +1,24 @@
 package application;
 
-import domain.model.AcceptedAction;
-import domain.model.GameState;
-import domain.model.Settlement;
-import java.util.List;
+import domain.model.*;
+import java.util.Map;
 
 /** Payout and statistics for a finished hand, before publishing any session changes. */
 final class HandPayment {
     private final Settlement paid;
     private final MatchStatistics statistics;
+    private final Map<String, Long> openingStacks;
 
-    HandPayment(GameState hand, Settlement paid, List<AcceptedAction> actions) {
+    HandPayment(SessionHand hand, Settlement paid) {
         this.paid = paid;
-        this.statistics = new MatchStatistics(hand).complete(hand, paid, actions);
+        statistics = hand.completedStatistics(paid);
+        openingStacks = hand.openingStacks();
     }
 
     HandCompletion completionFor(AccountTable table) {
-        return table.completion(paid.getState(), statistics.completedSnapshots());
+        GameState paidHand = paid.getState();
+        Map<String, CompletedStatistics> completed = statistics.completedSnapshots();
+        return table.completion(paidHand, openingStacks, completed);
     }
 
     MatchStatistics addTo(MatchStatistics totals) { return totals.addHand(statistics); }

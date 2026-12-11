@@ -10,6 +10,7 @@ public final class GameConfig {
     private static final long DEFAULT_STARTING_CHIPS = 1000;
     private static final long DEFAULT_SMALL_BLIND = 10;
     private static final long DEFAULT_BIG_BLIND = 20;
+    private static final long MAXIMUM_STARTING_STACK = Long.MAX_VALUE / SEAT_COUNT;
     private final Stakes stakes;
     private final long initialTotalChips;
 
@@ -58,7 +59,7 @@ public final class GameConfig {
             if (smallBlind <= 0 || smallBlind >= bigBlind) {
                 throw new IllegalArgumentException("Require positive, increasing blinds.");
             }
-            if (bigBlind > startingChips || startingChips > Long.MAX_VALUE / SEAT_COUNT) {
+            if (bigBlind > startingChips || startingChips > MAXIMUM_STARTING_STACK) {
                 throw new IllegalArgumentException("Require a funded big blind and a safe total.");
             }
             this.startingChips = startingChips;

@@ -22,12 +22,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Real initialization, engine, adapter and collectors; captures only observation delivery. */
+@Tag("integration")
 class SessionStatisticsIntegrationTest {
     @Test
     void blindsQueriesAndViewerChangesDoNotRecordActions() {
@@ -284,7 +286,7 @@ class SessionStatisticsIntegrationTest {
         private boolean failRecord;
         private boolean failStart;
 
-        private Consumer<AcceptedAction> start(GameState state) {
+        private HandStatistics start(GameState state) {
             if (failStart) {
                 failStart = false;
                 throw new IllegalStateException("Collector initialization failure");
@@ -295,16 +297,16 @@ class SessionStatisticsIntegrationTest {
                 stats.beginHand(state.getHandId(), true);
                 hand.collectors.put(player.getId(), stats);
             }
-            HandStatistics adapter = new HandStatistics(state.getHandId(), hand.collectors);
-            hands.add(hand);
-            return action -> {
+            Consumer<AcceptedAction> observe = action -> {
                 if (failRecord) {
                     failRecord = false;
                     throw new IllegalStateException("Collector failure before recording");
                 }
-                adapter.accept(action);
                 hand.events.add(action);
             };
+            HandStatistics adapter = new HandStatistics(state.getHandId(), hand.collectors, observe);
+            hands.add(hand);
+            return adapter;
         }
 
         private RecordedHand current() {

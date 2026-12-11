@@ -33,9 +33,16 @@ public final class TableFunds {
     }
 
     void requireTopUp(long chips) {
-        if (chips < getMinimumTopUp() || chips > getMaximumTopUp()) {
+        if (!isWithinTopUpRange(chips)) {
             throw new IllegalArgumentException("Choose an amount within the funding range.");
         }
+    }
+
+    private boolean isWithinTopUpRange(long chips) {
+        if (chips < getMinimumTopUp()) {
+            return false;
+        }
+        return chips <= getMaximumTopUp();
     }
 
     public long getBalance() { return balance; }
@@ -43,14 +50,24 @@ public final class TableFunds {
     public long getAvailableChips() { return balance - tableChips; }
     public long getSessionNetChange() { return sessionNetChange; }
     /** Smallest positive addition that funds a stack of at least the minimum buy-in. */
-    public long getMinimumTopUp() { return Math.max(1, BuyInLimits.MINIMUM - tableChips); }
+    public long getMinimumTopUp() {
+        long chipsToMinimumBuyIn = BuyInLimits.MINIMUM - tableChips;
+        return Math.max(1, chipsToMinimumBuyIn);
+    }
 
     /** Largest affordable addition, or zero when the minimum cannot be reached. */
     public long getMaximumTopUp() {
-        return fundingLimit < getMinimumTopUp() ? 0 : fundingLimit;
+        long minimumTopUp = getMinimumTopUp();
+        return fundingLimit < minimumTopUp ? 0 : fundingLimit;
     }
 
     /** An empty stack can be funded within the current top-up limits. */
-    public boolean needsTopUp() { return tableChips == 0 && getMaximumTopUp() > 0; }
+    public boolean needsTopUp() {
+        if (tableChips != 0) {
+            return false;
+        }
+        return getMaximumTopUp() > 0;
+    }
+
     public boolean needsRecovery() { return tableChips == 0 && balance < BuyInLimits.MINIMUM; }
 }

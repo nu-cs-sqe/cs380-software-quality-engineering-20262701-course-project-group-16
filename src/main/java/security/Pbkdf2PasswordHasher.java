@@ -46,8 +46,10 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
         saltSource.accept(salt);
         byte[] derived = derive(password, salt);
         try {
-            return new PasswordHash(Base64.getEncoder().encodeToString(salt),
-                    Base64.getEncoder().encodeToString(derived));
+            Base64.Encoder encoder = Base64.getEncoder();
+            String encodedSalt = encoder.encodeToString(salt);
+            String encodedKey = encoder.encodeToString(derived);
+            return new PasswordHash(encodedSalt, encodedKey);
         } finally {
             Arrays.fill(derived, (byte) 0);
         }
@@ -63,8 +65,8 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
         byte[] salt = Base64.getDecoder().decode(credential.getSaltBase64());
         byte[] derived = derive(password, salt);
         try {
-            return MessageDigest.isEqual(derived,
-                    Base64.getDecoder().decode(credential.getHashBase64()));
+            byte[] savedKey = Base64.getDecoder().decode(credential.getHashBase64());
+            return MessageDigest.isEqual(derived, savedKey);
         } finally {
             Arrays.fill(derived, (byte) 0);
         }
@@ -72,8 +74,10 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
 
     private boolean validPassword(char[] password, int maximumLength) {
         int length = Character.codePointCount(password, 0, password.length);
-        return length >= MIN_PASSWORD_CODE_POINTS && length <= maximumLength
-                && StandardCharsets.UTF_8.newEncoder().canEncode(CharBuffer.wrap(password));
+        if (length < MIN_PASSWORD_CODE_POINTS || length > maximumLength) {
+            return false;
+        }
+        return StandardCharsets.UTF_8.newEncoder().canEncode(CharBuffer.wrap(password));
     }
 
     private byte[] derive(char[] password, byte[] salt) throws GeneralSecurityException {
@@ -87,7 +91,7 @@ public final class Pbkdf2PasswordHasher implements PasswordHasher {
     }
 
     private static byte[] deriveWithJca(PBEKeySpec specification) throws GeneralSecurityException {
-        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(specification).getEncoded();
+        SecretKeyFactory pbkdf2 = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        return pbkdf2.generateSecret(specification).getEncoded();
     }
 }

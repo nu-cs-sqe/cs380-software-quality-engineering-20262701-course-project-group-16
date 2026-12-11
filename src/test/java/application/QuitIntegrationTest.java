@@ -2,6 +2,7 @@ package application;
 
 import static application.FundedTableFixture.dealtHand;
 
+import domain.model.AcceptedAction;
 import domain.model.ActionRequest;
 import domain.model.ActionType;
 import domain.model.BettingEngine;
@@ -12,9 +13,12 @@ import domain.model.ShowdownResolver;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class QuitIntegrationTest {
     @Test
     void departingPlayersFoldImmediatelyAndReleaseTheirAccountFunds() {
@@ -229,12 +233,13 @@ class QuitIntegrationTest {
     @Test
     void dep10FailedDepartureRecordingPreservesEligibilityAndSupportsRetry() {
         AtomicBoolean reject = new AtomicBoolean(true);
+        Consumer<AcceptedAction> validateRecording = action -> {
+            if (reject.get()) {
+                throw new IllegalStateException("Recorder rejected departure.");
+            }
+        };
         SetupSession session = new SetupSession(BotFixtures.initializer(), new BettingEngine(),
-                new ShowdownResolver(), state -> action -> {
-                    if (reject.get()) {
-                        throw new IllegalStateException("Recorder rejected departure.");
-                    }
-                });
+                new ShowdownResolver(), state -> new HandStatistics(state, validateRecording));
         FundedTableFixture.open(session, 1);
         String quitter = id(session, 0);
         String observer = id(session, 3);

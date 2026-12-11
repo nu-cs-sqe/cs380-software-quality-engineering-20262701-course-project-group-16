@@ -1,11 +1,7 @@
 package application;
 
-import domain.model.GameState;
-import domain.model.Player;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import domain.model.*;
+import java.util.*;
 
 /** Seat-to-account assignments and the account totals carried from hand to hand. */
 final class TableBalances {
@@ -27,19 +23,21 @@ final class TableBalances {
     TableBalances seatedIn(GameState hand) {
         Map<String, String> seated = new LinkedHashMap<>();
         for (Player player : hand.getPlayers()) {
-            String id = player.getId();
-            if (accounts.containsKey(id)) {
-                seated.put(id, accounts.get(id));
+            String playerId = player.getId();
+            if (accounts.containsKey(playerId)) {
+                String accountId = accounts.get(playerId);
+                seated.put(playerId, accountId);
             }
         }
         return new TableBalances(seated, balances, sessionNet);
     }
 
     void requireOpeningBalances() {
-        boolean allSelected = balances.keySet().equals(seatedAccountIds());
+        Set<String> savedAccounts = balances.keySet();
+        boolean hasAllSelectedBalances = savedAccounts.equals(seatedAccountIds());
         boolean underfunded = balances.values().stream()
                 .anyMatch(chips -> chips < BuyInLimits.MINIMUM);
-        if (!allSelected || underfunded) {
+        if (!hasAllSelectedBalances || underfunded) {
             throw new IllegalArgumentException(
                     "Selected accounts require at least " + BuyInLimits.MINIMUM + " chips.");
         }
@@ -50,7 +48,8 @@ final class TableBalances {
     }
 
     TableBalances refreshed(Map<String, Long> loaded) {
-        if (!loaded.keySet().equals(seatedAccountIds())) {
+        Set<String> loadedAccountIds = loaded.keySet();
+        if (!loadedAccountIds.equals(seatedAccountIds())) {
             throw new IllegalArgumentException("Every seated account requires a saved balance.");
         }
         return new TableBalances(accounts, loaded, sessionNet);
@@ -58,14 +57,19 @@ final class TableBalances {
 
     TableBalances recovered(String accountId, long balance) {
         Map<String, Long> loaded = new LinkedHashMap<>();
-        seatedAccountIds().forEach(id -> loaded.put(id, balances.get(id)));
+        for (String seatedAccountId : seatedAccountIds()) {
+            Long savedBalance = balances.get(seatedAccountId);
+            loaded.put(seatedAccountId, savedBalance);
+        }
         loaded.put(accountId, balance);
         return refreshed(loaded);
     }
 
     void requireReservedFunds(Map<String, TableFunds> funds) {
-        balances.forEach((id, balance) -> {
-            if (balance < funds.get(id).getTableChips()) {
+        balances.forEach((accountId, savedBalance) -> {
+            TableFunds accountFunds = funds.get(accountId);
+            long reservedChips = accountFunds.getTableChips();
+            if (savedBalance < reservedChips) {
                 throw new IllegalArgumentException("Saved balance is below reserved table chips.");
             }
         });
@@ -75,23 +79,31 @@ final class TableBalances {
         return new FundingCapacity(roster, this);
     }
 
-    long balanceOfPlayer(String playerId) { return balanceOf(accounts.get(playerId)); }
+    long balanceOfPlayer(String playerId) {
+        String accountId = accounts.get(playerId);
+        return balanceOf(accountId);
+    }
 
     long balanceOf(String accountId) { return balances.get(accountId); }
 
     TableFunds funds(String accountId, long reserved, long capacity) {
-        return new TableFunds(balanceOf(accountId), reserved,
-                sessionNet.getOrDefault(accountId, 0L), capacity);
+        long savedBalance = balanceOf(accountId);
+        long netChange = sessionNet.getOrDefault(accountId, 0L);
+        return new TableFunds(savedBalance, reserved, netChange, capacity);
     }
 
     TableBalances afterPayment(HandCompletion hand) {
         Map<String, Long> updatedBalances = new LinkedHashMap<>(balances);
-        Map<String, Long> updatedNet = new LinkedHashMap<>(sessionNet);
+        Map<String, Long> updatedSessionNet = new LinkedHashMap<>(sessionNet);
         hand.getAccounts().forEach((accountId, change) -> {
-            updatedBalances.put(accountId, change.getBalanceAfter());
-            long previous = updatedNet.getOrDefault(accountId, 0L);
-            updatedNet.put(accountId, Math.addExact(previous, change.getNetChange()));
+            long balanceAfterPayment = change.getBalanceAfter();
+            updatedBalances.put(accountId, balanceAfterPayment);
+
+            long previousSessionNet = updatedSessionNet.getOrDefault(accountId, 0L);
+            long handNetChange = change.getNetChange();
+            long sessionNetAfterPayment = Math.addExact(previousSessionNet, handNetChange);
+            updatedSessionNet.put(accountId, sessionNetAfterPayment);
         });
-        return new TableBalances(accounts, updatedBalances, updatedNet);
+        return new TableBalances(accounts, updatedBalances, updatedSessionNet);
     }
 }

@@ -40,7 +40,8 @@ public final class PlayStats {
     public CompletedStatistics completedSnapshot() {
         Map<Statistic, Long> counts = new EnumMap<>(Statistic.class);
         for (Statistic counter : Statistic.values()) {
-            counts.put(counter, count(counter));
+            long completedCount = count(counter);
+            counts.put(counter, completedCount);
         }
         return new CompletedStatistics(counts, completedHandIds);
     }
@@ -49,8 +50,11 @@ public final class PlayStats {
     public static PlayStats fromCompleted(CompletedStatistics completed) {
         PlayStats restored = new PlayStats();
         restored.completedHandIds.addAll(completed.getCompletedHandIds());
+        Map<Statistic, Long> savedCounts = completed.getCounts();
         for (Statistic counter : Statistic.values()) {
-            restored.totals[counter.ordinal()] = completed.getCounts().get(counter);
+            int index = counter.ordinal();
+            long completedCount = savedCounts.get(counter);
+            restored.totals[index] = completedCount;
         }
         return restored;
     }
@@ -106,11 +110,20 @@ public final class PlayStats {
         if (pendingActions.isEmpty()) {
             return;
         }
-        StatsAction previous = pendingActions.get(pendingActions.size() - 1);
-        if (previous.getType() == ResolvedActionType.FOLD
-                || action.getStreet().compareTo(previous.getStreet()) < 0) {
+        int previousIndex = pendingActions.size() - 1;
+        StatsAction previous = pendingActions.get(previousIndex);
+        if (!followsHandOrder(previous, action)) {
             throw new IllegalArgumentException("Action contradicts the accepted hand lifecycle.");
         }
+    }
+
+    private boolean followsHandOrder(StatsAction previous, StatsAction next) {
+        if (previous.getType() == ResolvedActionType.FOLD) {
+            return false;
+        }
+        BettingStreet nextStreet = next.getStreet();
+        BettingStreet previousStreet = previous.getStreet();
+        return nextStreet.compareTo(previousStreet) >= 0;
     }
 
     private void requireConsistentCBetRole(StatsContext next) {
@@ -124,10 +137,13 @@ public final class PlayStats {
     }
 
     private boolean hasConflictingFlopCBetRole(StatsContext before, StatsContext next) {
-        boolean openedThenFaced =
-                before.hasFlopCBetOpportunity() && next.hasFacedFlopCBetOpportunity();
-        return openedThenFaced
-                || (before.hasFacedFlopCBetOpportunity() && next.hasFlopCBetOpportunity());
+        if (before.hasFlopCBetOpportunity() && next.hasFacedFlopCBetOpportunity()) {
+            return true;
+        }
+        if (!before.hasFacedFlopCBetOpportunity()) {
+            return false;
+        }
+        return next.hasFlopCBetOpportunity();
     }
 
     /**
@@ -157,7 +173,10 @@ public final class PlayStats {
     private long[] addToLifetimeTotals(HandTally hand) {
         long[] nextTotals = totals.clone();
         for (Statistic counter : Statistic.values()) {
-            nextTotals[counter.ordinal()] = Math.addExact(count(counter), hand.count(counter));
+            long previousCount = count(counter);
+            long handDelta = hand.count(counter);
+            long combinedCount = Math.addExact(previousCount, handDelta);
+            nextTotals[counter.ordinal()] = combinedCount;
         }
         return nextTotals;
     }
@@ -177,57 +196,81 @@ public final class PlayStats {
 
     /** @return 100 * voluntary preflop hands / hands played, or unavailable */
     public OptionalDouble getVpipPercent() {
-        return percentage(count(Statistic.VPIP), count(Statistic.HANDS));
+        long voluntaryHands = count(Statistic.VPIP);
+        long handsPlayed = getHandsPlayed();
+        return percentage(voluntaryHands, handsPlayed);
     }
 
     /** @return 100 * preflop raise hands / hands played, or unavailable */
     public OptionalDouble getPfrPercent() {
-        return percentage(count(Statistic.PFR), count(Statistic.HANDS));
+        long raisedHands = count(Statistic.PFR);
+        long handsPlayed = getHandsPlayed();
+        return percentage(raisedHands, handsPlayed);
     }
 
     /** @return the VPIP minus PFR gap in percentage points, or unavailable */
     public OptionalDouble getVpipPfrGapPercentagePoints() {
-        return percentage(count(Statistic.VPIP) - count(Statistic.PFR), count(Statistic.HANDS));
+        long voluntaryHands = count(Statistic.VPIP);
+        long raisedHands = count(Statistic.PFR);
+        long voluntaryHandsWithoutRaise = voluntaryHands - raisedHands;
+        long handsPlayed = getHandsPlayed();
+        return percentage(voluntaryHandsWithoutRaise, handsPlayed);
     }
 
     /** @return 100 * three-bet hands / eligible opportunity hands, or unavailable */
     public OptionalDouble getThreeBetPercent() {
-        return percentage(count(Statistic.THREE_BET), count(Statistic.THREE_BET_OPPORTUNITY));
+        long threeBetHands = count(Statistic.THREE_BET);
+        long opportunityHands = count(Statistic.THREE_BET_OPPORTUNITY);
+        return percentage(threeBetHands, opportunityHands);
     }
 
     /** @return postflop (bets + raises) / calls; unavailable whenever calls are zero */
     public OptionalDouble getAggressionFactor() {
         long calls = count(Statistic.POSTFLOP_CALLS);
-        return calls == 0 ? OptionalDouble.empty()
-                : OptionalDouble.of(aggressiveActions() / calls);
+        if (calls == 0) {
+            return OptionalDouble.empty();
+        }
+        double betsAndRaises = aggressiveActions();
+        double aggressionFactor = betsAndRaises / calls;
+        return OptionalDouble.of(aggressionFactor);
     }
 
     /** @return postflop aggression frequency as a percentage, excluding checks */
     public OptionalDouble getAggressionFrequencyPercent() {
         double aggressive = aggressiveActions();
-        double decisions = aggressive + count(Statistic.POSTFLOP_CALLS)
-                + count(Statistic.POSTFLOP_FOLDS);
-        return percentage(aggressive, decisions);
+        long calls = count(Statistic.POSTFLOP_CALLS);
+        double actionsContinuingPlay = aggressive + calls;
+        long folds = count(Statistic.POSTFLOP_FOLDS);
+        double decisionsExcludingChecks = actionsContinuingPlay + folds;
+        return percentage(aggressive, decisionsExcludingChecks);
     }
 
     /** @return flop c-bet hands / eligible opportunity hands, as a percentage */
     public OptionalDouble getFlopCBetPercent() {
-        return percentage(count(Statistic.FLOP_CBET), count(Statistic.FLOP_CBET_OPPORTUNITY));
+        long cBetHands = count(Statistic.FLOP_CBET);
+        long eligibleFlops = count(Statistic.FLOP_CBET_OPPORTUNITY);
+        return percentage(cBetHands, eligibleFlops);
     }
 
     /** @return folded-to-c-bet hands / eligible faced-c-bet hands, as a percentage */
     public OptionalDouble getFoldToFlopCBetPercent() {
-        return percentage(count(Statistic.FOLD_TO_CBET), count(Statistic.FACED_CBET));
+        long foldedFlops = count(Statistic.FOLD_TO_CBET);
+        long flopsFacingCBet = count(Statistic.FACED_CBET);
+        return percentage(foldedFlops, flopsFacingCBet);
     }
 
     /** @return showdown hands / saw-flop hands, as a percentage */
     public OptionalDouble getWtsdPercent() {
-        return percentage(count(Statistic.SHOWDOWN), count(Statistic.SAW_FLOP));
+        long showdowns = count(Statistic.SHOWDOWN);
+        long flopsSeen = count(Statistic.SAW_FLOP);
+        return percentage(showdowns, flopsSeen);
     }
 
     /** @return positive contested-payout hands / showdown hands, as a percentage */
     public OptionalDouble getWonAtShowdownPercent() {
-        return percentage(count(Statistic.SHOWDOWN_PAYOUT), count(Statistic.SHOWDOWN));
+        long showdownsWithContestedPayout = count(Statistic.SHOWDOWN_PAYOUT);
+        long showdowns = count(Statistic.SHOWDOWN);
+        return percentage(showdownsWithContestedPayout, showdowns);
     }
 
     private void validateCompletion(HandParticipation participation,
@@ -246,8 +289,11 @@ public final class PlayStats {
 
     private void requireParticipantOutcome(HandParticipation participation, long payout,
             long refund) {
+        if (dealtIn) {
+            return;
+        }
         boolean receivedChips = payout != 0 || refund != 0;
-        if (!dealtIn && (participation.sawFlop() || receivedChips)) {
+        if (participation.sawFlop() || receivedChips) {
             throw new IllegalArgumentException("A nonparticipant cannot have hand outcomes.");
         }
     }
@@ -259,19 +305,32 @@ public final class PlayStats {
     }
 
     private void requireActionsMatchOutcome(HandParticipation participation) {
-        pendingActions.forEach(action -> requireActionMatchesOutcome(action, participation));
+        for (StatsAction action : pendingActions) {
+            requireActionMatchesOutcome(action, participation);
+        }
     }
 
     private void requireActionMatchesOutcome(StatsAction action, HandParticipation participation) {
-        boolean preflop = action.getStreet() == BettingStreet.PREFLOP;
-        if (!preflop && !participation.sawFlop()) {
+        BettingStreet street = action.getStreet();
+        if (street != BettingStreet.PREFLOP && !participation.sawFlop()) {
             throw new IllegalArgumentException("Postflop actions require seeing the flop.");
         }
-        boolean playedAfterFold = participation == HandParticipation.SHOWDOWN
-                || (preflop && participation.sawFlop());
-        if (action.getType() == ResolvedActionType.FOLD && playedAfterFold) {
+        if (action.getType() != ResolvedActionType.FOLD) {
+            return;
+        }
+        if (continuedAfterFold(street, participation)) {
             throw new IllegalArgumentException("Folded-hand facts contradict participation.");
         }
+    }
+
+    private boolean continuedAfterFold(BettingStreet street, HandParticipation participation) {
+        if (participation == HandParticipation.SHOWDOWN) {
+            return true;
+        }
+        if (street != BettingStreet.PREFLOP) {
+            return false;
+        }
+        return participation.sawFlop();
     }
 
     private HandTally summarizeHand(HandParticipation participation,
@@ -285,7 +344,9 @@ public final class PlayStats {
     }
 
     private double aggressiveActions() {
-        return (double) count(Statistic.POSTFLOP_BETS) + count(Statistic.POSTFLOP_RAISES);
+        double bets = count(Statistic.POSTFLOP_BETS);
+        long raises = count(Statistic.POSTFLOP_RAISES);
+        return bets + raises;
     }
 
     private long count(Statistic counter) {
@@ -293,8 +354,12 @@ public final class PlayStats {
     }
 
     private OptionalDouble percentage(double numerator, double denominator) {
-        return denominator == 0.0 ? OptionalDouble.empty()
-                : OptionalDouble.of(100.0 * numerator / denominator);
+        if (denominator == 0.0) {
+            return OptionalDouble.empty();
+        }
+        double scaledCount = 100.0 * numerator;
+        double percent = scaledCount / denominator;
+        return OptionalDouble.of(percent);
     }
 
     private String requireActiveHand() {

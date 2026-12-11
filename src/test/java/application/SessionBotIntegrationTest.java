@@ -8,9 +8,12 @@ import bot.learning.OpponentBeliefs;
 import bot.policy.BotPersonality;
 import domain.model.*;
 import java.util.*;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class SessionBotIntegrationTest {
     @Test
     void sb01CapturesOnlyFilteredImmutableBotDataAndBoundedWork() {
@@ -300,10 +303,13 @@ class SessionBotIntegrationTest {
     void sb14RecorderFailureDoesNotPublishLearningOrConsumeTheTurn() {
         java.util.concurrent.atomic.AtomicBoolean reject =
                 new java.util.concurrent.atomic.AtomicBoolean(true);
+        Consumer<AcceptedAction> validateRecording = action -> {
+            if (reject.get()) {
+                throw new IllegalStateException("Recorder rejected action");
+            }
+        };
         SetupSession session = new SetupSession(BotFixtures.initializer(), new BettingEngine(),
-                new ShowdownResolver(), state -> action -> {
-                    if (reject.get()) throw new IllegalStateException("Recorder rejected action");
-                });
+                new ShowdownResolver(), state -> new HandStatistics(state, validateRecording));
         FundedTableFixture.open(session, 1);
         BotTurn turn = session.getBotTurn(1).orElseThrow();
         String actor = turn.getView().getViewerId();

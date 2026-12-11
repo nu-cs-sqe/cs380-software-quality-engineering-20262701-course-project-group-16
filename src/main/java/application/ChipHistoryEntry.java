@@ -1,8 +1,7 @@
 package application;
 
 import java.time.Instant;
-import java.util.Optional;
-import java.util.OptionalLong;
+import java.util.*;
 
 /** One saved balance change, with the running net for its play session. */
 public final class ChipHistoryEntry {
@@ -50,6 +49,10 @@ public final class ChipHistoryEntry {
     public long getBalance() { return balance; }
 
     public OptionalLong getSessionNet() {
-        return hand.stream().mapToLong(settled -> settled.sessionNet).findFirst();
+        if (hand.isEmpty()) {
+            return OptionalLong.empty();
+        }
+        SettledHand settled = hand.orElseThrow();
+        return OptionalLong.of(settled.sessionNet);
     }
 }

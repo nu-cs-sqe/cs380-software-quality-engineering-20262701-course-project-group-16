@@ -8,11 +8,13 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class EquityRequestTest {
     private static final List<Card> HOLE = List.of(card(Rank.ACE), card(Rank.KING));
     private static final List<Card> BOARD = List.of(card(Rank.TWO), card(Rank.THREE),

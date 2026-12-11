@@ -19,7 +19,12 @@ final class FundingCapacity {
     }
 
     boolean acceptsRoster() {
-        return total.isPresent() && total.orElseThrow() <= ceilingExcluding(Optional.empty());
+        if (total.isEmpty()) {
+            return false;
+        }
+        long fundedTotal = total.orElseThrow();
+        long tableCeiling = ceilingExcluding(Optional.empty());
+        return fundedTotal <= tableCeiling;
     }
 
     long maximumAddition(String selectedPlayerId) {
@@ -35,39 +40,60 @@ final class FundingCapacity {
     }
 
     private long additionWithinTableLimit(Player selected, long fundedTotal) {
-        long tableCeiling = ceilingExcluding(Optional.of(selected.getId()));
+        Optional<String> selectedPlayerId = Optional.of(selected.getId());
+        long tableCeiling = ceilingExcluding(selectedPlayerId);
         if (fundedTotal > tableCeiling) {
             return 0;
         }
         long remainingCapacity = tableCeiling - fundedTotal;
-        return Math.min(chipsOutsideTable(selected), remainingCapacity);
+        long availableChips = chipsOutsideTable(selected);
+        return Math.min(availableChips, remainingCapacity);
     }
 
     private boolean cannotCoverPotentialWinnings(Player selected, long fundedTotal) {
-        long otherPlayersChips = fundedTotal - selected.getChipStack();
+        long selectedStack = selected.getChipStack();
+        long otherPlayersChips = fundedTotal - selectedStack;
         long maximumBalance = ceilingForOutsideChips(otherPlayersChips);
-        return balances.balanceOfPlayer(selected.getId()) > maximumBalance;
+        long savedBalance = balances.balanceOfPlayer(selected.getId());
+        return savedBalance > maximumBalance;
     }
 
     private Player playerWithId(String playerId) {
-        return roster.stream().filter(player -> player.getId().equals(playerId))
-                .findFirst().orElseThrow();
+        Optional<Player> selected = roster.stream()
+                .filter(player -> player.getId().equals(playerId))
+                .findFirst();
+        return selected.orElseThrow();
     }
 
     private long chipsOutsideTable(Player player) {
-        return balances.balanceOfPlayer(player.getId()) - player.getChipStack();
+        long savedBalance = balances.balanceOfPlayer(player.getId());
+        long tableStack = player.getChipStack();
+        return savedBalance - tableStack;
     }
 
-    static long ceilingForOutsideChips(long outside) {
-        return Long.MAX_VALUE - outside - REPLACEMENT_ALLOWANCE;
+    static long ceilingForOutsideChips(long unreservedBalance) {
+        long ceilingAfterAccountReserve = Long.MAX_VALUE - unreservedBalance;
+        return ceilingAfterAccountReserve - REPLACEMENT_ALLOWANCE;
     }
 
     private long ceilingExcluding(Optional<String> excludedPlayerId) {
-        long largestOutsideBalance = roster.stream()
-                .filter(player -> player.getType() == PlayerType.HUMAN)
-                .filter(player -> player.getChipStack() > 0)
-                .filter(player -> excludedPlayerId.filter(player.getId()::equals).isEmpty())
-                .mapToLong(this::chipsOutsideTable).max().orElse(0);
-        return ceilingForOutsideChips(Math.max(0, largestOutsideBalance));
+        long largestUnreservedBalance = 0;
+        for (Player player : roster) {
+            if (!isFundedHuman(player) || isExcluded(player, excludedPlayerId)) {
+                continue;
+            }
+            long unreservedBalance = chipsOutsideTable(player);
+            largestUnreservedBalance = Math.max(largestUnreservedBalance, unreservedBalance);
+        }
+        return ceilingForOutsideChips(largestUnreservedBalance);
+    }
+
+    private boolean isFundedHuman(Player player) {
+        return player.getType() == PlayerType.HUMAN && player.getChipStack() > 0;
+    }
+
+    private boolean isExcluded(Player player, Optional<String> excludedPlayerId) {
+        String playerId = player.getId();
+        return excludedPlayerId.filter(playerId::equals).isPresent();
     }
 }

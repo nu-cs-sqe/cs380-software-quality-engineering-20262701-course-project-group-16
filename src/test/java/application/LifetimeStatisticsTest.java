@@ -6,17 +6,17 @@ import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import persistence.SqliteProfileRepository;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class LifetimeStatisticsTest {
     private static final char[] PASSWORD = "PokerPlayer123".toCharArray();
     private static final PasswordHash HASH = new PasswordHash("AAECAwQFBgcICQoLDA0ODw==",
             "7xdxRO7JQgy8EJPSqLNEqSvFBtDU7JwCjdGfgyTYweY=");
-
-    @TempDir java.nio.file.Path directory;
 
     @Test
     void lsC01OnlyVerifiedHandlesCanReadLifetimeStatistics()
@@ -35,7 +35,8 @@ class LifetimeStatisticsTest {
     }
 
     @Test
-    void lsC06SixDistinctAccountsAreAcceptedAndSevenDistinctAccountsRejected()
+    void lsC06SixDistinctAccountsAreAcceptedAndSevenDistinctAccountsRejected(
+            @TempDir java.nio.file.Path directory)
             throws IOException, GeneralSecurityException {
         SqliteProfileRepository repo = new SqliteProfileRepository(directory);
         java.util.ArrayDeque<String> ids = new java.util.ArrayDeque<>(

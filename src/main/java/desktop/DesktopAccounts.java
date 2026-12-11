@@ -110,13 +110,17 @@ final class DesktopAccounts {
     Map<String, Object> overview(AuthenticatedProfile account) throws IOException {
         ProfileOverview saved = profiles.getOverview(account);
         Map<String, Object> details = new LinkedHashMap<>(identity(account.getProfile()));
-        details.put("balance", Long.toString(saved.getBalance()));
         long balance = saved.getBalance();
-        details.put("openingBuyIn", balance < BuyInLimits.MINIMUM ? ""
-                : Long.toString(BuyInLimits.defaultAmount(balance)));
-        details.put("history", saved.getHistory().stream().map(this::entry)
-                .collect(Collectors.toList()));
-        details.put("metrics", metrics(profiles.getLifetimeStatistics(account)));
+        details.put("balance", Long.toString(balance));
+        String openingBuyIn = balance < BuyInLimits.MINIMUM ? ""
+                : Long.toString(BuyInLimits.defaultAmount(balance));
+        details.put("openingBuyIn", openingBuyIn);
+
+        List<Map<String, Object>> history = saved.getHistory().stream()
+                .map(this::entry).collect(Collectors.toList());
+        details.put("history", history);
+        StatisticsView lifetime = profiles.getLifetimeStatistics(account);
+        details.put("metrics", metrics(lifetime));
         return details;
     }
 

@@ -26,17 +26,16 @@ final class DesktopSnapshot {
         bindings = session.getProfileIds();
     }
 
-    Map<String, Object> render(long revision, long handNumber, Map<String, String> before,
-            boolean hasSignedInSeat) {
+    Map<String, Object> render(long revision, long handNumber, boolean hasSignedInSeat) {
         Map<String, Object> game = handFields(revision, handNumber);
         game.put("players", view.getPlayers().stream().map(this::player)
                 .collect(Collectors.toList()));
+        game.put("capacity", view.getPlayers().size());
         game.put("legal", legal(session.getLegalActions()));
         List<AcceptedAction> actions = session.getAcceptedActions();
         game.put("lastAction", lastAction(actions));
         game.put("streetActions", latestActionsOnStreet(actions));
-        game.put("result", session.getResult().<Object>map(result -> result(result, before))
-                .orElse(""));
+        game.put("result", session.getResult().<Object>map(this::result).orElse(""));
         game.put("metrics", project(session.getStatistics(), DesktopAccounts::metrics));
         Map<String, TableFunds> funds = session.getTableFunds();
         game.put("funds", project(funds, this::funds));
@@ -61,10 +60,17 @@ final class DesktopSnapshot {
         if (humans.isEmpty()) {
             return Optional.of("noHumans");
         }
-        boolean needsFunding = humans.stream().map(player -> bindings.get(player.getId()))
-                .filter(funds::containsKey).map(funds::get)
-                .anyMatch(account -> account.needsTopUp() || account.needsRecovery());
+        boolean needsFunding = humans.stream().anyMatch(player -> needsFunding(player, funds));
         return Optional.of(needsFunding ? "fundNextHand" : "cannotNext");
+    }
+
+    private boolean needsFunding(Player player, Map<String, TableFunds> funds) {
+        String accountId = bindings.get(player.getId());
+        if (!funds.containsKey(accountId)) {
+            return false;
+        }
+        TableFunds account = funds.get(accountId);
+        return account.needsTopUp() || account.needsRecovery();
     }
 
     private Map<String, Object> handFields(long revision, long handNumber) {
@@ -185,19 +191,25 @@ final class DesktopSnapshot {
         long previous = 0;
         for (int index = 0; index < POT_PRESETS.size(); index++) {
             int quarters = index + HALF_POT_QUARTERS;
-            BigInteger raise = potAfterCall.multiply(BigInteger.valueOf(quarters))
-                    .divide(POT_QUARTERS);
-            BigInteger suggested = BigInteger.valueOf(calledTarget).add(raise);
-            if (suggested.compareTo(allIn) < 0) {
-                long target = suggested.longValueExact();
-                if (target != previous && limits.allows(target)) {
-                    choices.add(preset(POT_PRESETS.get(index), target));
-                    previous = target;
-                }
+            BigInteger suggested = potFractionTarget(calledTarget, potAfterCall, quarters);
+            if (suggested.compareTo(allIn) >= 0) {
+                continue;
+            }
+            long target = suggested.longValueExact();
+            if (target != previous && limits.allows(target)) {
+                String label = POT_PRESETS.get(index);
+                choices.add(preset(label, target));
+                previous = target;
             }
         }
         choices.add(preset("ALL_IN", limits.getMaximumTarget()));
         return List.copyOf(choices);
+    }
+
+    private BigInteger potFractionTarget(long calledTarget, BigInteger potAfterCall, int quarters) {
+        BigInteger scaledPot = potAfterCall.multiply(BigInteger.valueOf(quarters));
+        BigInteger raise = scaledPot.divide(POT_QUARTERS);
+        return BigInteger.valueOf(calledTarget).add(raise);
     }
 
     private Map<String, Object> preset(String label, long target) {
@@ -217,17 +229,29 @@ final class DesktopSnapshot {
         return Map.of("cost", Long.toString(cost), "remaining", Long.toString(remaining));
     }
 
-    private Map<String, Object> result(ShowdownResult result, Map<String, String> before) {
+    private Map<String, Object> result(ShowdownResult result) {
         Optional<Settlement> paid = session.getSettlement();
-        List<String> winners = paid.map(value -> value.getPayouts().entrySet().stream()
-                .filter(entry -> entry.getValue() > 0).map(Map.Entry::getKey)
-                .collect(Collectors.toList())).orElse(result.getWinnerIds());
-        return Map.of("winners", winners, "uncontested", result.isUncontested(),
-                "payouts", paid.map(value -> amounts(value.getPayouts())).orElse(Map.of()),
-                "pots", paid.map(value -> value.getPots().stream().map(this::amounts)
-                        .collect(Collectors.toList())).orElse(List.of()),
-                "refunds", paid.map(value -> amounts(value.getRefunds())).orElse(Map.of()),
-                "before", before, "after", paid.map(value -> finalStacks(value)).orElse(Map.of()));
+        List<String> winners = paid.map(this::paidWinners).orElse(result.getWinnerIds());
+        Map<String, String> openingStacks = amounts(session.getOpeningStacks());
+        Map<String, String> endingStacks = paid.map(this::finalStacks).orElse(Map.of());
+        boolean uncontested = result.isUncontested();
+        Map<String, String> payouts = paid.map(Settlement::getPayouts)
+                .map(this::amounts).orElse(Map.of());
+        List<Map<String, String>> pots = paid.map(this::potShares).orElse(List.of());
+        Map<String, String> refunds = paid.map(Settlement::getRefunds)
+                .map(this::amounts).orElse(Map.of());
+        return Map.of("winners", winners, "uncontested", uncontested,
+                "payouts", payouts, "pots", pots, "refunds", refunds,
+                "before", openingStacks, "after", endingStacks);
+    }
+
+    private List<String> paidWinners(Settlement paid) {
+        return paid.getPayouts().entrySet().stream().filter(entry -> entry.getValue() > 0)
+                .map(Map.Entry::getKey).collect(Collectors.toList());
+    }
+
+    private List<Map<String, String>> potShares(Settlement paid) {
+        return paid.getPots().stream().map(this::amounts).collect(Collectors.toList());
     }
 
     private Map<String, String> finalStacks(Settlement paid) {

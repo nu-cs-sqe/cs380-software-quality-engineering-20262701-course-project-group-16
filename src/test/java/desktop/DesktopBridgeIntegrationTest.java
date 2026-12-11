@@ -25,6 +25,7 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -33,24 +34,34 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import security.Pbkdf2PasswordHasher;
 import persistence.SqliteProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("integration")
 class DesktopBridgeIntegrationTest {
     private static final Gson JSON = new Gson();
     @TempDir Path directory;
@@ -60,11 +71,42 @@ class DesktopBridgeIntegrationTest {
 
     @BeforeEach
     void connect() {
-        bridge = new DesktopBridge(directory, Instant::now, botJobs, payments::add, Runnable::run);
+        bridge = controllerBridge(Instant::now);
+    }
+
+    private DesktopBridge controllerBridge(Supplier<Instant> now) {
+        SqliteProfileRepository store = new SqliteProfileRepository(directory);
+        return new DesktopBridge(store, controllerProfiles(store), now, botJobs,
+                payments::add, Runnable::run);
+    }
+
+    private static ProfileService controllerProfiles(SqliteProfileRepository store) {
+        Pbkdf2PasswordHasher hasher = new Pbkdf2PasswordHasher(new SecureRandom()::nextBytes,
+                DesktopBridgeIntegrationTest::deriveWithOneIteration);
+        return new ProfileService(store, hasher, () -> UUID.randomUUID().toString());
+    }
+
+    private static byte[] deriveWithOneIteration(PBEKeySpec configured)
+            throws GeneralSecurityException {
+        char[] password = configured.getPassword();
+        PBEKeySpec fast = new PBEKeySpec(password, configured.getSalt(), 1,
+                configured.getKeyLength());
+        Arrays.fill(password, (char) 0);
+        try {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                    .generateSecret(fast).getEncoded();
+        } finally {
+            fast.clearPassword();
+        }
+    }
+
+    private void connectWithProductionCredentials() {
+        bridge = DesktopBridge.open(directory, Instant::now, botJobs, payments::add, Runnable::run);
     }
 
     @Test
     void identityIsPublicButAccountDataRequiresPasswordAfterLogoutOrRestart() {
+        connectWithProductionCredentials();
         String name = "庄家 \"North\"";
         JsonObject account = register(name);
         String id = account.get("accountId").getAsString();
@@ -78,7 +120,7 @@ class DesktopBridgeIntegrationTest {
         reject("overview", "accountId", id);
         reject("login", "accountId", id, "password", "wrong-password");
         ok("login", "accountId", id, "password", "poker123");
-        connect();
+        connectWithProductionCredentials();
         reject("overview", "accountId", id);
         JsonObject signedIn = ok("login", "accountId", id, "password", "poker123");
         assertEquals(name, signedIn.get("name").getAsString());
@@ -133,7 +175,7 @@ class DesktopBridgeIntegrationTest {
     @Test
     void idleSeatExpiresAtThirtyMinutesAndOnlyItsOwnerCanResumeIt() {
         AtomicReference<Instant> time = new AtomicReference<>(Instant.EPOCH);
-        bridge = new DesktopBridge(directory, time::get, botJobs, payments::add, Runnable::run);
+        bridge = controllerBridge(time::get);
         String owner = register("Sage").get("accountId").getAsString();
         JsonObject game = ok("start", "seats", List.of(Map.of("accountId", owner, "buyIn", "400")));
         time.set(time.get().plusSeconds(1799));
@@ -154,8 +196,9 @@ class DesktopBridgeIntegrationTest {
     void defaultRiverTablesLiveHandsAndPaysOnlyOnce() {
         List<Map<String, String>> seats = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
-            seats.add(Map.of("accountId", register("River " + seat).get("accountId").getAsString(),
-                    "buyIn", "400"));
+            JsonObject registered = register("River " + seat);
+            String accountId = registered.get("accountId").getAsString();
+            seats.add(Map.of("accountId", accountId, "buyIn", "400"));
         }
         JsonObject game = ok("start", "seats", seats);
         String folder = actor(game).get("playerId").getAsString();
@@ -339,7 +382,7 @@ class DesktopBridgeIntegrationTest {
     void aBustedSeatExplainsRecoveryThenTopUpAndClearsTheReasonWhenFunded()
             throws IOException, GeneralSecurityException, SQLException {
         SqliteProfileRepository database = new SqliteProfileRepository(directory);
-        ProfileService profiles = new ProfileService(database);
+        ProfileService profiles = controllerProfiles(database);
         DesktopAccounts accounts = new DesktopAccounts(profiles, Instant::now);
         DesktopRequest signup = request(Map.of("name", "Robin", "password", "secret9"));
         String id = (String) accounts.register(signup).get("accountId");
@@ -378,7 +421,7 @@ class DesktopBridgeIntegrationTest {
     private static Map<String, Object> continuation(SetupSession session,
             DesktopAccounts accounts) {
         DesktopSnapshot snapshot = new DesktopSnapshot(session, accounts);
-        return snapshot.render(1, 1, Map.of(), true);
+        return snapshot.render(1, 1, true);
     }
 
     @Test
@@ -445,7 +488,7 @@ class DesktopBridgeIntegrationTest {
     @Test
     void unchangedStateReadsDoNotRenewAuthenticationOrRevealCards() {
         AtomicReference<Instant> time = new AtomicReference<>(Instant.EPOCH);
-        bridge = new DesktopBridge(directory, time::get, botJobs, payments::add, Runnable::run);
+        bridge = controllerBridge(time::get);
         String id = register("Observer").get("accountId").getAsString();
         JsonObject game = ok("start", "seats", List.of(Map.of("accountId", id, "buyIn", "400")));
         JsonObject current = ok("state");
@@ -477,6 +520,11 @@ class DesktopBridgeIntegrationTest {
     void settledLedgerPersistsTopUpsDoNotChangeHandAndNextHandGetsANewId() {
         JsonObject game = fullTable();
         String original = game.get("handId").getAsString();
+        JsonObject openingStacks = openingStacks(game);
+        assertEquals(6, openingStacks.size());
+        for (JsonElement stack : openingStacks.asMap().values()) {
+            assertEquals("400", stack.getAsString());
+        }
         rejectTurn(game, "end");
         rejectTurn(game, "next");
         for (int fold = 0; fold < 5; fold++) {
@@ -492,6 +540,7 @@ class DesktopBridgeIntegrationTest {
         assertEquals("20", winner.getAsJsonObject("payouts").get(winnerId).getAsString());
         assertEquals("10", winner.getAsJsonObject("refunds").get(winnerId).getAsString());
         assertEquals("400", winner.getAsJsonObject("before").get(winnerId).getAsString());
+        assertEquals(openingStacks, winner.getAsJsonObject("before"));
         long total = 0;
         for (JsonElement item : paid.getAsJsonArray("players")) {
             JsonObject seat = item.getAsJsonObject();
@@ -502,19 +551,42 @@ class DesktopBridgeIntegrationTest {
             assertEquals(1, details.getAsJsonObject("metrics").get("handsPlayed").getAsInt());
         }
         assertEquals(12000, total);
-        String id = paid.getAsJsonArray("players").get(0).getAsJsonObject()
-                .get("accountId").getAsString();
-        JsonObject funded = turn(paid, "topup", "accountId", id, "amount", "100");
+
+        List<JsonObject> seats = paid.getAsJsonArray("players").asList().stream()
+                .map(JsonElement::getAsJsonObject).collect(Collectors.toList());
+        JsonObject winnerSeat = seats.stream()
+                .filter(seat -> winnerId.equals(seat.get("playerId").getAsString()))
+                .findFirst().orElseThrow();
+        JsonObject fundedSeat = seats.stream()
+                .filter(seat -> !winnerId.equals(seat.get("playerId").getAsString()))
+                .findFirst().orElseThrow();
+        String fundedAccount = fundedSeat.get("accountId").getAsString();
+        String departedAccount = winnerSeat.get("accountId").getAsString();
+        int replacedSeat = winnerSeat.get("seat").getAsInt();
+        JsonObject funded = turn(paid, "topup", "accountId", fundedAccount, "amount", "100");
         assertEquals(winner, funded.getAsJsonObject("result"));
-        String departing = paid.getAsJsonArray("players").get(1).getAsJsonObject()
-                .get("accountId").getAsString();
-        JsonObject afterDeparture = turn(funded, "quit", "accountId", departing);
+        JsonObject afterDeparture = turn(funded, "quit", "accountId", departedAccount);
+        assertEquals(winner, afterDeparture.getAsJsonObject("result"));
+
         JsonObject next = turn(afterDeparture, "next");
         assertNotEquals(original, next.get("handId").getAsString());
-        assertEquals("BOT", next.getAsJsonArray("players").get(1).getAsJsonObject()
-                .get("type").getAsString());
+        JsonObject replacement = next.getAsJsonArray("players").get(replacedSeat).getAsJsonObject();
+        assertEquals("BOT", replacement.get("type").getAsString());
+        JsonObject history = turn(next, "history");
+        JsonObject archived = history.getAsJsonArray("hands").get(0).getAsJsonObject();
+        assertEquals(original, archived.get("handId").getAsString());
+        assertEquals(openingStacks, openingStacks(archived));
+        String fundedPlayer = fundedSeat.get("playerId").getAsString();
+        long paidStack = winner.getAsJsonObject("after").get(fundedPlayer).getAsLong();
+        long nextStack = openingStacks(next).get(fundedPlayer).getAsLong();
+        assertEquals(paidStack + 100L, nextStack);
         assertFalse(next.has("hole"));
         assertFalse(next.has("cards"));
+    }
+
+    private JsonObject openingStacks(JsonObject hand) {
+        JsonObject opening = hand.getAsJsonArray("events").get(0).getAsJsonObject();
+        return opening.getAsJsonObject("stacks");
     }
 
     @Test
@@ -579,7 +651,7 @@ class DesktopBridgeIntegrationTest {
     @Test
     void nextHandCapabilityExpiresOnAnIdleTableAndReturnsAfterLogin() {
         AtomicReference<Instant> clock = new AtomicReference<>(Instant.EPOCH);
-        bridge = new DesktopBridge(directory, clock::get, botJobs, payments::add, Runnable::run);
+        bridge = controllerBridge(clock::get);
         JsonObject paid = payUncontestedHand();
         assertTrue(paid.get("canNext").getAsBoolean());
         assertFalse(paid.has("continuationReason"));
@@ -599,6 +671,32 @@ class DesktopBridgeIntegrationTest {
         assertNotEquals(paid.get("handId"), turn(expired, "next").get("handId"));
     }
 
+    @Test
+    void aDepartedAccountCannotAuthorizeTheNextHandForIdleRemainingSeats() {
+        AtomicReference<Instant> clock = new AtomicReference<>(Instant.EPOCH);
+        bridge = controllerBridge(clock::get);
+        JsonObject paid = payUncontestedHand();
+        JsonArray seats = paid.getAsJsonArray("players");
+        JsonElement leaver = seats.get(0).getAsJsonObject().get("accountId");
+        JsonElement remaining = seats.get(1).getAsJsonObject().get("accountId");
+        turn(paid, "quit", "accountId", leaver);
+
+        clock.set(Instant.EPOCH.plusSeconds(1800));
+        ok("login", "accountId", leaver, "password", "poker123");
+        JsonObject blocked = ok("state");
+        assertAll(
+                () -> assertFalse(blocked.get("canNext").getAsBoolean()),
+                () -> assertEquals(JSON.toJsonTree("signInToDeal"),
+                        blocked.get("continuationReason")),
+                () -> rejectTurn(blocked, "next"));
+        assertEquals(paid.get("handId"), ok("state").get("handId"));
+
+        ok("login", "accountId", remaining, "password", "poker123");
+        JsonObject ready = ok("state");
+        assertTrue(ready.get("canNext").getAsBoolean());
+        assertNotEquals(paid.get("handId"), turn(ready, "next").get("handId"));
+    }
+
     private JsonObject payUncontestedHand() {
         JsonObject game = fullTable();
         for (int fold = 0; fold < 5; fold++) {
@@ -615,6 +713,8 @@ class DesktopBridgeIntegrationTest {
             game = humanAction(game, "RAISE", "target", "40");
         }
         JsonObject thinking = game;
+        assertTurnError(thinking, "The current bot has not failed.", "retryBot");
+        assertEquals(thinking, ok("state"));
 
         botJobs.failNext();
         JsonObject failed = ok("state");
@@ -681,6 +781,116 @@ class DesktopBridgeIntegrationTest {
     }
 
     @Test
+    void openTableTracksStartAndEndAndRejectsASecondTable() {
+        assertEquals(new JsonObject(), ok("openTable"));
+        JsonObject paid = payUncontestedHand();
+        assertEquals(paid, ok("openTable").getAsJsonObject("game"));
+        assertError("End the current table first.", call("lobby", "seats", List.of()));
+        assertError("End the current table first.", call("start", "seats", List.of()));
+        assertEquals(paid, ok("openTable").getAsJsonObject("game"));
+        turn(paid, "end");
+        assertEquals(new JsonObject(), ok("openTable"));
+    }
+
+    @Test
+    void oneAccountCannotOccupyTwoDistinctChairs() {
+        String account = register("Two Chairs").get("accountId").getAsString();
+        Map<String, Object> first = Map.of("seat", 0, "accountId", account, "buyIn", "400");
+        Map<String, Object> second = Map.of("seat", 1, "accountId", account, "buyIn", "400");
+        List<Map<String, Object>> duplicates = List.of(first, second);
+        assertError("Choose each account only once.", call("lobby", "seats", duplicates));
+        assertError("Choose each account only once.", call("start", "seats", duplicates));
+        assertEquals(new JsonObject(), ok("openTable"));
+        JsonObject game = ok("start", "seats", List.of(second));
+        assertEquals(account, game.getAsJsonArray("players").get(1).getAsJsonObject()
+                .get("accountId").getAsString());
+    }
+
+    @Test
+    void unseatedAccountAndUnavailableActionLeaveTheBettingTurnIntact() {
+        String visitor = register("Visitor").get("accountId").getAsString();
+        JsonObject game = fullTable();
+        assertTurnError(game, "Choose a seated human account.", "switchOwner",
+                "accountId", visitor, "password", "poker123");
+        assertTurnError(game, "Choose a human at this table.", "quit", "accountId", visitor);
+        JsonElement current = actor(game).get("accountId");
+        turn(game, "reveal", "accountId", current);
+        assertTrue(game.getAsJsonObject("legal").get("call").getAsLong() > 0);
+        assertTurnError(game, "Choose a legal action.", "act", "accountId", current,
+                "action", "CHECK");
+        assertEquals(game.get("revision"), ok("state").get("revision"));
+        JsonObject accepted = humanAction(game, "CALL");
+        assertEquals(game.get("revision").getAsLong() + 1, accepted.get("revision").getAsLong());
+        assertEquals("CALL", accepted.getAsJsonObject("lastAction").get("action").getAsString());
+    }
+
+    @Test
+    void showdownRejectsTheWrongSeatAndAnUnknownChoiceWithoutMovingTheClaim() {
+        JsonObject game = fullTable();
+        while (!game.has("showActor")) {
+            game = passive(game);
+        }
+        JsonArray seats = game.getAsJsonArray("players");
+        JsonElement showActor = game.get("showActor");
+        JsonObject claimant = seats.asList().stream().map(JsonElement::getAsJsonObject)
+                .filter(seat -> seat.get("playerId").equals(showActor))
+                .findFirst().orElseThrow();
+        int otherSeat = (claimant.get("seat").getAsInt() + 1) % seats.size();
+        JsonElement other = seats.get(otherSeat).getAsJsonObject().get("accountId");
+        JsonElement owner = claimant.get("accountId");
+        assertTurnError(game, "Wait for this seat's showdown turn.", "handoff", "accountId", other);
+        turn(game, "handoff", "accountId", owner);
+        assertTurnError(game, "Choose show or muck.", "disclose", "accountId", owner,
+                "choice", "FOLD");
+        JsonObject unchanged = ok("state");
+        assertEquals(game.get("showActor"), unchanged.get("showActor"));
+        assertEquals(game.get("shown"), unchanged.get("shown"));
+        assertEquals(game.get("revision"), unchanged.get("revision"));
+        JsonObject advanced = turn(game, "disclose", "accountId", owner, "choice", "SHOW");
+        assertTrue(advanced.getAsJsonObject("shown").has(game.get("showActor").getAsString()));
+        assertNotEquals(game.get("showActor"), advanced.get("showActor"));
+    }
+
+    @Test
+    void seatedRecoveryWaitsForPaymentThenRefreshesTheUncommittedBalance() throws SQLException {
+        List<Map<String, String>> seats = new ArrayList<>();
+        for (int seat = 0; seat < 6; seat++) {
+            String id = register("Minimum " + seat).get("accountId").getAsString();
+            setBalance(id, 400);
+            seats.add(Map.of("accountId", id, "buyIn", "400"));
+        }
+        JsonObject game = ok("start", "seats", seats);
+        String id = game.getAsJsonArray("players").asList().stream()
+                .map(JsonElement::getAsJsonObject)
+                .filter(seat -> seat.get("role").getAsString().equals("SB"))
+                .findFirst().orElseThrow().get("accountId").getAsString();
+        JsonObject quiz = ok("recovery", "accountId", id);
+        Object[] claim = {"accountId", id, "challengeId", quiz.get("challengeId"),
+                "answers", correctAnswers(quiz)};
+        String blocked = "Settle this hand before claiming recovery chips.";
+        assertError(blocked, call("claim", claim));
+        for (int fold = 0; fold < 5; fold++) {
+            game = humanAction(game, "FOLD");
+        }
+        assertError(blocked, call("claim", claim));
+        JsonObject paid = completeAutomaticPayment(game);
+        JsonObject before = paid.getAsJsonObject("funds").getAsJsonObject(id);
+        assertEquals("390", before.get("balance").getAsString());
+        assertEquals("0", before.get("available").getAsString());
+
+        JsonObject award = ok("claim", claim);
+        assertEquals("AWARDED", award.get("outcome").getAsString());
+        assertEquals("590", award.getAsJsonObject("account").get("balance").getAsString());
+        JsonObject refreshed = ok("state");
+        JsonObject after = refreshed.getAsJsonObject("funds").getAsJsonObject(id);
+        assertEquals(paid.get("handId"), refreshed.get("handId"));
+        assertEquals(paid.get("revision").getAsLong() + 1, refreshed.get("revision").getAsLong());
+        assertEquals("590", after.get("balance").getAsString());
+        assertEquals("200", after.get("available").getAsString());
+        assertEquals(before.get("tableChips"), after.get("tableChips"));
+    }
+
+    @Test
     void recoveryProjectsOrderedIdentifiersAndPersistsSingleReward() throws SQLException {
         String id = register("Short Stack").get("accountId").getAsString();
         setBalance(id, 0);
@@ -690,15 +900,12 @@ class DesktopBridgeIntegrationTest {
         String challenge = quiz.get("challengeId").getAsString();
         assertEquals(quiz, repeated);
         assertEquals(5, quiz.getAsJsonArray("questions").size());
-        Map<String, Integer> correct = Map.of("blinds", 1, "fold", 2, "private", 0, "board", 1,
-                "allIn", 2, "refund", 0, "sidePot", 1, "tie", 2, "quit", 0, "topUp", 1);
-        List<Integer> answers = new ArrayList<>();
         quiz.getAsJsonArray("questions").forEach(item -> {
             JsonObject question = item.getAsJsonObject();
             assertEquals(java.util.Set.of("id", "choiceIds"), question.keySet());
             assertEquals("[0,1,2]", question.getAsJsonArray("choiceIds").toString());
-            answers.add(correct.get(question.get("id").getAsString()));
         });
+        List<Integer> answers = correctAnswers(quiz);
         String otherId = register("Another Account").get("accountId").getAsString();
         ok("recovery", "accountId", otherId);
         reject("claim", "accountId", otherId, "challengeId", challenge, "answers", answers);
@@ -712,16 +919,25 @@ class DesktopBridgeIntegrationTest {
         assertEquals("RECOVERY_REWARD", account.getAsJsonArray("history").get(0)
                 .getAsJsonObject().get("type").getAsString());
         reject("claim", "accountId", id, "challengeId", challenge, "answers", answers);
-        verifyClaimAfterReadFailure(id, correct);
+        verifyClaimAfterReadFailure(id);
     }
 
-    private void verifyClaimAfterReadFailure(String id, Map<String, Integer> correct)
-            throws SQLException {
+    private static List<Integer> correctAnswers(JsonObject quiz) {
+        Map<String, Integer> correct = Map.of("blinds", 1, "fold", 2, "private", 0, "board", 1,
+                "allIn", 2, "refund", 0, "sidePot", 1, "tie", 2, "quit", 0, "topUp", 1);
+        List<Integer> answers = new ArrayList<>();
+        for (JsonElement item : quiz.getAsJsonArray("questions")) {
+            String questionId = item.getAsJsonObject().get("id").getAsString();
+            Integer answer = correct.get(questionId);
+            answers.add(answer);
+        }
+        return answers;
+    }
+
+    private void verifyClaimAfterReadFailure(String id) throws SQLException {
         JsonObject quiz = ok("recovery", "accountId", id);
         String challenge = quiz.get("challengeId").getAsString();
-        List<Integer> answers = new ArrayList<>();
-        quiz.getAsJsonArray("questions").forEach(item -> answers.add(
-                correct.get(item.getAsJsonObject().get("id").getAsString())));
+        List<Integer> answers = correctAnswers(quiz);
         String url = "jdbc:sqlite:" + directory.resolve("profiles.db");
         try (Connection db = DriverManager.getConnection(url);
                 Statement statement = db.createStatement()) {
@@ -763,6 +979,7 @@ class DesktopBridgeIntegrationTest {
 
     @Test
     void stdioContinuesThroughMalformedLineAndExitsAtEof() throws IOException {
+        connectWithProductionCredentials();
         String input = "{\n{\"op\":\"profiles\"}\n";
         StringWriter sink = new StringWriter();
         try (BufferedReader reader = new BufferedReader(new StringReader(input));
@@ -824,7 +1041,7 @@ class DesktopBridgeIntegrationTest {
     void retryAfterAnAmbiguousSqliteCommitPublishesTheOriginalPaymentOnce()
             throws IOException, GeneralSecurityException {
         SqliteProfileRepository database = new SqliteProfileRepository(directory);
-        ProfileService profiles = new ProfileService(database);
+        ProfileService profiles = controllerProfiles(database);
         DesktopAccounts accounts = new DesktopAccounts(profiles, Instant::now);
         AmbiguousSaveStore ambiguous = new AmbiguousSaveStore(database);
         ArrayDeque<Runnable> completions = new ArrayDeque<>();
@@ -915,7 +1132,7 @@ class DesktopBridgeIntegrationTest {
     @Test
     void stdioDispatchesCommandsOnOneOwnerSeparateFromTheInputThread() throws IOException {
         List<Thread> commandThreads = new ArrayList<>();
-        DesktopBridge desktop = new DesktopBridge(directory, () -> {
+        DesktopBridge desktop = DesktopBridge.open(directory, () -> {
             commandThreads.add(Thread.currentThread());
             return Instant.EPOCH;
         }, botJobs, payments::add, Runnable::run);
@@ -1124,6 +1341,10 @@ class DesktopBridgeIntegrationTest {
             ok("reveal", turnArgs(game, new Object[]{"accountId", actor(game).get("accountId")}));
         }
         return ok(op, turnArgs(game, args));
+    }
+
+    private void assertTurnError(JsonObject game, String message, String op, Object... args) {
+        assertError(message, call(op, turnArgs(game, args)));
     }
 
     private void rejectTurn(JsonObject game, String op, Object... args) {

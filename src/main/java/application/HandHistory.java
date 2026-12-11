@@ -18,20 +18,26 @@ final class HandHistory {
     private GamePhase street = GamePhase.PREFLOP;
     private int boardSize;
 
-    HandHistory(GameState opening) {
-        recordOpening(opening);
-        blind(opening.getPlayerStates().get(opening.getSmallBlindSeat()), "SMALL_BLIND");
-        blind(opening.getPlayerStates().get(opening.getBigBlindSeat()), "BIG_BLIND");
+    HandHistory(GameState opening, Map<String, Long> openingStacks) {
+        recordOpening(opening, openingStacks);
+        List<PlayerState> seats = opening.getPlayerStates();
+        PlayerState smallBlind = seats.get(opening.getSmallBlindSeat());
+        blind(smallBlind, "SMALL_BLIND");
+        PlayerState bigBlind = seats.get(opening.getBigBlindSeat());
+        blind(bigBlind, "BIG_BLIND");
     }
 
-    private void recordOpening(GameState opening) {
-        Map<String, String> stacks = amounts(TableRoster.startingStacks(opening));
+    private void recordOpening(GameState opening, Map<String, Long> openingStacks) {
+        Map<String, String> stacks = amounts(openingStacks);
         List<String> dealt = opening.getPlayerStates().stream()
                 .filter(PlayerState::isDealtSeat)
-                .map(seat -> seat.getPlayer().getId())
+                .map(PlayerState::getPlayer)
+                .map(Player::getId)
                 .collect(Collectors.toUnmodifiableList());
-        append("OPEN", Map.of("stacks", stacks, "dealer", opening.getDealerSeat(),
-                "dealt", dealt, "positions", positionLabels(opening)));
+        int dealerSeat = opening.getDealerSeat();
+        Map<String, String> positions = positionLabels(opening);
+        append("OPEN", Map.of("stacks", stacks, "dealer", dealerSeat,
+                "dealt", dealt, "positions", positions));
     }
 
     private Map<String, String> positionLabels(GameState opening) {
@@ -43,30 +49,40 @@ final class HandHistory {
         if (occupied.size() < HEADS_UP) {
             return Map.of();
         }
-        List<String> labels = POSITIONS_BY_PLAYER_COUNT.get(occupied.size() - HEADS_UP);
+        int labelSetIndex = occupied.size() - HEADS_UP;
+        List<String> labels = POSITIONS_BY_PLAYER_COUNT.get(labelSetIndex);
         Map<String, String> positions = new LinkedHashMap<>();
         for (int index = 0; index < occupied.size(); index++) {
-            String id = occupied.get(index).getPlayer().getId();
-            positions.put(id, labels.get(index));
+            PlayerState seat = occupied.get(index);
+            Player player = seat.getPlayer();
+            String position = labels.get(index);
+            positions.put(player.getId(), position);
         }
         return Map.copyOf(positions);
     }
 
-    private int distanceFromDealer(PlayerState player, int dealer) {
-        int seat = player.getPlayer().getSeat();
-        return Math.floorMod(seat - dealer, GameConfig.SEAT_COUNT);
+    private int distanceFromDealer(PlayerState state, int dealer) {
+        Player player = state.getPlayer();
+        int seatOffset = player.getSeat() - dealer;
+        return Math.floorMod(seatOffset, GameConfig.SEAT_COUNT);
     }
 
     private void blind(PlayerState seat, String kind) {
-        append(kind, Map.of("playerId", seat.getPlayer().getId(),
-                "amount", Long.toString(seat.getHandContribution()),
-                "allIn", seat.getPlayer().getChipStack() == 0));
+        Player player = seat.getPlayer();
+        String playerId = player.getId();
+        String postedChips = Long.toString(seat.getHandContribution());
+        boolean isAllIn = player.getChipStack() == 0;
+        append(kind, Map.of("playerId", playerId, "amount", postedChips, "allIn", isAllIn));
     }
 
     void action(AcceptedAction action) {
-        append(action.getType().name(), Map.of("playerId", action.getPlayerId(),
-                "target", Long.toString(action.getRoundContributionAfter()),
-                "amount", Long.toString(action.getChipsAdded()), "allIn", action.becameAllIn()));
+        String kind = action.getType().name();
+        String playerId = action.getPlayerId();
+        String roundContribution = Long.toString(action.getRoundContributionAfter());
+        String chipsAdded = Long.toString(action.getChipsAdded());
+        boolean becameAllIn = action.becameAllIn();
+        append(kind, Map.of("playerId", playerId, "target", roundContribution,
+                "amount", chipsAdded, "allIn", becameAllIn));
     }
 
     void deal(List<Card> dealt) {
@@ -88,7 +104,8 @@ final class HandHistory {
     private void boardStreet(GamePhase next, List<Card> dealt, int size) {
         street = next;
         boardSize = size;
-        List<Card> publicBoard = List.copyOf(dealt.subList(0, size));
+        List<Card> cardsOnStreet = dealt.subList(0, size);
+        List<Card> publicBoard = List.copyOf(cardsOnStreet);
         append("DEAL", Map.of("board", publicBoard));
     }
 
@@ -122,7 +139,10 @@ final class HandHistory {
 
     private Map<String, String> amounts(Map<String, Long> values) {
         Map<String, String> chips = new LinkedHashMap<>();
-        values.forEach((id, amount) -> chips.put(id, Long.toString(amount)));
+        values.forEach((playerId, amount) -> {
+            String exactAmount = Long.toString(amount);
+            chips.put(playerId, exactAmount);
+        });
         return Map.copyOf(chips);
     }
 
@@ -130,7 +150,8 @@ final class HandHistory {
         Map<String, Object> event = new LinkedHashMap<>(fields);
         event.put("kind", kind);
         event.put("street", street);
-        events.add(Map.copyOf(event));
+        Map<String, Object> recorded = Map.copyOf(event);
+        events.add(recorded);
     }
 
     List<Map<String, Object>> events() { return List.copyOf(events); }

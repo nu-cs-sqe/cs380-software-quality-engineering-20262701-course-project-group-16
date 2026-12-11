@@ -20,6 +20,8 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
@@ -28,6 +30,7 @@ import java.time.ZonedDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import security.Pbkdf2PasswordHasher;
@@ -35,6 +38,7 @@ import security.Pbkdf2PasswordHasher;
 import static domain.model.HandParticipation.NO_FLOP;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("integration")
 class SqliteHandSettlementTest {
     private static final Instant PAID_AT = Instant.parse("2026-11-19T18:00:00Z");
     @TempDir Path directory;
@@ -113,10 +117,55 @@ class SqliteHandSettlementTest {
         IOException failure = assertThrows(IOException.class, () -> repository.save(paid));
 
         assertEquals("Could not store profile: second", failure.getMessage());
-        assertProfile(repository(), "winner", 2_000, 0);
-        assertProfile(repository(), "second", 2_000, 0);
-        assertTrue(repository.loadChipHistory("winner").isEmpty());
-        assertTrue(repository.loadChipHistory("second").isEmpty());
+        SqliteProfileRepository rolledBack = repository();
+        CompletedStatistics original = new CompletedStatistics();
+        assertAccount(rolledBack, "winner", 2_000, original);
+        assertAccount(rolledBack, "second", 2_000, original);
+        assertTrue(rolledBack.loadChipHistory("winner").isEmpty());
+        assertTrue(rolledBack.loadChipHistory("second").isEmpty());
+        assertEquals(0L, countReceipts(handId));
+
+        executeFixture(SqlFixture.DROP_IGNORE_SECOND_UPDATE);
+        rolledBack.save(paid);
+        repository().save(paid);
+
+        SqliteProfileRepository reopened = repository();
+        assertEquals(1L, countReceipts(handId));
+        assertAccount(reopened, "winner", 2_050, stats);
+        assertAccount(reopened, "second", 1_950, stats);
+        assertPayment(reopened.loadChipHistory("winner"), handId, 50, 2_050);
+        assertPayment(reopened.loadChipHistory("second"), handId, -50, 1_950);
+    }
+
+    private long countReceipts(String handId) throws SQLException {
+        String url = "jdbc:sqlite:" + directory.resolve("profiles.db");
+        try (Connection connection = DriverManager.getConnection(url);
+                PreparedStatement receipts = connection.prepareStatement(SqlFixture.COUNT_HAND)) {
+            receipts.setString(1, handId);
+            try (ResultSet result = receipts.executeQuery()) {
+                assertTrue(result.next());
+                return result.getLong("count");
+            }
+        }
+    }
+
+    private static void assertAccount(SqliteProfileRepository repository, String id,
+            long balance, CompletedStatistics expected) throws IOException {
+        StoredProfile account = storedProfile(repository, id);
+        CompletedStatistics actual = account.getStatistics();
+        assertEquals(balance, account.getChipBalance());
+        assertEquals(expected.getCounts(), actual.getCounts());
+        assertEquals(expected.getCompletedHandIds(), actual.getCompletedHandIds());
+    }
+
+    private static void assertPayment(List<ChipHistoryEntry> history, String handId,
+            long change, long balance) {
+        assertEquals(1, history.size());
+        ChipHistoryEntry payment = history.get(0);
+        assertEquals(ChipHistoryEntry.Type.HAND_SETTLEMENT, payment.getType());
+        assertEquals(handId, payment.getHandId().orElseThrow());
+        assertEquals(change, payment.getChange());
+        assertEquals(balance, payment.getBalance());
     }
 
     @Test
@@ -373,10 +422,15 @@ class SqliteHandSettlementTest {
 
     private static void assertProfile(SqliteProfileRepository repository, String id,
             long balance, long hands) throws IOException {
-        StoredProfile profile = repository.load().stream()
-                .filter(stored -> stored.getProfile().getProfileId().equals(id))
-                .findFirst().orElseThrow();
+        StoredProfile profile = storedProfile(repository, id);
         assertEquals(balance, profile.getChipBalance());
         assertEquals(hands, profile.getStatistics().getCounts().get(Statistic.HANDS));
+    }
+
+    private static StoredProfile storedProfile(SqliteProfileRepository repository, String id)
+            throws IOException {
+        return repository.load().stream()
+                .filter(stored -> stored.getProfile().getProfileId().equals(id))
+                .findFirst().orElseThrow();
     }
 }
