@@ -37,7 +37,8 @@ final class ReviewCards {
 
     void exposeForRunout(List<PlayerState> live, int finalBoardSize) {
         for (PlayerState seat : live) {
-            table(seat.getPlayer().getId());
+            Player player = seat.getPlayer();
+            table(player.getId());
         }
         int cardsDealt = board.size();
         if (cardsDealt < finalBoardSize) {
@@ -51,9 +52,9 @@ final class ReviewCards {
     boolean isBot(String id) { return bots.contains(id); }
 
     Map<String, Visibility> visibility() {
-        Map<String, Visibility> result = new LinkedHashMap<>();
-        holdings.forEach((id, hand) -> result.put(id, hand.visibility));
-        return Map.copyOf(result);
+        Map<String, Visibility> visibilityByPlayer = new LinkedHashMap<>();
+        holdings.forEach((id, hand) -> visibilityByPlayer.put(id, hand.visibility));
+        return Map.copyOf(visibilityByPlayer);
     }
 
     Map<String, List<Card>> shown() {
@@ -68,22 +69,30 @@ final class ReviewCards {
 
     List<Card> ownerCards(String id) {
         requireDealtHuman(id);
-        return holdings.get(id).cards;
+        Holding hand = holdings.get(id);
+        return hand.cards;
     }
 
     void requireDealtHuman(String id) {
-        if (bots.contains(id) || !holdings.containsKey(id)) {
+        if (!isDealtHuman(id)) {
             throw new IllegalArgumentException("Choose a dealt human seat.");
         }
     }
 
+    private boolean isDealtHuman(String id) {
+        return !bots.contains(id) && holdings.containsKey(id);
+    }
+
     boolean mayChangeDisclosure(String id, boolean forfeited) {
-        if (bots.contains(id) || !holdings.containsKey(id)) {
+        if (!isDealtHuman(id)) {
             return false;
         }
-        Visibility current = holdings.get(id).visibility;
-        return current == Visibility.HIDDEN
-                || (current == Visibility.MUCKED && !forfeited);
+        Holding hand = holdings.get(id);
+        Visibility current = hand.visibility;
+        if (current == Visibility.HIDDEN) {
+            return true;
+        }
+        return current == Visibility.MUCKED && !forfeited;
     }
 
     void exposeHiddenBots() {
@@ -101,11 +110,13 @@ final class ReviewCards {
     boolean canBeatTabled(String id) {
         List<Card> candidate = holding(id);
         for (Map.Entry<String, Holding> opponent : holdings.entrySet()) {
-            if (!opponent.getValue().isTabled()) {
+            Holding opponentHand = opponent.getValue();
+            if (!opponentHand.isTabled()) {
                 continue;
             }
             List<Card> tabled = holding(opponent.getKey());
-            if (evaluator.compare(candidate, tabled) < 0) {
+            int comparison = evaluator.compare(candidate, tabled);
+            if (comparison < 0) {
                 return false;
             }
         }
@@ -114,7 +125,8 @@ final class ReviewCards {
 
     private List<Card> holding(String id) {
         List<Card> cards = new ArrayList<>(board);
-        cards.addAll(holdings.get(id).cards);
+        Holding hand = holdings.get(id);
+        cards.addAll(hand.cards);
         return cards;
     }
 
@@ -146,12 +158,14 @@ final class ReviewCards {
         if (cards.size() < PokerHandEvaluator.HAND_SIZE) {
             return Optional.empty();
         }
-        return Optional.of(evaluator.category(cards));
+        String category = evaluator.category(cards);
+        return Optional.of(category);
     }
 
     void recordWinners(Map<String, Long> payouts) {
         holdings.forEach((id, hand) -> {
-            if (payouts.getOrDefault(id, 0L) > 0) {
+            long payout = payouts.getOrDefault(id, 0L);
+            if (payout > 0) {
                 hand.winner = true;
             }
         });
@@ -159,7 +173,8 @@ final class ReviewCards {
 
     Map<String, List<Card>> winningCards() {
         Map<String, List<Card>> best = new LinkedHashMap<>();
-        Set<String> publicWinners = categories().keySet();
+        Map<String, String> publicCategories = categories();
+        Set<String> publicWinners = publicCategories.keySet();
         for (String id : publicWinners) {
             List<Card> revealedHolding = holding(id);
             List<Card> winningFive = evaluator.winningCards(revealedHolding);

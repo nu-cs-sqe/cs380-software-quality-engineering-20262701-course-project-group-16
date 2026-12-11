@@ -1,6 +1,6 @@
 package application;
 
-import domain.model.Settlement;
+import domain.model.*;
 import java.util.Map;
 
 /** Payout and statistics for a finished hand, before publishing any session changes. */
@@ -16,7 +16,9 @@ final class HandPayment {
     }
 
     HandCompletion completionFor(AccountTable table) {
-        return table.completion(paid.getState(), openingStacks, statistics.completedSnapshots());
+        GameState paidHand = paid.getState();
+        Map<String, CompletedStatistics> completed = statistics.completedSnapshots();
+        return table.completion(paidHand, openingStacks, completed);
     }
 
     MatchStatistics addTo(MatchStatistics totals) { return totals.addHand(statistics); }

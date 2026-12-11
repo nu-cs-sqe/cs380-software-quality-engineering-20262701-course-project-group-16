@@ -48,7 +48,8 @@ final class TableBalances {
     }
 
     TableBalances refreshed(Map<String, Long> loaded) {
-        if (!loaded.keySet().equals(seatedAccountIds())) {
+        Set<String> loadedAccountIds = loaded.keySet();
+        if (!loadedAccountIds.equals(seatedAccountIds())) {
             throw new IllegalArgumentException("Every seated account requires a saved balance.");
         }
         return new TableBalances(accounts, loaded, sessionNet);
@@ -66,7 +67,8 @@ final class TableBalances {
 
     void requireReservedFunds(Map<String, TableFunds> funds) {
         balances.forEach((accountId, savedBalance) -> {
-            long reservedChips = funds.get(accountId).getTableChips();
+            TableFunds accountFunds = funds.get(accountId);
+            long reservedChips = accountFunds.getTableChips();
             if (savedBalance < reservedChips) {
                 throw new IllegalArgumentException("Saved balance is below reserved table chips.");
             }
@@ -92,15 +94,16 @@ final class TableBalances {
 
     TableBalances afterPayment(HandCompletion hand) {
         Map<String, Long> updatedBalances = new LinkedHashMap<>(balances);
-        Map<String, Long> updatedNet = new LinkedHashMap<>(sessionNet);
+        Map<String, Long> updatedSessionNet = new LinkedHashMap<>(sessionNet);
         hand.getAccounts().forEach((accountId, change) -> {
-            long savedBalance = change.getBalanceAfter();
-            updatedBalances.put(accountId, savedBalance);
-            long previousNet = updatedNet.getOrDefault(accountId, 0L);
-            long handNet = change.getNetChange();
-            long nextNet = Math.addExact(previousNet, handNet);
-            updatedNet.put(accountId, nextNet);
+            long balanceAfterPayment = change.getBalanceAfter();
+            updatedBalances.put(accountId, balanceAfterPayment);
+
+            long previousSessionNet = updatedSessionNet.getOrDefault(accountId, 0L);
+            long handNetChange = change.getNetChange();
+            long sessionNetAfterPayment = Math.addExact(previousSessionNet, handNetChange);
+            updatedSessionNet.put(accountId, sessionNetAfterPayment);
         });
-        return new TableBalances(accounts, updatedBalances, updatedNet);
+        return new TableBalances(accounts, updatedBalances, updatedSessionNet);
     }
 }

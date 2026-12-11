@@ -21,11 +21,12 @@ final class PrivateCardHandoff {
 
     void select(GameState hand, String playerId) {
         hide();
-        Player viewer = hand.getPlayers().stream()
+        Optional<Player> selected = hand.getPlayers().stream()
                 .filter(player -> player.getId().equals(playerId))
                 .filter(this::canView)
-                .findFirst().orElseThrow(() ->
-                        new IllegalArgumentException("Select a human in this match."));
+                .findFirst();
+        Player viewer = selected.orElseThrow(() ->
+                new IllegalArgumentException("Select a human in this match."));
         seat = viewer.getSeat();
     }
 
@@ -53,7 +54,8 @@ final class PrivateCardHandoff {
     }
 
     void reveal(GameState hand) {
-        Player viewer = hand.getPlayers().get(seat);
+        List<Player> players = hand.getPlayers();
+        Player viewer = players.get(seat);
         if (!canView(viewer)) {
             throw new IllegalStateException("Select a remaining human player.");
         }
@@ -76,6 +78,10 @@ final class PrivateCardHandoff {
     }
 
     private boolean canView(Player player) {
-        return player.getType() == PlayerType.HUMAN && !hasDeparted.test(player.getId());
+        if (player.getType() != PlayerType.HUMAN) {
+            return false;
+        }
+        String playerId = player.getId();
+        return !hasDeparted.test(playerId);
     }
 }

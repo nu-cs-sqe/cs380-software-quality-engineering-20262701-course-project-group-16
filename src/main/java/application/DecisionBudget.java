@@ -26,10 +26,12 @@ final class DecisionBudget {
         if (limitNanos.isEmpty()) {
             return () -> false;
         }
-        long started = nanoTime.getAsLong();
+        long startedAtNanos = nanoTime.getAsLong();
+        long budgetNanos = limitNanos.getAsLong();
         return () -> {
-            long elapsedNanos = nanoTime.getAsLong() - started;
-            return elapsedNanos >= limitNanos.getAsLong();
+            long nowNanos = nanoTime.getAsLong();
+            long elapsedNanos = nowNanos - startedAtNanos;
+            return elapsedNanos >= budgetNanos;
         };
     }
 }

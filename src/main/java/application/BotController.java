@@ -2,6 +2,7 @@ package application;
 
 import domain.model.ActionRequest;
 import java.util.Optional;
+import java.util.concurrent.RejectedExecutionException;
 
 /** Owner-thread live-turn coordinator; the worker never accesses the session. */
 public final class BotController implements AutoCloseable {
@@ -36,11 +37,13 @@ public final class BotController implements AutoCloseable {
 
     /** Starts an idle turn after a table transition, preserving work and failures. */
     public void continuePlay() {
-        boolean running = !closed && !paused;
-        boolean idle = !isThinking() && failure.isEmpty();
-        if (running && idle) {
-            captureNext();
+        if (closed || paused) {
+            return;
         }
+        if (isThinking() || failure.isPresent()) {
+            return;
+        }
+        captureNext();
     }
 
     public void pause() {
@@ -75,7 +78,7 @@ public final class BotController implements AutoCloseable {
         try {
             scheduler.start(turn, action -> completed(expected, turn, action),
                     reason -> failed(expected, turn, reason));
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+        } catch (RejectedExecutionException rejected) {
             showFailure(BotFailure.FAILED);
         }
     }
@@ -112,7 +115,10 @@ public final class BotController implements AutoCloseable {
     }
 
     private boolean current(Object expected) {
-        return !closed && activeTurnToken.filter(token -> token == expected).isPresent();
+        if (closed) {
+            return false;
+        }
+        return activeTurnToken.filter(token -> token == expected).isPresent();
     }
 
     private void showFailure(BotFailure reason) {

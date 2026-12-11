@@ -27,14 +27,16 @@ public final class BotWorker implements BotScheduler {
     public static BotWorker background(
             BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
             Consumer<Runnable> owner) {
-        return background(computer, owner, new DecisionBudget(System::nanoTime, DEFAULT_BUDGET));
+        DecisionBudget budget = new DecisionBudget(System::nanoTime, DEFAULT_BUDGET);
+        return background(computer, owner, budget);
     }
 
     /** Desktop calculations use interruption and explicit cancellation without a deadline. */
     public static BotWorker interruptible(
             BiFunction<BotTurn, BooleanSupplier, ActionRequest> computer,
             Consumer<Runnable> owner) {
-        return background(computer, owner, new DecisionBudget());
+        DecisionBudget budget = new DecisionBudget();
+        return background(computer, owner, budget);
     }
 
     private static BotWorker background(
@@ -106,7 +108,9 @@ public final class BotWorker implements BotScheduler {
                 action = computer.apply(turn, this::shouldStop);
                 requireRunning();
             } catch (CancellationException stopped) {
-                fail(timedOut.getAsBoolean() ? BotFailure.TIMED_OUT : BotFailure.FAILED);
+                BotFailure reason = timedOut.getAsBoolean()
+                        ? BotFailure.TIMED_OUT : BotFailure.FAILED;
+                fail(reason);
                 return;
             } catch (RuntimeException failure) {
                 fail(BotFailure.FAILED);
@@ -122,8 +126,13 @@ public final class BotWorker implements BotScheduler {
         }
 
         private boolean shouldStop() {
-            return cancelled.get() || Thread.currentThread().isInterrupted()
-                    || timedOut.getAsBoolean();
+            if (cancelled.get()) {
+                return true;
+            }
+            if (Thread.currentThread().isInterrupted()) {
+                return true;
+            }
+            return timedOut.getAsBoolean();
         }
 
         private void fail(BotFailure reason) {

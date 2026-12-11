@@ -24,22 +24,28 @@ public final class BotComputer {
 
     public ActionRequest decide(BotTurn turn, BooleanSupplier cancelled) {
         requireRunning(cancelled);
-        Optional<ActionType> exact = new BotRiverDecision(turn).exactAction(cancelled);
+        BotRiverDecision riverDecision = new BotRiverDecision(turn);
+        Optional<ActionType> exact = riverDecision.exactAction(cancelled);
         requireRunning(cancelled);
         if (exact.isPresent()) {
-            String actorId = turn.getScenario().getHeroId();
+            EquityRequest scenario = turn.getScenario();
+            String actorId = scenario.getHeroId();
             return new ActionRequest(actorId, exact.orElseThrow());
         }
         return sampledAction(turn, cancelled);
     }
 
     private ActionRequest sampledAction(BotTurn turn, BooleanSupplier cancelled) {
-        EquityEstimate equity = estimator.estimate(turn.getScenario(), cancelled);
+        EquityRequest scenario = turn.getScenario();
+        EquityEstimate equity = estimator.estimate(scenario, cancelled);
         requireRunning(cancelled);
-        CallValue call = turn.call().valueAt(equity.getEquity());
+
+        BotCallProjection callProjection = turn.call();
+        CallValue call = callProjection.valueAt(equity.getEquity());
         PolicyRequest request = new PolicyRequest(turn.getView(), turn.getLegalActions(),
                 call, turn.getBeliefs());
-        ActionDistribution choices = new BotPolicy().distribution(request, turn.getPersonality());
+        BotPolicy policy = new BotPolicy();
+        ActionDistribution choices = policy.distribution(request, turn.getPersonality());
         double draw = random.getAsDouble();
         return choices.sample(draw);
     }

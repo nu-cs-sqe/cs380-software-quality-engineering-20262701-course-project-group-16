@@ -41,12 +41,14 @@ final class SessionHand {
     }
 
     void resolveWithdrawals(ShowdownResolver resolver, Set<String> withdrawn) {
-        result = Optional.of(resolver.resolve(state, withdrawn));
+        ShowdownResult recalculated = resolver.resolve(state, withdrawn);
+        result = Optional.of(recalculated);
     }
 
     HandPayment payment() {
         Set<String> withdrawn = review.map(ReviewedHand::withdrawnClaims).orElseGet(Set::of);
-        Settlement paid = new PotSettlement().settle(state, withdrawn);
+        PotSettlement settlement = new PotSettlement();
+        Settlement paid = settlement.settle(state, withdrawn);
         return new HandPayment(this, paid);
     }
 

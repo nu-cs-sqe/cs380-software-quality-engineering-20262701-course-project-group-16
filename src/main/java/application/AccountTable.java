@@ -24,9 +24,10 @@ final class AccountTable {
     static AccountTable open(TableAccountStore store, Map<String, String> accounts,
             GameState initial) {
         Set<String> selectedAccounts = Set.copyOf(accounts.values());
-        Map<String, Long> loaded = loadBalances(store, selectedAccounts);
+        Map<String, Long> openingBalancesByAccount = loadBalances(store, selectedAccounts);
         Map<String, Long> initialNetChanges = Map.of();
-        TableBalances balances = new TableBalances(accounts, loaded, initialNetChanges);
+        TableBalances balances = new TableBalances(accounts, openingBalancesByAccount,
+                initialNetChanges);
         balances.requireOpeningBalances();
 
         String sessionId = UUID.randomUUID().toString();
@@ -108,9 +109,12 @@ final class AccountTable {
         if (stopped || seats.hasReleased(player)) {
             return balances.funds(accountId, 0, 0);
         }
-        long capacity = seats.canFundNextHand() ? nextHandCapacity(seats, player) : 0;
-        long reserved = seats.reservedChips(player);
-        return balances.funds(accountId, reserved, capacity);
+        long fundingHeadroom = 0;
+        if (seats.canFundNextHand()) {
+            fundingHeadroom = nextHandCapacity(seats, player);
+        }
+        long reservedChips = seats.reservedChips(player);
+        return balances.funds(accountId, reservedChips, fundingHeadroom);
     }
 
     private long nextHandCapacity(TableRoster seats, Player player) {
@@ -121,20 +125,29 @@ final class AccountTable {
 
     void addChips(GameState paid, Set<String> departed, String account, long chips) {
         Player player = playerForAccount(paid, account);
-        if (departed.contains(player.getId())) {
+        String playerId = player.getId();
+        if (departed.contains(playerId)) {
             throw new IllegalArgumentException("Choose an account that has not left.");
         }
         TableRoster seats = roster(paid, departed);
         TableFunds funds = fundsForSeat(seats, player, false);
         funds.requireTopUp(chips);
-        topUps.merge(player.getId(), chips, Math::addExact);
+        long pendingTopUp = topUps.getOrDefault(playerId, 0L);
+        long updatedTopUp = Math.addExact(pendingTopUp, chips);
+
+        topUps.put(playerId, updatedTopUp);
     }
 
     private Player playerForAccount(GameState hand, String account) {
         Stream<Player> accountPlayers = findAccountPlayers(hand);
-        Optional<Player> seat = accountPlayers.filter(player -> account.equals(accountOf(player)))
+        Optional<Player> seat = accountPlayers.filter(player -> belongsToAccount(player, account))
                 .findFirst();
         return seat.orElseThrow(() -> new IllegalArgumentException("Unknown account."));
+    }
+
+    private boolean belongsToAccount(Player player, String accountId) {
+        String seatAccountId = accountOf(player);
+        return accountId.equals(seatAccountId);
     }
 
     private void requireCapacity(List<Player> roster) {
@@ -166,7 +179,10 @@ final class AccountTable {
     private boolean hasFundedLineup(List<Player> roster) {
         List<Player> funded = roster.stream().filter(player -> player.getChipStack() > 0)
                 .collect(Collectors.toList());
-        return funded.size() >= 2 && funded.stream().anyMatch(this::isHuman);
+        if (funded.size() < 2) {
+            return false;
+        }
+        return funded.stream().anyMatch(this::isHuman);
     }
 
     private boolean isHuman(Player player) {
@@ -185,7 +201,8 @@ final class AccountTable {
     private Map<String, HandCompletion.AccountChange> accountChanges(GameState paid,
             Map<String, Long> openingStacks, Map<String, CompletedStatistics> statistics) {
         Function<Player, HandCompletion.AccountChange> changeForPlayer = player -> {
-            CompletedStatistics playerStats = statistics.get(player.getId());
+            String playerId = player.getId();
+            CompletedStatistics playerStats = statistics.get(playerId);
             return accountChange(player, openingStacks, playerStats);
         };
         Stream<Player> humans = paid.getPlayers().stream().filter(this::isHuman);
@@ -203,8 +220,10 @@ final class AccountTable {
     }
 
     private HandCompletion.StackChange stackChange(Player player, Map<String, Long> openingStacks) {
-        long openingStack = openingStacks.get(player.getId());
-        return new HandCompletion.StackChange(openingStack, player.getChipStack());
+        String playerId = player.getId();
+        long openingStack = openingStacks.get(playerId);
+        long endingStack = player.getChipStack();
+        return new HandCompletion.StackChange(openingStack, endingStack);
     }
 
     private HandCompletion.AccountChange accountChange(Player player,

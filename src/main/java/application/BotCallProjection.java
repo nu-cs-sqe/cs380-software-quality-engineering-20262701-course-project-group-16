@@ -16,18 +16,22 @@ final class BotCallProjection {
     }
 
     BotCallProjection(GameState hand, GameView view, long cost, int trials) {
-        String actor = view.getViewerId();
-        GameState projectedHand = afterCall(hand, actor, cost);
+        String actorId = view.getViewerId();
+        GameState projectedHand = afterCall(hand, actorId, cost);
         PotLayout layout = PotLayout.from(projectedHand);
-        refund = Math.min(cost, layout.getRefunds().get(actor));
-        scenario = EquityRequest.fromView(view, equityPots(layout), trials);
+        long projectedRefund = layout.getRefunds().get(actorId);
+        refund = Math.min(cost, projectedRefund);
+
+        List<EquityPot> projectedPots = equityPots(layout);
+        scenario = EquityRequest.fromView(view, projectedPots, trials);
     }
 
     EquityRequest scenario() { return scenario; }
     long refund() { return refund; }
 
     CallValue valueAt(double equity) {
-        return new CallValue(equity, scenario.getEligiblePotAmount(), refund);
+        long eligiblePotAfterCall = scenario.getEligiblePotAmount();
+        return new CallValue(equity, eligiblePotAfterCall, refund);
     }
 
     private GameState afterCall(GameState state, String actor, long cost) {
@@ -42,9 +46,14 @@ final class BotCallProjection {
 
     private List<EquityPot> equityPots(PotLayout layout) {
         List<EquityPot> pots = new ArrayList<>();
-        for (int index = 0; index < layout.getLayers().size(); index++) {
-            PotLayout.Layer layer = layout.getLayers().get(index);
-            pots.add(new EquityPot("pot-" + index, layer.getAmount(), layer.getEligiblePlayers()));
+        List<PotLayout.Layer> layers = layout.getLayers();
+        for (int index = 0; index < layers.size(); index++) {
+            PotLayout.Layer layer = layers.get(index);
+            String potId = "pot-" + index;
+            long amount = layer.getAmount();
+            Set<String> eligiblePlayers = layer.getEligiblePlayers();
+            EquityPot pot = new EquityPot(potId, amount, eligiblePlayers);
+            pots.add(pot);
         }
         return List.copyOf(pots);
     }

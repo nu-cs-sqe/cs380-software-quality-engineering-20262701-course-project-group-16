@@ -1,5 +1,6 @@
 package application;
 
+import domain.model.PlayerProfile;
 import java.io.IOException;
 import java.time.*;
 import java.util.*;
@@ -28,13 +29,14 @@ public final class RecoveryService {
         return new RecoveryChallenge(questions);
     }
 
-    public RecoveryOutcome claim(AuthenticatedProfile profile, RecoveryChallenge challenge,
+    public RecoveryOutcome claim(AuthenticatedProfile account, RecoveryChallenge challenge,
             List<Integer> answers) throws IOException {
-        profiles.requireAccount(profile);
+        profiles.requireAccount(account);
         if (!challenge.passed(answers)) {
             return RecoveryOutcome.WRONG_ANSWERS;
         }
-        String accountId = profile.getProfile().getProfileId();
+        PlayerProfile profile = account.getProfile();
+        String accountId = profile.getProfileId();
         String challengeId = challenge.getId();
         ZonedDateTime claimedAt = ZonedDateTime.now(clock);
         RecoveryClaim claim = new RecoveryClaim(accountId, challengeId, claimedAt);

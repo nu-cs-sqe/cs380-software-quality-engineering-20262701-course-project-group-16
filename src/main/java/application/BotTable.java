@@ -16,7 +16,9 @@ final class BotTable {
             Map<String, OpponentModel> previous) {
         this.matchId = matchId;
         this.sequence = sequence;
-        players = roster.stream().map(Player::getId).collect(Collectors.toUnmodifiableSet());
+        players = roster.stream()
+                .map(Player::getId)
+                .collect(Collectors.toUnmodifiableSet());
         models = seatBots(roster, previous);
     }
 
@@ -34,7 +36,8 @@ final class BotTable {
     }
 
     BotTable reseat(GameState hand) {
-        return new BotTable(matchId, sequence, hand.getPlayers(), models);
+        List<Player> roster = hand.getPlayers();
+        return new BotTable(matchId, sequence, roster, models);
     }
 
     private Map<String, OpponentModel> seatBots(List<Player> roster,
@@ -42,9 +45,9 @@ final class BotTable {
         Map<String, OpponentModel> seated = new LinkedHashMap<>();
         for (Player player : roster) {
             if (player.getType() == PlayerType.BOT) {
-                String id = player.getId();
-                OpponentModel model = seatModel(id, previous);
-                seated.put(id, model);
+                String botId = player.getId();
+                OpponentModel model = seatModel(botId, previous);
+                seated.put(botId, model);
             }
         }
         return Map.copyOf(seated);
@@ -73,9 +76,12 @@ final class BotTable {
 
     private DecisionContext decisionContext(AcceptedAction action, LegalActions legal,
             boolean inPosition) {
-        Set<ResolvedActionType> choices = legal.getActions().stream()
-                .map(type -> ResolvedActionType.valueOf(type.name()))
-                .collect(Collectors.toSet());
+        Set<ResolvedActionType> choices = new HashSet<>();
+        for (ActionType actionType : legal.getActions()) {
+            String actionName = actionType.name();
+            ResolvedActionType resolvedAction = ResolvedActionType.valueOf(actionName);
+            choices.add(resolvedAction);
+        }
         return new DecisionContext(action.getStreet(), choices, inPosition);
     }
 

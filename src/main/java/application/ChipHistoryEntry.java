@@ -49,6 +49,10 @@ public final class ChipHistoryEntry {
     public long getBalance() { return balance; }
 
     public OptionalLong getSessionNet() {
-        return hand.stream().mapToLong(settled -> settled.sessionNet).findFirst();
+        if (hand.isEmpty()) {
+            return OptionalLong.empty();
+        }
+        SettledHand settled = hand.orElseThrow();
+        return OptionalLong.of(settled.sessionNet);
     }
 }

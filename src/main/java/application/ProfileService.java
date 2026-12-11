@@ -29,7 +29,8 @@ public final class ProfileService {
     /** Saves identity and credential together before returning the created profile. */
     public PlayerProfile create(String displayName, char[] password)
             throws IOException, GeneralSecurityException {
-        PlayerProfile created = new PlayerProfile(ids.get(), displayName);
+        String profileId = ids.get();
+        PlayerProfile created = new PlayerProfile(profileId, displayName);
         PasswordHash hash = hasher.hash(password);
         StoredProfile stored = new StoredProfile(created, hash);
         repository.insert(stored);
@@ -46,44 +47,49 @@ public final class ProfileService {
         }
         StoredProfile candidate = stored.orElseThrow();
         PasswordHash hash = candidate.getPasswordHash();
-        if (hasher.matches(password, hash)) {
-            return stored.map(StoredProfile::getProfile);
+        if (!hasher.matches(password, hash)) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        return stored.map(StoredProfile::getProfile);
     }
 
     /** Opens a password-verified, process-local account handle. */
     public Optional<AuthenticatedProfile> login(String profileId, char[] password)
             throws IOException, GeneralSecurityException {
-        return authenticate(profileId, password)
-                .map(profile -> new AuthenticatedProfile(this, profile));
+        Optional<PlayerProfile> authenticated = authenticate(profileId, password);
+        return authenticated.map(profile -> new AuthenticatedProfile(this, profile));
     }
 
     /** Returns immutable completed lifetime rates for a password-verified account. */
     public StatisticsView getLifetimeStatistics(AuthenticatedProfile account) throws IOException {
         StoredProfile stored = requireStored(account);
-        PlayStats lifetime = PlayStats.fromCompleted(stored.getStatistics());
+        CompletedStatistics completed = stored.getStatistics();
+        PlayStats lifetime = PlayStats.fromCompleted(completed);
         return new StatisticsView(lifetime);
     }
 
     /** Returns the saved virtual chips for a password-verified account. */
     public long getChipBalance(AuthenticatedProfile account) throws IOException {
-        return requireStored(account).getChipBalance();
+        StoredProfile stored = requireStored(account);
+        return stored.getChipBalance();
     }
 
     /** Reads saved chip data without disclosing another account's history. */
     public ProfileOverview getOverview(AuthenticatedProfile account) throws IOException {
         StoredProfile stored = requireStored(account);
         long balance = stored.getChipBalance();
-        String profileId = stored.getProfile().getProfileId();
+        PlayerProfile profile = stored.getProfile();
+        String profileId = profile.getProfileId();
         List<ChipHistoryEntry> history = repository.loadChipHistory(profileId);
         return new ProfileOverview(balance, history);
     }
 
     private StoredProfile requireStored(AuthenticatedProfile account) throws IOException {
         requireAccount(account);
-        String profileId = account.getProfile().getProfileId();
-        return findStored(profileId).orElseThrow(() ->
+        PlayerProfile profile = account.getProfile();
+        String profileId = profile.getProfileId();
+        Optional<StoredProfile> stored = findStored(profileId);
+        return stored.orElseThrow(() ->
                 new IllegalArgumentException("The authenticated account no longer exists."));
     }
 
@@ -118,7 +124,8 @@ public final class ProfileService {
 
     /** Public immutable identities for selection; credentials are never returned. */
     public List<PlayerProfile> list() throws IOException {
-        return repository.load().stream().map(StoredProfile::getProfile)
+        List<StoredProfile> catalog = repository.load();
+        return catalog.stream().map(StoredProfile::getProfile)
                 .collect(Collectors.toUnmodifiableList());
     }
 }

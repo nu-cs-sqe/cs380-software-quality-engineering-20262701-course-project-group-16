@@ -1,8 +1,10 @@
 package application;
 
 import bot.EquityRequest;
+import bot.learning.OpponentBeliefs;
 import bot.policy.BotPersonality;
 import domain.model.*;
+import java.util.Map;
 
 /** Projects the acting bot's view and hypothetical call into immutable worker input. */
 final class BotTurnCapture {
@@ -21,16 +23,22 @@ final class BotTurnCapture {
     }
 
     BotTurn capture(GameState state, LegalActions legal, int trials) {
-        String actor = state.getCurrentActorId().orElseThrow();
-        GameView view = state.viewFor(actor);
-        BotTurn.Decision decision = new BotTurn.Decision(table.getMatchId(), revision, view, legal);
-        BotCallProjection call = new BotCallProjection(state, view, legal.getCallCost(), trials);
+        String actorId = state.getCurrentActorId().orElseThrow();
+        GameView view = state.viewFor(actorId);
+        String matchId = table.getMatchId();
+        BotTurn.Decision decision = new BotTurn.Decision(matchId, revision, view, legal);
+        long callCost = legal.getCallCost();
+        BotCallProjection call = new BotCallProjection(state, view, callCost, trials);
+
         int seat = state.getCurrentActorSeat().orElseThrow();
-        return new BotTurn(decision, call, table.snapshot(actor), personalityForSeat(seat));
+        Map<String, OpponentBeliefs> beliefs = table.snapshot(actorId);
+        BotPersonality personality = personalityForSeat(seat);
+        return new BotTurn(decision, call, beliefs, personality);
     }
 
     private BotPersonality personalityForSeat(int seat) {
         BotPersonality[] personalities = BotPersonality.values();
-        return personalities[seat % personalities.length];
+        int personalityIndex = seat % personalities.length;
+        return personalities[personalityIndex];
     }
 }

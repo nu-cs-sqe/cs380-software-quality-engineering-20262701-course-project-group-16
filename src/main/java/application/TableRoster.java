@@ -26,7 +26,8 @@ final class TableRoster {
             roster.add(fundedPlayer);
         }
         List<Player> players = List.copyOf(roster);
-        if (totalChips(players).isEmpty()) {
+        OptionalLong fundedTotal = totalChips(players);
+        if (fundedTotal.isEmpty()) {
             throw new IllegalArgumentException("Funded table total exceeds the chip range.");
         }
         return players;
@@ -45,7 +46,8 @@ final class TableRoster {
         long total = 0;
         for (Player player : players) {
             long stack = player.getChipStack();
-            if (stack > Long.MAX_VALUE - total) {
+            long remainingCapacity = Long.MAX_VALUE - total;
+            if (stack > remainingCapacity) {
                 return OptionalLong.empty();
             }
             total += stack;
@@ -79,11 +81,15 @@ final class TableRoster {
 
     private boolean needsReplacement(Player player) {
         boolean bustedBot = player.getType() == PlayerType.BOT && player.getChipStack() == 0;
-        return departed.contains(player.getId()) || bustedBot;
+        boolean playerDeparted = departed.contains(player.getId());
+        return playerDeparted || bustedBot;
     }
 
     boolean hasReleased(Player player) {
-        return hand.getPhase() == GamePhase.COMPLETION && departed.contains(player.getId());
+        if (!canFundNextHand()) {
+            return false;
+        }
+        return departed.contains(player.getId());
     }
 
     boolean canFundNextHand() {
@@ -92,10 +98,11 @@ final class TableRoster {
 
     long reservedChips(Player player) {
         long stack = player.getChipStack();
-        long committed = hand.getCommittedChips(player.getSeat());
-        long invested = Math.addExact(stack, committed);
+        int seat = player.getSeat();
+        long committed = hand.getCommittedChips(seat);
+        long chipsInCurrentHand = Math.addExact(stack, committed);
         long topUp = topUpFor(player);
-        return Math.addExact(invested, topUp);
+        return Math.addExact(chipsInCurrentHand, topUp);
     }
 
     private long topUpFor(Player player) {
@@ -103,12 +110,19 @@ final class TableRoster {
     }
 
     static Map<String, Long> startingStacks(GameState hand) {
-        return hand.getPlayerStates().stream().collect(Collectors.toUnmodifiableMap(
-                seat -> seat.getPlayer().getId(), TableRoster::startingStack));
+        List<PlayerState> seats = hand.getPlayerStates();
+        return seats.stream().collect(Collectors.toUnmodifiableMap(
+                TableRoster::playerId, TableRoster::startingStack));
+    }
+
+    private static String playerId(PlayerState seat) {
+        Player player = seat.getPlayer();
+        return player.getId();
     }
 
     private static long startingStack(PlayerState seat) {
-        long stack = seat.getPlayer().getChipStack();
+        Player player = seat.getPlayer();
+        long stack = player.getChipStack();
         long committed = seat.getHandContribution();
         return Math.addExact(stack, committed);
     }

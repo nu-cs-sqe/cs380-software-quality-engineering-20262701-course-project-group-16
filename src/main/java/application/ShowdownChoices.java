@@ -80,7 +80,10 @@ class ShowdownChoices {
     }
 
     Optional<Disclosure> disclosure(String id) {
-        return mayChangeDisclosure(id) ? disclosureTiming(id) : Optional.empty();
+        if (!mayChangeDisclosure(id)) {
+            return Optional.empty();
+        }
+        return disclosureTiming(id);
     }
 
     private boolean mayChangeDisclosure(String id) {
@@ -89,7 +92,8 @@ class ShowdownChoices {
     }
 
     private Optional<Disclosure> disclosureTiming(String id) {
-        if (nextToShow().filter(id::equals).isPresent()) {
+        Optional<String> nextClaimant = nextToShow();
+        if (nextClaimant.filter(id::equals).isPresent()) {
             return Optional.of(Disclosure.REQUIRED);
         }
         if (showdownChoicesComplete()) {
@@ -116,7 +120,10 @@ class ShowdownChoices {
     }
 
     private boolean showdownChoicesComplete() {
-        return finishedBetting && nextToShow().isEmpty();
+        if (!finishedBetting) {
+            return false;
+        }
+        return nextToShow().isEmpty();
     }
 
     private void finishChoices() {

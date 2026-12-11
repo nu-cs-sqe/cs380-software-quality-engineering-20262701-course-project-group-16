@@ -14,20 +14,25 @@ final class MatchStatistics {
     MatchStatistics(GameState state) {
         Map<String, PlayStats> players = new LinkedHashMap<>();
         for (Player player : state.getPlayers()) {
-            players.put(player.getId(), new PlayStats());
+            String playerId = player.getId();
+            PlayStats totals = new PlayStats();
+            players.put(playerId, totals);
         }
         this.players = Map.copyOf(players);
     }
 
     MatchStatistics addHand(MatchStatistics hand) {
-        Map<String, PlayStats> next = new LinkedHashMap<>();
-        players.forEach((id, stats) -> next.put(id, stats.copy()));
-        hand.players.forEach((id, handStats) -> {
-            PlayStats previous = next.getOrDefault(id, new PlayStats());
-            PlayStats combined = combine(previous, handStats);
-            next.put(id, combined);
+        Map<String, PlayStats> updatedTotals = new LinkedHashMap<>();
+        players.forEach((playerId, stats) -> {
+            PlayStats copy = stats.copy();
+            updatedTotals.put(playerId, copy);
         });
-        return new MatchStatistics(next);
+        hand.players.forEach((playerId, handStats) -> {
+            PlayStats previous = updatedTotals.getOrDefault(playerId, new PlayStats());
+            PlayStats combined = combine(previous, handStats);
+            updatedTotals.put(playerId, combined);
+        });
+        return new MatchStatistics(updatedTotals);
     }
 
     private PlayStats combine(PlayStats previous, PlayStats hand) {
@@ -39,13 +44,19 @@ final class MatchStatistics {
 
     Map<String, CompletedStatistics> completedSnapshots() {
         Map<String, CompletedStatistics> snapshots = new LinkedHashMap<>();
-        players.forEach((id, stats) -> snapshots.put(id, stats.completedSnapshot()));
+        players.forEach((playerId, stats) -> {
+            CompletedStatistics snapshot = stats.completedSnapshot();
+            snapshots.put(playerId, snapshot);
+        });
         return Map.copyOf(snapshots);
     }
 
     Map<String, StatisticsView> snapshot() {
         Map<String, StatisticsView> views = new LinkedHashMap<>();
-        players.forEach((id, stats) -> views.put(id, new StatisticsView(stats)));
+        players.forEach((playerId, stats) -> {
+            StatisticsView view = new StatisticsView(stats);
+            views.put(playerId, view);
+        });
         return Map.copyOf(views);
     }
 }

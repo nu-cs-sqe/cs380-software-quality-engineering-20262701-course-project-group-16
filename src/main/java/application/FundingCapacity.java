@@ -40,7 +40,8 @@ final class FundingCapacity {
     }
 
     private long additionWithinTableLimit(Player selected, long fundedTotal) {
-        long tableCeiling = ceilingExcluding(Optional.of(selected.getId()));
+        Optional<String> selectedPlayerId = Optional.of(selected.getId());
+        long tableCeiling = ceilingExcluding(selectedPlayerId);
         if (fundedTotal > tableCeiling) {
             return 0;
         }
@@ -50,35 +51,41 @@ final class FundingCapacity {
     }
 
     private boolean cannotCoverPotentialWinnings(Player selected, long fundedTotal) {
-        long otherPlayersChips = fundedTotal - selected.getChipStack();
+        long selectedStack = selected.getChipStack();
+        long otherPlayersChips = fundedTotal - selectedStack;
         long maximumBalance = ceilingForOutsideChips(otherPlayersChips);
         long savedBalance = balances.balanceOfPlayer(selected.getId());
         return savedBalance > maximumBalance;
     }
 
     private Player playerWithId(String playerId) {
-        return roster.stream().filter(player -> player.getId().equals(playerId))
-                .findFirst().orElseThrow();
+        Optional<Player> selected = roster.stream()
+                .filter(player -> player.getId().equals(playerId))
+                .findFirst();
+        return selected.orElseThrow();
     }
 
     private long chipsOutsideTable(Player player) {
         long savedBalance = balances.balanceOfPlayer(player.getId());
-        return savedBalance - player.getChipStack();
+        long tableStack = player.getChipStack();
+        return savedBalance - tableStack;
     }
 
-    static long ceilingForOutsideChips(long outside) {
-        return Long.MAX_VALUE - outside - REPLACEMENT_ALLOWANCE;
+    static long ceilingForOutsideChips(long unreservedBalance) {
+        long ceilingAfterAccountReserve = Long.MAX_VALUE - unreservedBalance;
+        return ceilingAfterAccountReserve - REPLACEMENT_ALLOWANCE;
     }
 
     private long ceilingExcluding(Optional<String> excludedPlayerId) {
-        long outsideReserve = 0;
+        long largestUnreservedBalance = 0;
         for (Player player : roster) {
-            if (isFundedHuman(player) && !isExcluded(player, excludedPlayerId)) {
-                long unreservedBalance = chipsOutsideTable(player);
-                outsideReserve = Math.max(outsideReserve, unreservedBalance);
+            if (!isFundedHuman(player) || isExcluded(player, excludedPlayerId)) {
+                continue;
             }
+            long unreservedBalance = chipsOutsideTable(player);
+            largestUnreservedBalance = Math.max(largestUnreservedBalance, unreservedBalance);
         }
-        return ceilingForOutsideChips(outsideReserve);
+        return ceilingForOutsideChips(largestUnreservedBalance);
     }
 
     private boolean isFundedHuman(Player player) {

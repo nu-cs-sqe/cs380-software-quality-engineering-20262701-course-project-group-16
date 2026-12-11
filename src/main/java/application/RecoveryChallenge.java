@@ -17,7 +17,8 @@ public final class RecoveryChallenge {
     public List<RecoveryQuestion> getQuestions() { return questions; }
 
     boolean passed(List<Integer> answers) {
-        return score(answers) >= PASS_SCORE;
+        int correctAnswers = score(answers);
+        return correctAnswers >= PASS_SCORE;
     }
 
     public int score(List<Integer> answers) {
@@ -27,7 +28,8 @@ public final class RecoveryChallenge {
         int score = 0;
         for (int index = 0; index < questions.size(); index++) {
             int choice = answers.get(index);
-            if (questions.get(index).acceptsAnswer(choice)) {
+            RecoveryQuestion question = questions.get(index);
+            if (question.acceptsAnswer(choice)) {
                 score++;
             }
         }

@@ -26,26 +26,37 @@ final class ShowdownClaims {
     void startRiverDisclosure(GameState state, List<PlayerState> live) {
         List<PlayerState> ordered = clockwiseClaimants(state, live);
         if (rules.contains(Rule.TABLE_LIVE_HANDS)) {
-            ordered.forEach(seat -> cards.table(seat.getPlayer().getId()));
-        } else {
-            ordered.forEach(seat -> pending.addLast(seat.getPlayer().getId()));
+            for (PlayerState seat : ordered) {
+                Player claimant = seat.getPlayer();
+                cards.table(claimant.getId());
+            }
+            return;
+        }
+        for (PlayerState seat : ordered) {
+            Player claimant = seat.getPlayer();
+            pending.addLast(claimant.getId());
         }
     }
 
     private List<PlayerState> clockwiseClaimants(GameState state, List<PlayerState> live) {
         int first = firstDisclosureSeat(state, live);
         List<PlayerState> ordered = new ArrayList<>(live);
-        ordered.sort(Comparator.comparingInt(claimant -> {
-            int seat = claimant.getPlayer().getSeat();
-            return Math.floorMod(seat - first, GameConfig.SEAT_COUNT);
-        }));
+        ordered.sort(Comparator.comparingInt(claimant -> clockwiseDistance(claimant, first)));
         return ordered;
+    }
+
+    private int clockwiseDistance(PlayerState claimant, int firstSeat) {
+        Player player = claimant.getPlayer();
+        int offsetFromFirstSeat = player.getSeat() - firstSeat;
+        return Math.floorMod(offsetFromFirstSeat, GameConfig.SEAT_COUNT);
     }
 
     private int firstDisclosureSeat(GameState state, List<PlayerState> live) {
         for (PlayerState seat : live) {
-            if (riverAggressor.filter(seat.getPlayer().getId()::equals).isPresent()) {
-                return seat.getPlayer().getSeat();
+            Player claimant = seat.getPlayer();
+            String playerId = claimant.getId();
+            if (riverAggressor.filter(playerId::equals).isPresent()) {
+                return claimant.getSeat();
             }
         }
         return state.getDealerSeat() + 1;
