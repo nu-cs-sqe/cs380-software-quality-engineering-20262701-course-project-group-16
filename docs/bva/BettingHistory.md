@@ -43,6 +43,11 @@ Tests: [BettingHistoryTest](../../src/test/java/domain/model/BettingHistoryTest.
 | BH-10 | SetupSession.submitAction; settleHand; getStatistics | Final preflop aggressor c-bets its last 5 chips; a short CALL adds 4, then a short RAISE targets 9 | Original bettor records 100% c-bet; direct caller and raiser record 0% fold-to-c-bet; players responding to the raise have no fold-to-c-bet denominator | Implemented; `shortContinuationBetCountsOnlyDirectResponsesAtSettlement` |
 | BH-11 | Same | Two short all-in raises cumulatively reopen the first raiser, who raises again then checks the flop | Short three-bettor records 100% three-bet; later raisers and callers do not gain a three-bet opportunity from reopening; final aggressor records a declined c-bet | Implemented; extended `cumulativeReopeningRunsThroughTheRealSessionAndSettlement` |
 | BH-12 | GameState constructor | Known aggressor, count 5,981 or Long.MAX_VALUE; 6,000 chips, BB 20 | Reject before a subsequent action can overflow the count | Implemented; `snapshotRejectsMoreRaisesThanAvailableChipsAllow` |
+| BH-13 | GameState snapshot; preflop decision | One recorded raise to 40. The supplied pending actor has contributed 40, has chips left and retains raise rights. | Checking costs zero, leaves the contribution at 40 and records neither a raise nor a three-bet opportunity. | [BettingHistoryTest.matchedActorMayCheckASuppliedPreflopSnapshotWithOneRaise](../../src/test/java/domain/model/BettingHistoryTest.java) |
+
+The December 11 full PIT report identifies BH-13 as the test that killed removal
+of the check-action guard in `BettingDecision.hasThreeBetOpportunity`. The
+mutated implementation throws on this supported snapshot.
 
 The exact-constructor tests first failed to compile because it was private.
 After exposing the signature, all four inconsistent count cases failed until

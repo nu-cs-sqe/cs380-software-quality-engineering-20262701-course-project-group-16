@@ -1444,3 +1444,25 @@ The team integrated the funded-table and Electron changes in [PR #45](https://gi
 At [`37e0883`](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/commit/37e088311040df7a02bdc2474b18e6ba40c46829), the local Java suite passed 1,731 tests with zero skips. JaCoCo covered 6,249 of 6,252 lines, 2,241 of 2,248 branches and 2,711 of 2,718 units of cyclomatic complexity. PIT strictly killed 3,202 of 3,243 mutants (98.74%). Of the remaining 41, 37 survived, three timed out and one had no coverage. The desktop unit suite passed all 39 tests.
 
 All six CI jobs passed for the coverage change. The [push run](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/48735943322) and [pull request run](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/actions/runs/48736348879) each passed the Java build and analysis, React tests and build, and Electron window tests. On December 11 the [project board](https://github.com/orgs/nu-cs-sqe/projects/128/views/1) showed all nine tracked items as Done.
+
+### December 11 final local candidate
+
+The uncommitted candidate on `test/final-product-quality` used the merged
+PR #46 as its base. All 1,750 Java cases passed, including 829 unit and
+921 integration cases in separate runs. All three Checkstyle and both
+SpotBugs reports had zero findings. The raw JaCoCo report covered 6,239/6,239
+lines, 2,231/2,234 branch outcomes and 2,707/2,710 complexity counters.
+Excluding the three verified compiler-generated SQLite cleanup decisions
+from the handwritten calculation gives 2,707/2,707.
+
+All 40 desktop tests passed. The production renderer built, and the prepared
+Java 11 engine passed the SQLite registration, restart and login smoke test.
+Both sets of real-window walkthroughs passed 13/13, first on ordinary Electron
+and then on the freshly signed macOS package. The [quality record](quality.md#december-11-comprehensive-candidate-verification)
+identifies the tested artifact, scope and local verification limits. These
+figures are local results for the candidate; the CI links above belong to PR #46.
+
+Full PIT generated 3,274 mutants in 132 production classes and killed 3,255
+(99.42% raw). All 19 survivors matched the previously reviewed equivalent
+mutations. There were zero non-equivalent survivors, uncovered mutants,
+timeouts or run errors. The course-adjusted result is 3,255/3,255 (100%).

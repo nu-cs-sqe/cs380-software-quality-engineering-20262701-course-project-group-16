@@ -18,6 +18,12 @@ call scenario. The policy does not read GameState or produce accepted actions.
 | BP10 | distribution/sample | 10,000 draws, fixed duplicated seed | Reproducible mixed actions; frequencies near published probabilities | Implemented, GREEN |
 
 In BotPolicyTest, BP02/BP05 check action acceptance against the betting engine.
+For BP03, `aFoldLeavesTheMixAtTheUpperEdgeOfThePaidCallBand` exercises the
+representable equities immediately below and above 0.4504 and the boundary itself.
+For a balanced out-of-position caller facing 20 into an eligible pot after call of
+50, with a stack of 1,000 and closed raise rights, the fold is available just
+below the boundary. At and above it, the only action is CALL.
+
 BP09/BP18 check how a trained opponent model affects a decision. The focused
 policy cases use explicit legal options and immutable inputs. No win-rate
 or live-learning claim. BotPersonality is an enum and uses the rubric exemption.
