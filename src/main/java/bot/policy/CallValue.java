@@ -35,7 +35,10 @@ public final class CallValue {
     /** Empty only for a cost-free decision with no awardable pot. */
     public OptionalDouble breakEvenEquity(long grossCallCost) {
         long risk = riskedChips(grossCallCost);
-        return eligiblePotAfterCall == 0 ? OptionalDouble.empty()
-                : OptionalDouble.of(risk / (double) eligiblePotAfterCall);
+        if (eligiblePotAfterCall == 0) {
+            return OptionalDouble.empty();
+        }
+        double requiredPotShare = risk / (double) eligiblePotAfterCall;
+        return OptionalDouble.of(requiredPotShare);
     }
 }

@@ -52,15 +52,17 @@ final class PolicyFixtures {
             Set<String> pending = players.stream().filter(PlayerState::canAct)
                     .map(player -> player.getPlayer().getId()).collect(Collectors.toSet());
             List<Card> community = cards.subList(12, 12 + boardSize());
-            return new GameState(
-                    new HandContext(new GameConfig(), "policy",
-                            new SeatOrder(players).positionsFor(dealer)),
-                    players,
-                    new BoardState(community, cards.subList(12 + boardSize(), cards.size())),
-                    new RoundState(phase, Optional.of("p" + actor),
-                            new BettingProgress(current, 20, pending,
-                                    raiseRights ? pending : Set.of())),
-                    new BettingHistory());
+            GameConfig config = new GameConfig();
+            HandPositions positions = new SeatOrder(players).positionsFor(dealer);
+            HandContext hand = new HandContext(config, "policy", positions);
+
+            List<Card> undealt = cards.subList(12 + boardSize(), cards.size());
+            BoardState board = new BoardState(community, undealt);
+            Optional<String> actingPlayer = Optional.of("p" + actor);
+            Set<String> mayRaise = raiseRights ? pending : Set.of();
+            BettingProgress betting = new BettingProgress(current, 20, pending, mayRaise);
+            RoundState roundState = new RoundState(phase, actingPlayer, betting);
+            return new GameState(hand, players, board, roundState, new BettingHistory());
         }
 
         private List<PlayerState> players(List<Card> cards) {

@@ -149,8 +149,9 @@ class BotPolicyTest {
         deep.closeRaiseRights(20);
         shortStack.closeRaiseRights(20);
         shortStack.stacks[3] = 20;
-        assertTrue(decide(shortStack, 0.4).getProbabilities().get(ActionType.FOLD)
-                > decide(deep, 0.4).getProbabilities().get(ActionType.FOLD));
+        double shortStackFold = decide(shortStack, 0.4).getProbabilities().get(ActionType.FOLD);
+        double deepStackFold = decide(deep, 0.4).getProbabilities().get(ActionType.FOLD);
+        assertTrue(shortStackFold > deepStackFold);
     }
 
     @Tag("integration")
@@ -201,8 +202,9 @@ class BotPolicyTest {
         out.closeRaiseRights(20);
         position.closeRaiseRights(20);
         double equity = 20.0 / 260;
-        assertTrue(decide(position, equity).getProbabilities().get(ActionType.CALL)
-                > decide(out, equity).getProbabilities().get(ActionType.CALL));
+        double inPositionCall = decide(position, equity).getProbabilities().get(ActionType.CALL);
+        double outOfPositionCall = decide(out, equity).getProbabilities().get(ActionType.CALL);
+        assertTrue(inPositionCall > outOfPositionCall);
     }
 
     @Tag("unit")
@@ -222,8 +224,9 @@ class BotPolicyTest {
         PolicyFixtures.Fixture shortStack = PolicyFixtures.table();
         shortStack.stacks[3] = 40;
         shortStack.options = PolicyLegalFixtures.wager(20, ActionType.RAISE, 20, 20, 40);
-        assertTrue(decide(shortStack, 1).getProbabilities().get(ActionType.RAISE)
-                < decide(deep, 1).getProbabilities().get(ActionType.RAISE));
+        double shortStackRaise = decide(shortStack, 1).getProbabilities().get(ActionType.RAISE);
+        double deepStackRaise = decide(deep, 1).getProbabilities().get(ActionType.RAISE);
+        assertTrue(shortStackRaise < deepStackRaise);
     }
 
     @Tag("unit")

@@ -28,20 +28,28 @@ public final class EquityRequest {
         requireKnownCards(holeCards, board);
         Set<String> participants = requireParticipants(heroId, opponents);
         requirePots(pots, participants);
-        long eligible = requireHeroEligiblePot(heroId, pots);
-        totalPotAmount = pots.stream().mapToLong(EquityPot::getAmount).reduce(0L, Math::addExact);
+        eligiblePotAmount = requireHeroEligiblePot(heroId, pots);
+        totalPotAmount = totalChips(pots);
+
         this.heroId = heroId;
         this.holeCards = List.copyOf(holeCards);
         this.board = List.copyOf(board);
         this.opponents = List.copyOf(opponents);
         this.pots = List.copyOf(pots);
         this.simulations = simulations;
-        eligiblePotAmount = eligible;
+    }
+
+    private long totalChips(List<EquityPot> pots) {
+        return pots.stream().mapToLong(EquityPot::getAmount).reduce(0L, Math::addExact);
     }
 
     private long requireHeroEligiblePot(String heroId, List<EquityPot> pots) {
-        long eligible = pots.stream().filter(pot -> pot.getEligiblePlayers().contains(heroId))
-                .mapToLong(EquityPot::getAmount).reduce(0L, Math::addExact);
+        long eligible = 0;
+        for (EquityPot pot : pots) {
+            if (pot.getEligiblePlayers().contains(heroId)) {
+                eligible = Math.addExact(eligible, pot.getAmount());
+            }
+        }
         if (eligible == 0) {
             throw new IllegalArgumentException("The bot must be eligible for an awardable pot.");
         }
@@ -119,11 +127,17 @@ public final class EquityRequest {
         if (!isLive(hero)) {
             throw new IllegalArgumentException("The viewer must still participate in the hand.");
         }
-        List<String> opponents = view.getPlayers().stream().filter(EquityRequest::isLive)
-                .map(PlayerView::getId).filter(id -> !id.equals(view.getViewerId()))
-                .collect(Collectors.toList());
+        List<String> opponents = liveOpponentIds(view);
         return new EquityRequest(hero.getId(), hero.getHoleCards(), view.getCommunityCards(),
                 opponents, pots, simulations);
+    }
+
+    private static List<String> liveOpponentIds(GameView view) {
+        return view.getPlayers().stream()
+                .filter(EquityRequest::isLive)
+                .map(PlayerView::getId)
+                .filter(id -> !id.equals(view.getViewerId()))
+                .collect(Collectors.toList());
     }
 
     private static boolean isLive(PlayerView player) {

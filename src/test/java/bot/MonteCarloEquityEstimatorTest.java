@@ -44,10 +44,12 @@ class MonteCarloEquityEstimatorTest {
             comparisonCount.incrementAndGet();
             return ORDER.compare(hero, opponent);
         }, sample -> EquityFixtures.deal(Rank.NINE, Rank.TEN));
+        List<String> opponents = List.of("p1", "p2");
+        EquityPot main = new EquityPot("main", 100, Set.of("hero", "p1", "p2"));
+        EquityPot side = new EquityPot("side", 200, Set.of("hero", "p1"));
+        EquityPot ineligible = new EquityPot("ineligible", 300, Set.of("p1"));
         EquityRequest request = new EquityRequest("hero", EquityFixtures.HOLE, EquityFixtures.BOARD,
-                List.of("p1", "p2"), List.of(new EquityPot("main", 100, Set.of("hero", "p1", "p2")),
-                        new EquityPot("side", 200, Set.of("hero", "p1")),
-                        new EquityPot("ineligible", 300, Set.of("p1"))), 2);
+                opponents, List.of(main, side, ineligible), 2);
 
         EquityEstimate estimate = estimator.estimate(request);
 

@@ -84,8 +84,10 @@ class EquityViewIntegrationTest {
                 new UniformDealSampler(new Random(seed)::nextInt));
     }
     private static List<EquityPot> pots(GameView view) {
-        return List.of(new EquityPot("scenario", 120, view.getPlayers().stream()
-                .map(PlayerView::getId).collect(Collectors.toSet())));
+        Set<String> eligiblePlayers = view.getPlayers().stream()
+                .map(PlayerView::getId).collect(Collectors.toSet());
+        EquityPot pot = new EquityPot("scenario", 120, eligiblePlayers);
+        return List.of(pot);
     }
     private static GameState mixedState() {
         List<Card> cards = new Deck().deal(52);
@@ -97,8 +99,10 @@ class EquityViewIntegrationTest {
         for (int i = 0; i < 6; i++) {
             List<Card> holes = i == 3 ? List.of() : cards.subList(next, next + 2);
             next += holes.size();
-            players.add(new PlayerState(new Player("p" + i, i, PlayerType.HUMAN, stacks[i]),
-                    statuses[i], holes, i == 1 ? 100 : 0, i == 1 ? 100 : 0));
+            Player player = new Player("p" + i, i, PlayerType.HUMAN, stacks[i]);
+            long committed = i == 1 ? 100 : 0;
+            PlayerState seat = new PlayerState(player, statuses[i], holes, committed, committed);
+            players.add(seat);
         }
         Set<String> pending = Set.of("p0", "p4", "p5");
         return new GameState(

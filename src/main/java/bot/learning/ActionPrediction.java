@@ -32,8 +32,10 @@ public final class ActionPrediction {
             throw new IllegalArgumentException("Only a supplied legal choice can be learned.");
         }
         Map<ResolvedActionType, Long> next = new EnumMap<>(counts);
-        next.put(action, Math.incrementExact(counts.get(action)));
-        return new ActionPrediction(context, next, Math.incrementExact(observations));
+        long actionCount = Math.incrementExact(counts.get(action));
+        next.put(action, actionCount);
+        long totalObservations = Math.incrementExact(observations);
+        return new ActionPrediction(context, next, totalObservations);
     }
 
     public DecisionContext getContext() { return context; }

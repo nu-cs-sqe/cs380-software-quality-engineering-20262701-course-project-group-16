@@ -1,5 +1,6 @@
 package bot.policy;
 
+import bot.learning.OpponentBeliefs;
 import bot.learning.TendencyEstimate;
 import domain.model.ActionType;
 import domain.model.LegalActions;
@@ -56,8 +57,8 @@ public final class BotPolicy {
     private double callEdge(PolicyRequest request, BotPersonality personality,
             double pressure) {
         long cost = request.getLegalActions().getCallCost();
-        double commitment = request.getCallValue().riskedChips(cost)
-                / (double) request.getHero().getChipStack();
+        long chipsAtRisk = request.getCallValue().riskedChips(cost);
+        double commitment = chipsAtRisk / (double) request.getHero().getChipStack();
         double equityEdge = request.getCallValue().getEquity() - breakEvenCallEquity(request);
         double personalityAdjustedEdge = equityEdge + personality.equityBias();
         double positionAdjustedEdge =
@@ -66,8 +67,9 @@ public final class BotPolicy {
     }
 
     private double breakEvenCallEquity(PolicyRequest request) {
-        return request.getCallValue().breakEvenEquity(
-                request.getLegalActions().getCallCost()).orElse(0);
+        CallValue call = request.getCallValue();
+        long cost = request.getLegalActions().getCallCost();
+        return call.breakEvenEquity(cost).orElse(0);
     }
 
     private double opponentPressure(PolicyRequest request) {
@@ -79,9 +81,10 @@ public final class BotPolicy {
         if (!request.getOpponents().containsKey(opponent.getId())) {
             return 0;
         }
-        TendencyEstimate estimate = request.getOpponents().get(opponent.getId())
-                .getAggressionEstimate(request.getStreet());
-        return (estimate.getProbability() - 0.5) * estimate.getEvidenceWeight();
+        OpponentBeliefs beliefs = request.getOpponents().get(opponent.getId());
+        TendencyEstimate aggression = beliefs.getAggressionEstimate(request.getStreet());
+        double excessAggression = aggression.getProbability() - 0.5;
+        return excessAggression * aggression.getEvidenceWeight();
     }
 
     private OptionalLong addWager(PolicyRequest request, BotPersonality personality,
@@ -99,15 +102,24 @@ public final class BotPolicy {
 
     private double wagerWeight(PolicyRequest request, BotPersonality personality,
             double pressure, long target) {
-        double strength = request.getCallValue().getEquity()
-                - 1.0 / request.getParticipantCount() - VALUE_MARGIN + personality.equityBias()
-                + (request.isInPosition() ? POSITION_VALUE_BONUS : 0)
-                - OPPONENT_PRESSURE * pressure;
+        double strength = valueBetStrength(request, personality, pressure);
         long additionalWagerChips = target - request.getHero().getRoundContribution();
         long availableStack = request.getHero().getChipStack();
         double commitment = additionalWagerChips / (double) availableStack;
-        return Math.max(0, strength) * AGGRESSION_WEIGHT * personality.aggressionScale()
-                * (1 - WAGER_COMMITMENT * commitment);
+        double aggression = Math.max(0, strength) * AGGRESSION_WEIGHT
+                * personality.aggressionScale();
+        double stackDiscount = 1 - WAGER_COMMITMENT * commitment;
+        return aggression * stackDiscount;
+    }
+
+    private double valueBetStrength(PolicyRequest request, BotPersonality personality,
+            double pressure) {
+        double equity = request.getCallValue().getEquity();
+        double equalShare = 1.0 / request.getParticipantCount();
+        double valueEdge = equity - equalShare - VALUE_MARGIN;
+        double adjustedEdge = valueEdge + personality.equityBias();
+        double positionBonus = request.isInPosition() ? POSITION_VALUE_BONUS : 0;
+        return adjustedEdge + positionBonus - OPPONENT_PRESSURE * pressure;
     }
 
     private long wagerTarget(PolicyRequest request, BotPersonality personality,

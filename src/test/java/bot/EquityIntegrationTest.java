@@ -73,9 +73,14 @@ class EquityIntegrationTest {
         int combinations = 0;
         for (int i = 0; i < unseen.size(); i++) {
             for (int j = i + 1; j < unseen.size(); j++) {
-                int comparison = evaluator.compare(own, EquityFixtures.holding(
-                        List.of(unseen.get(i), unseen.get(j)), request.getBoard()));
-                shares += comparison > 0 ? 1 : comparison == 0 ? 0.5 : 0;
+                List<Card> holeCards = List.of(unseen.get(i), unseen.get(j));
+                List<Card> opponent = EquityFixtures.holding(holeCards, request.getBoard());
+                int comparison = evaluator.compare(own, opponent);
+                if (comparison > 0) {
+                    shares += 1;
+                } else if (comparison == 0) {
+                    shares += 0.5;
+                }
                 combinations++;
             }
         }

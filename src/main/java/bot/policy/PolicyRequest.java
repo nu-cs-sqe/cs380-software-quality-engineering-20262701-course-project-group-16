@@ -4,6 +4,7 @@ import bot.learning.OpponentBeliefs;
 import domain.model.ActionType;
 import domain.model.BettingStreet;
 import domain.model.GameView;
+import domain.model.HandPositions;
 import domain.model.LegalActions;
 import domain.model.PlayerStatus;
 import domain.model.PlayerType;
@@ -39,8 +40,9 @@ public final class PolicyRequest {
     }
 
     private void requireActingBot() {
-        if (hero.getType() != PlayerType.BOT || hero.getStatus() != PlayerStatus.ACTIVE
-                || view.getCurrentActorId().filter(hero.getId()::equals).isEmpty()
+        boolean activeBot = hero.getType() == PlayerType.BOT
+                && hero.getStatus() == PlayerStatus.ACTIVE;
+        if (!activeBot || view.getCurrentActorId().filter(hero.getId()::equals).isEmpty()
                 || getParticipantCount() < 2) {
             throw new IllegalArgumentException(
                     "A contested betting decision requires its acting bot.");
@@ -60,7 +62,9 @@ public final class PolicyRequest {
 
     private void requireWager(LegalActions.Wager wager) {
         ActionType type = view.getCurrentBet() == 0 ? ActionType.BET : ActionType.RAISE;
-        if (wager.getMaximumTarget() != hero.getRoundContribution() + hero.getChipStack()
+        long maximumTarget = wager.getMaximumTarget();
+        long allInTarget = hero.getRoundContribution() + hero.getChipStack();
+        if (maximumTarget != allInTarget
                 || wager.getType() != type
                 || !view.getPlayersAllowedToRaise().contains(hero.getId())) {
             throw new IllegalArgumentException("Wager limits must belong to the acting bot.");
@@ -114,10 +118,16 @@ public final class PolicyRequest {
 
     /** Street-order position among players still able to respond; never uses private cards. */
     public boolean isInPosition() {
-        Set<Integer> active = view.getPlayers().stream()
+        Set<Integer> active = activeSeats();
+        HandPositions positions = view.getPositions();
+        int actorSeat = hero.getSeat();
+        boolean preflop = street == BettingStreet.PREFLOP;
+        return positions.isInPosition(actorSeat, active, preflop);
+    }
+
+    private Set<Integer> activeSeats() {
+        return view.getPlayers().stream()
                 .filter(player -> player.getStatus() == PlayerStatus.ACTIVE)
                 .map(PlayerView::getSeat).collect(Collectors.toSet());
-        return view.getPositions().isInPosition(hero.getSeat(), active,
-                street == BettingStreet.PREFLOP);
     }
 }

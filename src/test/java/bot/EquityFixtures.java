@@ -27,8 +27,11 @@ final class EquityFixtures {
         holdings.put("hero", holding(HOLE, BOARD));
         Suit[] suits = {Suit.HEARTS, Suit.DIAMONDS, Suit.CLUBS};
         for (int i = 0; i < ranks.length; i++) {
-            holdings.put("p" + (i + 1), holding(List.of(new Card(ranks[i], suits[i]),
-                    new Card(Rank.KING, suits[i])), BOARD));
+            String opponentId = "p" + (i + 1);
+            List<Card> holeCards = List.of(new Card(ranks[i], suits[i]),
+                    new Card(Rank.KING, suits[i]));
+            List<Card> opponentHolding = holding(holeCards, BOARD);
+            holdings.put(opponentId, opponentHolding);
         }
         return Map.copyOf(holdings);
     }

@@ -37,7 +37,9 @@ public final class OpponentBeliefs {
     // Called only after the model has filtered nonstrategic and replayed events.
     OpponentBeliefs withDecision(PublicDecision decision) {
         DecisionContext context = decision.getContext().orElseThrow();
-        ActionPrediction next = getPrediction(context).withAction(decision.getAction().getType());
+        ActionPrediction previous = getPrediction(context);
+        ResolvedActionType observed = decision.getAction().getType();
+        ActionPrediction next = previous.withAction(observed);
         List<ActionPrediction> updated = new ArrayList<>(predictions);
         updated.removeIf(prediction -> prediction.getContext().matches(context));
         updated.add(next);
@@ -61,7 +63,9 @@ public final class OpponentBeliefs {
     private void recordOpportunity(Map<OpponentTendency, TendencyEstimate> next,
             OpponentTendency tendency, boolean eligible, boolean success) {
         if (eligible) {
-            next.put(tendency, next.get(tendency).withOutcome(success));
+            TendencyEstimate previous = next.get(tendency);
+            TendencyEstimate updated = previous.withOutcome(success);
+            next.put(tendency, updated);
         }
     }
 
