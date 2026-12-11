@@ -24,7 +24,8 @@ public final class ActionDistribution {
         requireIdentityAndWeights(playerId, weights);
         requireTarget(weights, target);
         this.playerId = playerId;
-        probabilities = normalize(weights);
+        Map<ActionType, Double> normalized = normalize(weights);
+        probabilities = Map.copyOf(normalized);
         order = samplingOrder(weights);
         this.target = target;
     }
@@ -90,7 +91,7 @@ public final class ActionDistribution {
             normalized.put(action, probability);
         }
         requirePositiveProbabilities(normalized);
-        return Map.copyOf(normalized);
+        return normalized;
     }
 
     private void requirePositiveProbabilities(Map<ActionType, Double> normalized) {
