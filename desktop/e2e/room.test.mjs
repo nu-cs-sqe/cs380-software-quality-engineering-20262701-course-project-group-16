@@ -885,19 +885,30 @@ test('optional shared showdown hands the device to each claimant without asking 
         else await page.getByRole('button',{name:/^Call /}).click();
         await page.getByTestId('private-hand').waitFor({state:'detached'});
       }
-      // Advance one disclosure at the bridge while the renderer holds the older turn.
       const before = await tableState(page);
       const outgoing = before.players.find(player => player.playerId === before.showActor);
       const handedOff = await page.evaluate(({ handId, revision, accountId }) =>
         window.poker.request('handoff', { handId, revision, accountId }), {
         handId: before.handId, revision: before.revision, accountId: outgoing.accountId,
       });
-      const after = await page.evaluate(({ handId, revision, accountId }) =>
-        window.poker.request('disclose', { handId, revision, accountId, choice: 'MUCK' }), {
-        handId: handedOff.handId, revision: handedOff.revision, accountId: outgoing.accountId,
-      });
-      const next = after.players.find(player => player.playerId === after.showActor);
+      const muck = {
+        handId: handedOff.handId, revision: handedOff.revision,
+        accountId: outgoing.accountId, choice: 'MUCK',
+      };
+      // Queue the muck before React handles the same click. A poll cannot publish
+      // the next claimant between the muck and the renderer's handoff intention.
+      const pending = await choose.evaluateHandle((button, command) => {
+        const disclosure = Promise.withResolvers();
+        button.addEventListener('click', () => {
+          disclosure.resolve(window.poker.request('disclose', command));
+        }, { capture: true, once: true });
+        return { result: disclosure.promise };
+      }, muck);
       await choose.click();
+      const after = await pending.evaluate(disclosure => disclosure.result);
+      await pending.dispose();
+      const next = after.players.find(player => player.playerId === after.showActor);
+      assert.notEqual(next.playerId, outgoing.playerId);
       await page.getByRole('heading', { name: copy.pass(next.name) }).waitFor();
       assert.equal(await page.getByRole('dialog', { name: copy.sharedCards }).count(), 0);
       await page.getByRole('alert').filter({
