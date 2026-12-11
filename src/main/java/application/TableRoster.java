@@ -20,8 +20,7 @@ final class TableRoster {
     static List<Player> opening(GameState initial, Map<String, String> accounts,
             Map<String, Long> buyIns) {
         List<Player> players = initial.getPlayers().stream().map(player -> {
-            long chips = player.getType() == PlayerType.HUMAN
-                    ? buyIns.get(accounts.get(player.getId())) : BuyInLimits.DEFAULT;
+            long chips = openingStack(player, accounts, buyIns);
             return player.withChipStack(chips);
         }).collect(Collectors.toUnmodifiableList());
         if (totalChips(players).isEmpty()) {
@@ -30,13 +29,23 @@ final class TableRoster {
         return players;
     }
 
+    private static long openingStack(Player player, Map<String, String> accounts,
+            Map<String, Long> buyIns) {
+        if (player.getType() == PlayerType.HUMAN) {
+            String accountId = accounts.get(player.getId());
+            return buyIns.get(accountId);
+        }
+        return BuyInLimits.DEFAULT;
+    }
+
     static OptionalLong totalChips(List<Player> players) {
         long total = 0;
         for (Player player : players) {
-            if (player.getChipStack() > Long.MAX_VALUE - total) {
+            long stack = player.getChipStack();
+            if (stack > Long.MAX_VALUE - total) {
                 return OptionalLong.empty();
             }
-            total += player.getChipStack();
+            total += stack;
         }
         return OptionalLong.of(total);
     }
@@ -56,10 +65,13 @@ final class TableRoster {
 
     private Player fundedSeat(Player player, UnaryOperator<String> replacementId) {
         if (needsReplacement(player)) {
-            return new Player(replacementId.apply(player.getId()), player.getSeat(),
-                    PlayerType.BOT, BuyInLimits.DEFAULT);
+            String botId = replacementId.apply(player.getId());
+            return new Player(botId, player.getSeat(), PlayerType.BOT, BuyInLimits.DEFAULT);
         }
-        return player.withChipStack(Math.addExact(player.getChipStack(), topUpFor(player)));
+        long stack = player.getChipStack();
+        long topUp = topUpFor(player);
+        long fundedStack = Math.addExact(stack, topUp);
+        return player.withChipStack(fundedStack);
     }
 
     private boolean needsReplacement(Player player) {
@@ -76,9 +88,11 @@ final class TableRoster {
     }
 
     long reservedChips(Player player) {
-        long stackAndCommitments = Math.addExact(player.getChipStack(),
-                hand.getCommittedChips(player.getSeat()));
-        return Math.addExact(stackAndCommitments, topUpFor(player));
+        long stack = player.getChipStack();
+        long committed = hand.getCommittedChips(player.getSeat());
+        long invested = Math.addExact(stack, committed);
+        long topUp = topUpFor(player);
+        return Math.addExact(invested, topUp);
     }
 
     private long topUpFor(Player player) {
@@ -91,6 +105,8 @@ final class TableRoster {
     }
 
     private static long startingStack(PlayerState seat) {
-        return Math.addExact(seat.getPlayer().getChipStack(), seat.getHandContribution());
+        long stack = seat.getPlayer().getChipStack();
+        long committed = seat.getHandContribution();
+        return Math.addExact(stack, committed);
     }
 }

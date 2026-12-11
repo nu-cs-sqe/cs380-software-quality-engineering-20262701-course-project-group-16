@@ -15,7 +15,8 @@ public final class SetupView {
     SetupView(GameState state, int viewerSeat, boolean revealed) {
         players = List.copyOf(state.getPlayers());
         this.viewerSeat = viewerSeat;
-        view = state.viewFor(players.get(viewerSeat).getId(), revealed);
+        Player viewer = players.get(viewerSeat);
+        view = state.viewFor(viewer.getId(), revealed);
         currentActorSeat = state.getCurrentActorSeat().orElse(-1);
         remainingCardCount = state.getRemainingDeck().size();
     }
@@ -30,7 +31,8 @@ public final class SetupView {
     public long getPot() { return view.getPot(); }
     public int getRemainingCardCount() { return remainingCardCount; }
     public List<Card> getHoleCards() {
-        return view.getPlayers().get(viewerSeat).getHoleCards();
+        PlayerView viewer = view.getPlayers().get(viewerSeat);
+        return viewer.getHoleCards();
     }
     public String getHandId() { return view.getHandId(); }
     public GamePhase getPhase() { return view.getPhase(); }
@@ -40,10 +42,12 @@ public final class SetupView {
                 .collect(Collectors.toUnmodifiableList());
     }
     public long getRoundContribution(int seat) {
-        return view.getPlayers().get(seat).getRoundContribution();
+        PlayerView seated = view.getPlayers().get(seat);
+        return seated.getRoundContribution();
     }
     public long getHandContribution(int seat) {
-        return view.getPlayers().get(seat).getHandContribution();
+        PlayerView seated = view.getPlayers().get(seat);
+        return seated.getHandContribution();
     }
     public long getCurrentBet() { return view.getCurrentBet(); }
 }

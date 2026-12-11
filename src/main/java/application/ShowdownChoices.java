@@ -25,9 +25,13 @@ class ShowdownChoices {
             return;
         }
         folded.add(id);
-        if (showFold || (rules.contains(Rule.SHOW_BOTS) && cards.isBot(id))) {
+        if (showFold || shouldShowBotFold(id)) {
             showOptionally(id);
         }
+    }
+
+    private boolean shouldShowBotFold(String id) {
+        return rules.contains(Rule.SHOW_BOTS) && cards.isBot(id);
     }
 
     void recordRiverAggressor(AcceptedAction action) {
@@ -70,9 +74,9 @@ class ShowdownChoices {
         if (!mayChangeDisclosure(id)) {
             throw new IllegalArgumentException("This seat cannot make a disclosure decision.");
         }
-        return disclosureTiming(id).orElseThrow(() ->
-                new IllegalArgumentException("Wait for this seat's showdown turn."))
-                == Disclosure.REQUIRED;
+        Disclosure timing = disclosureTiming(id).orElseThrow(() ->
+                new IllegalArgumentException("Wait for this seat's showdown turn."));
+        return timing == Disclosure.REQUIRED;
     }
 
     Optional<Disclosure> disclosure(String id) {
@@ -80,7 +84,8 @@ class ShowdownChoices {
     }
 
     private boolean mayChangeDisclosure(String id) {
-        return cards.mayChangeDisclosure(id, claims.hasWithdrawn(id));
+        boolean claimWithdrawn = claims.hasWithdrawn(id);
+        return cards.mayChangeDisclosure(id, claimWithdrawn);
     }
 
     private Optional<Disclosure> disclosureTiming(String id) {
@@ -91,7 +96,8 @@ class ShowdownChoices {
             return Optional.of(Disclosure.OPTIONAL);
         }
         if (folded.contains(id)) {
-            return Optional.of(immediate() ? Disclosure.OPTIONAL : Disclosure.DEFERRED);
+            Disclosure timing = immediate() ? Disclosure.OPTIONAL : Disclosure.DEFERRED;
+            return Optional.of(timing);
         }
         return Optional.empty();
     }

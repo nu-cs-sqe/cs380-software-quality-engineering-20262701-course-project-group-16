@@ -55,7 +55,11 @@ final class FundedTable {
     }
 
     boolean acceptsRecovery(GameState hand, String accountId) {
-        return !stopped && funds(hand).containsKey(accountId);
+        if (stopped) {
+            return false;
+        }
+        Map<String, TableFunds> seatedFunds = funds(hand);
+        return seatedFunds.containsKey(accountId);
     }
 
     AccountTable accounts() { return accounts; }

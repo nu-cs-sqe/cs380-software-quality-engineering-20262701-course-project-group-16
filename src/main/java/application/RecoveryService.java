@@ -24,7 +24,8 @@ public final class RecoveryService {
     public RecoveryChallenge begin() {
         List<RecoveryQuestion> shuffled = new ArrayList<>(RecoveryQuestion.BANK);
         Collections.shuffle(shuffled, random);
-        return new RecoveryChallenge(shuffled.subList(0, RecoveryChallenge.QUESTION_COUNT));
+        List<RecoveryQuestion> questions = shuffled.subList(0, RecoveryChallenge.QUESTION_COUNT);
+        return new RecoveryChallenge(questions);
     }
 
     public RecoveryOutcome claim(AuthenticatedProfile profile, RecoveryChallenge challenge,
@@ -34,8 +35,9 @@ public final class RecoveryService {
             return RecoveryOutcome.WRONG_ANSWERS;
         }
         String accountId = profile.getProfile().getProfileId();
-        RecoveryClaim claim = new RecoveryClaim(accountId, challenge.getId(),
-                ZonedDateTime.now(clock));
+        String challengeId = challenge.getId();
+        ZonedDateTime claimedAt = ZonedDateTime.now(clock);
+        RecoveryClaim claim = new RecoveryClaim(accountId, challengeId, claimedAt);
         return store.grantRecovery(claim);
     }
 }

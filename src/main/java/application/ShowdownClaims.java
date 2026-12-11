@@ -24,15 +24,22 @@ final class ShowdownClaims {
     }
 
     void startRiverDisclosure(GameState state, List<PlayerState> live) {
-        int first = firstDisclosureSeat(state, live);
-        List<PlayerState> ordered = new ArrayList<>(live);
-        ordered.sort(Comparator.comparingInt(seat ->
-                Math.floorMod(seat.getPlayer().getSeat() - first, GameConfig.SEAT_COUNT)));
+        List<PlayerState> ordered = clockwiseClaimants(state, live);
         if (rules.contains(Rule.TABLE_LIVE_HANDS)) {
             ordered.forEach(seat -> cards.table(seat.getPlayer().getId()));
         } else {
             ordered.forEach(seat -> pending.addLast(seat.getPlayer().getId()));
         }
+    }
+
+    private List<PlayerState> clockwiseClaimants(GameState state, List<PlayerState> live) {
+        int first = firstDisclosureSeat(state, live);
+        List<PlayerState> ordered = new ArrayList<>(live);
+        ordered.sort(Comparator.comparingInt(claimant -> {
+            int seat = claimant.getPlayer().getSeat();
+            return Math.floorMod(seat - first, GameConfig.SEAT_COUNT);
+        }));
+        return ordered;
     }
 
     private int firstDisclosureSeat(GameState state, List<PlayerState> live) {
@@ -49,7 +56,8 @@ final class ShowdownClaims {
     }
 
     void tableNext() {
-        cards.table(pending.removeFirst());
+        String claimant = pending.removeFirst();
+        cards.table(claimant);
     }
 
     void muckNext() {

@@ -19,10 +19,11 @@ final class PrivateCardHandoff {
         hide();
     }
 
-    void select(GameState hand, String id) {
+    void select(GameState hand, String playerId) {
         hide();
         Player viewer = hand.getPlayers().stream()
-                .filter(player -> player.getId().equals(id) && canView(player))
+                .filter(player -> player.getId().equals(playerId))
+                .filter(this::canView)
                 .findFirst().orElseThrow(() ->
                         new IllegalArgumentException("Select a human in this match."));
         seat = viewer.getSeat();
@@ -30,17 +31,30 @@ final class PrivateCardHandoff {
 
     void followActor(GameState hand) {
         List<Player> players = hand.getPlayers();
-        OptionalInt actor = hand.getCurrentActorSeat();
-        if (actor.isPresent() && canView(players.get(actor.getAsInt()))) {
-            giveScreenTo(actor.getAsInt());
-        } else if (!canView(players.get(seat))) {
-            players.stream().filter(this::canView).findFirst()
-                    .ifPresent(player -> giveScreenTo(player.getSeat()));
+        OptionalInt actorSeat = hand.getCurrentActorSeat();
+        if (actorSeat.isPresent()) {
+            int nextSeat = actorSeat.getAsInt();
+            Player actor = players.get(nextSeat);
+            if (canView(actor)) {
+                giveScreenTo(nextSeat);
+                return;
+            }
         }
+        keepOrReplaceViewer(players);
+    }
+
+    private void keepOrReplaceViewer(List<Player> players) {
+        Player currentViewer = players.get(seat);
+        if (canView(currentViewer)) {
+            return;
+        }
+        Optional<Player> nextViewer = players.stream().filter(this::canView).findFirst();
+        nextViewer.ifPresent(viewer -> giveScreenTo(viewer.getSeat()));
     }
 
     void reveal(GameState hand) {
-        if (!canView(hand.getPlayers().get(seat))) {
+        Player viewer = hand.getPlayers().get(seat);
+        if (!canView(viewer)) {
             throw new IllegalStateException("Select a remaining human player.");
         }
         revealed = true;

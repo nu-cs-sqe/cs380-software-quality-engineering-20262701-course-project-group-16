@@ -30,7 +30,9 @@ public final class ProfileService {
     public PlayerProfile create(String displayName, char[] password)
             throws IOException, GeneralSecurityException {
         PlayerProfile created = new PlayerProfile(ids.get(), displayName);
-        repository.insert(new StoredProfile(created, hasher.hash(password)));
+        PasswordHash hash = hasher.hash(password);
+        StoredProfile stored = new StoredProfile(created, hash);
+        repository.insert(stored);
         return created;
     }
 
@@ -39,8 +41,12 @@ public final class ProfileService {
             throws IOException, GeneralSecurityException {
         requireLookupId(profileId);
         Optional<StoredProfile> stored = findStored(profileId);
-        if (stored.isPresent()
-                && hasher.matches(password, stored.orElseThrow().getPasswordHash())) {
+        if (stored.isEmpty()) {
+            return Optional.empty();
+        }
+        StoredProfile candidate = stored.orElseThrow();
+        PasswordHash hash = candidate.getPasswordHash();
+        if (hasher.matches(password, hash)) {
             return stored.map(StoredProfile::getProfile);
         }
         return Optional.empty();
@@ -55,7 +61,9 @@ public final class ProfileService {
 
     /** Returns immutable completed lifetime rates for a password-verified account. */
     public StatisticsView getLifetimeStatistics(AuthenticatedProfile account) throws IOException {
-        return new StatisticsView(PlayStats.fromCompleted(requireStored(account).getStatistics()));
+        StoredProfile stored = requireStored(account);
+        PlayStats lifetime = PlayStats.fromCompleted(stored.getStatistics());
+        return new StatisticsView(lifetime);
     }
 
     /** Returns the saved virtual chips for a password-verified account. */
@@ -66,13 +74,16 @@ public final class ProfileService {
     /** Reads saved chip data without disclosing another account's history. */
     public ProfileOverview getOverview(AuthenticatedProfile account) throws IOException {
         StoredProfile stored = requireStored(account);
-        return new ProfileOverview(stored.getChipBalance(),
-                repository.loadChipHistory(stored.getProfile().getProfileId()));
+        long balance = stored.getChipBalance();
+        String profileId = stored.getProfile().getProfileId();
+        List<ChipHistoryEntry> history = repository.loadChipHistory(profileId);
+        return new ProfileOverview(balance, history);
     }
 
     private StoredProfile requireStored(AuthenticatedProfile account) throws IOException {
         requireAccount(account);
-        return findStored(account.getProfile().getProfileId()).orElseThrow(() ->
+        String profileId = account.getProfile().getProfileId();
+        return findStored(profileId).orElseThrow(() ->
                 new IllegalArgumentException("The authenticated account no longer exists."));
     }
 

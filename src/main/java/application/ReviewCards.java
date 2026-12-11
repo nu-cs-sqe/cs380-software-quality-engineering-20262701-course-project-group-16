@@ -19,11 +19,13 @@ final class ReviewCards {
     }
 
     private void registerSeat(PlayerState seat) {
-        String id = seat.getPlayer().getId();
+        Player player = seat.getPlayer();
+        String id = player.getId();
         if (seat.isDealtSeat()) {
-            holdings.put(id, new Holding(seat.getHoleCards()));
+            Holding holding = new Holding(seat.getHoleCards());
+            holdings.put(id, holding);
         }
-        if (seat.getPlayer().getType() == PlayerType.BOT) {
+        if (player.getType() == PlayerType.BOT) {
             bots.add(id);
         }
     }
@@ -37,8 +39,10 @@ final class ReviewCards {
         for (PlayerState seat : live) {
             table(seat.getPlayer().getId());
         }
-        if (board.size() < finalBoardSize) {
-            runout = Map.of("from", board.size(), "shown", shown());
+        int cardsDealt = board.size();
+        if (cardsDealt < finalBoardSize) {
+            Map<String, List<Card>> exposed = shown();
+            runout = Map.of("from", cardsDealt, "shown", exposed);
         }
     }
 
@@ -138,8 +142,10 @@ final class ReviewCards {
 
     private Optional<String> category(String id) {
         List<Card> cards = holding(id);
-        return cards.size() >= PokerHandEvaluator.HAND_SIZE
-                ? Optional.of(evaluator.category(cards)) : Optional.empty();
+        if (cards.size() < PokerHandEvaluator.HAND_SIZE) {
+            return Optional.empty();
+        }
+        return Optional.of(evaluator.category(cards));
     }
 
     void recordWinners(Map<String, Long> payouts) {
@@ -163,8 +169,14 @@ final class ReviewCards {
 
     Map<String, String> categories() {
         Map<String, String> categories = new LinkedHashMap<>();
-        shown().keySet().stream().filter(id -> holdings.get(id).winner).forEach(id ->
-                category(id).ifPresent(name -> categories.put(id, name)));
+        Set<String> exposed = shown().keySet();
+        for (String id : exposed) {
+            Holding hand = holdings.get(id);
+            if (hand.winner) {
+                Optional<String> category = category(id);
+                category.ifPresent(name -> categories.put(id, name));
+            }
+        }
         return Map.copyOf(categories);
     }
 
