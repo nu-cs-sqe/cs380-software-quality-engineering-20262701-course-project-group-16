@@ -140,7 +140,9 @@ class BettingEngineFoldCheckTest {
         GameState before = beforeBlindDecision(2);
         List<Object> original = snapshot(before);
 
-        assertThrows(IllegalArgumentException.class, () -> act(before, 2, ActionType.CALL));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> act(before, 2, ActionType.CALL));
+        assertEquals("Nothing is owed; check instead.", error.getMessage());
 
         assertEquals(original, snapshot(before));
     }

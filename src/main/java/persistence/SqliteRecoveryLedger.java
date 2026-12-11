@@ -38,18 +38,18 @@ final class SqliteRecoveryLedger {
 
     boolean wasClaimed(String profileId, String challengeId)
             throws SQLException, IOException {
+        boolean claimed;
         try (PreparedStatement query = connection.prepareStatement(FIND_CLAIM_OWNER)) {
             query.setString(1, challengeId);
             try (ResultSet row = query.executeQuery()) {
-                if (!row.next()) {
-                    return false;
-                }
-                if (!profileId.equals(SqliteProfileRepository.requiredText(row, "profile_id"))) {
+                claimed = row.next();
+                if (claimed && !profileId.equals(
+                        SqliteProfileRepository.requiredText(row, "profile_id"))) {
                     throw new IOException("The challenge was claimed by another account.");
                 }
-                return true;
             }
         }
+        return claimed;
     }
 
     long countClaims(String profileId, LocalDate date)

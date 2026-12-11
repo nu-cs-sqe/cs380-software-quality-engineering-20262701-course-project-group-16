@@ -25,6 +25,43 @@ cases. Checkstyle and SpotBugs reported zero findings. The desktop build, 37 Nod
 tests, 13 Electron window scenarios and the Java 11 engine restart smoke test
 passed. This run did not include PIT.
 
+### December 10 · PR #44 coverage follow-up
+
+On the feature branch based on `961259d`, the full suite passed all 1,721 Java
+test invocations with zero failures or skips. The unit run passed 817 and the
+integration run passed 904. All 13 Electron window scenarios passed, including
+shared-device showdown. The Node suite, React production build and Java 11
+installed-engine registration/restart smoke check also passed.
+
+| JaCoCo measure | Before | After |
+| --- | ---: | ---: |
+| Lines | 5,077 / 5,095 | 5,079 / 5,079 |
+| Branches | 2,161 / 2,178 | 2,146 / 2,146 |
+| Cyclomatic complexity | 2,633 / 2,655 | 2,642 / 2,642 |
+
+The full Gradle build and PIT run passed in 40 minutes 57 seconds. PIT killed
+3,050 of 3,052 mutations (99.93% strictly killed). Two survived, zero timed
+out and zero lacked coverage. Those outcomes keep both survivors in the
+denominator. The [contract review](../quality.md#mutation-contract-limits)
+explains the constant card hash and the discarded SQLite transaction return.
+Checkstyle and SpotBugs recorded zero findings. The unit and integration
+test inventories matched the full suite with zero overlaps or omissions.
+
+The desktop diagnostics killed 98 of 98 mutations in the account, request bridge,
+recovery and lobby classes, and 256 of 256 mutations in the table and snapshot
+classes. These diagnostic selections support the desktop changes.
+
+Both JaCoCo reports use the same measured-class configuration. The denominators changed
+when the ledger methods switched to single return paths, the history projection
+used the existing minimum dealt-seat invariant, and the wager projection dropped
+a redundant duplicate check. The betting, showdown and desktop changes also
+simplified turn selection, payment transitions and card projection. The short-blind tests exercise values on both
+sides of the 20-chip blind. The desktop tests distinguish a rejected payment
+submission, a blocked payment and a callback arriving after shutdown. They
+also verify that wrong quiz answers leave the balance unchanged and the same
+challenge available. [Boundary cases](../bva/component-boundaries.md) ·
+[Test provenance](../tdd/README.md#december-10-coverage-follow-up)
+
 ### December 10 rubric verification after PR #43
 
 Reviewed all 52 application source files. Moving table funding into `FundedTable`
@@ -62,7 +99,7 @@ the measurement list. Remaining missed complexity counts were DesktopTable
 (10), DesktopBridge (4), GameState and SqliteRecoveryLedger (2 each), and
 DesktopSnapshot, DesktopAccounts, HandHistory and SqliteChipLedger (1 each).
 The full XML reports identify the affected methods and source lines. The
-100% complexity target remains open.
+100% complexity target was still open at this checkpoint.
 
 The full Gradle build and PIT run succeeded in 47 minutes. PIT generated
 3,083 mutants with its DEFAULTS operators. The XML reports 2,971 killed by

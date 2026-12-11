@@ -109,6 +109,8 @@ Tests: [BettingHistoryTest](../../src/test/java/domain/model/BettingHistoryTest.
 | GS-W7-03 | Paid uncontested hand ended on turn, four board cards | Accept preserved board | paidTurnUncontestedSnapshotRetainsFourCommunityCards |
 | GS-W7-04 | Turn history with a flop continuation bet and exactly enough committed chips | Accept history | laterStreetCanRetainContinuationBetWithExactlyEnoughCommittedChips |
 | GS-W7-05 | Short nominal blind; postflop, active blind or recorded aggression | Reject those exceptions; allow short all-in blind preflop with no recorded aggression | nominalShortBlindCannotSurvivePostflopOrRecordedAggression |
+| GS-SB-01 | Big blind all-in for 15 with nominal blind 20 and no raise. Declared target is 19 or 21 | Reject both targets | shortAllInBigBlindRequiresTheExactNominalTarget |
+| GS-SB-02 | Big blind all-in for 15, another player has committed 21, declared target is 20 | Reject target below the highest commitment | nominalBlindCannotReplaceAHigherCommittedWager |
 | GS-W7-06 | Synthetic completion snapshot with a raise count equal to total chips minus the big blind | Accept the inclusive numeric safety bound. Counts above it are rejected in BettingHistoryTest. | completedSnapshotAcceptsTheInclusiveRaiseCountSafetyBound |
 
 ## Explicit internal absence (Week 7 instructor follow-up)

@@ -40,9 +40,6 @@ final class HandHistory {
                 .filter(PlayerState::isDealtSeat)
                 .sorted(Comparator.comparingInt(seat -> distanceFromDealer(seat, dealer)))
                 .collect(Collectors.toList());
-        if (occupied.size() < HEADS_UP) {
-            return Map.of();
-        }
         List<String> labels = POSITIONS_BY_PLAYER_COUNT.get(occupied.size() - HEADS_UP);
         Map<String, String> positions = new LinkedHashMap<>();
         for (int index = 0; index < occupied.size(); index++) {

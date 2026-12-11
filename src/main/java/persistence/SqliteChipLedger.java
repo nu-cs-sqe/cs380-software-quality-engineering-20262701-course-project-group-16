@@ -45,17 +45,18 @@ final class SqliteChipLedger {
     boolean recordHand(HandCompletion hand, Instant timestamp)
             throws SQLException, IOException {
         String receipt = HandReceipt.encode(hand);
+        boolean recorded;
         try (PreparedStatement insert = connection.prepareStatement(RECORD_HAND)) {
             insert.setString(1, hand.getHandId());
             insert.setString(2, hand.getSessionId());
             insert.setString(3, timestamp.toString());
             insert.setString(4, receipt);
-            if (insert.executeUpdate() == 1) {
-                return true;
-            }
+            recorded = insert.executeUpdate() == 1;
         }
-        requireIdenticalRetry(hand.getHandId(), receipt);
-        return false;
+        if (!recorded) {
+            requireIdenticalRetry(hand.getHandId(), receipt);
+        }
+        return recorded;
     }
 
     private void requireIdenticalRetry(String handId, String receipt)

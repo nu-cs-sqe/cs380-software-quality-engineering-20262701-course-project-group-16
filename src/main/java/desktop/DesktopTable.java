@@ -53,14 +53,11 @@ final class DesktopTable {
         reviewRules = ReviewedHand.Rule.forTable(request.flag("immediateFold"),
                 request.flag("showBots"), !request.flag("manualShowdown"));
         seatAccounts(request);
-        pastHands.clear();
         open = true;
         handNumber = 0;
         beginHand();
         revision++;
-        invalidateSnapshot();
         bots.resume();
-        settleIfEligible();
         return state();
     }
 
@@ -68,7 +65,6 @@ final class DesktopTable {
         DesktopLobby roster = DesktopLobby.forStart(request, accounts);
         session.startSeatedTable(profiles, roster.humans(), store, roster.buyIns());
         shared = roster.humans().size() > 1;
-        owner = shared ? Optional.empty() : roster.buyIns().keySet().stream().findFirst();
     }
 
     Map<String, Object> lobby(DesktopRequest request) throws IOException {
@@ -79,9 +75,7 @@ final class DesktopTable {
     }
 
     private void beginHand() {
-        if (shared) {
-            owner = Optional.empty();
-        }
+        owner = shared ? Optional.empty() : session.getProfileIds().values().stream().findFirst();
         review = Optional.of(session.beginReview(reviewRules));
         handNumber++;
         reportedActions = 0;
@@ -296,9 +290,6 @@ final class DesktopTable {
     }
 
     private Optional<String> expectedHuman() {
-        if (!shared) {
-            return Optional.empty();
-        }
         Map<String, String> bindings = session.getProfileIds();
         Optional<String> showing = review.flatMap(ReviewedHand::nextToShow);
         if (showing.isPresent()) {
@@ -335,8 +326,8 @@ final class DesktopTable {
         review = Optional.empty();
         owner = Optional.empty();
         open = false;
+        publicSnapshot = Optional.empty();
         bots.cancel();
-        invalidateSnapshot();
     }
 
     void stop() {
@@ -352,23 +343,25 @@ final class DesktopTable {
     }
 
     private void saveSettlement() {
-        payment = Payment.SAVING;
-        invalidateSnapshot();
+        updatePayment(Payment.SAVING);
         try {
             session.settleHand(storage, tableOwner, this::settlementFinished);
         } catch (RejectedExecutionException unavailable) {
             settlementFinished(false);
         } catch (IllegalArgumentException | IllegalStateException | ArithmeticException invalid) {
-            payment = Payment.BLOCKED;
-            invalidateSnapshot();
+            updatePayment(Payment.BLOCKED);
         }
     }
 
     private void settlementFinished(boolean saved) {
-        payment = saved ? Payment.IDLE : Payment.FAILED;
         if (saved) {
             revision++;
         }
+        updatePayment(saved ? Payment.IDLE : Payment.FAILED);
+    }
+
+    private void updatePayment(Payment next) {
+        payment = next;
         invalidateSnapshot();
     }
 
@@ -499,17 +492,11 @@ final class DesktopTable {
     }
 
     private Map<String, Object> reveal(DesktopRequest request) {
-        session.selectViewer(humanActor(request));
-        session.revealCards();
+        String player = humanActor(request);
+        List<Card> cards = review.orElseThrow().ownerCards(player);
         owner = Optional.of(request.text("accountId"));
-        try {
-            Map<String, Object> publicState = state();
-            List<Map<String, String>> cards = DesktopSnapshot.cards(view().getHoleCards());
-            return Map.of("game", publicState, "cards", cards,
-                    "validForMillis", accounts.idleLimitMillis());
-        } finally {
-            session.hideCards();
-        }
+        return Map.of("game", state(), "cards", DesktopSnapshot.cards(cards),
+                "validForMillis", accounts.idleLimitMillis());
     }
 
     private String authorizedActor(DesktopRequest request) {

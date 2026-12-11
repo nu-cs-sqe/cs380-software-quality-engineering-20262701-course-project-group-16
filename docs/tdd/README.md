@@ -45,6 +45,10 @@ The following Given/When/Then descriptions summarize existing executable asserti
 | A database commits a completed funded hand but the saver reports failure | The user retries settlement | Publication occurs once, the original hand receipt is reused and balances are not credited twice. | `pmC05DurableSaveFollowedByReportedFailureRetriesWithoutDoubleCounting` in [FundedLifecycleIntegrationTest](../../src/test/java/application/FundedLifecycleIntegrationTest.java) |
 | Six people share one device | They pass the device between turns, play through payment and restart the room | Each handoff preserves privacy and the paid result survives restart. | `six shared seats play a hand, hide private cards and keep the paid result after restart` in [Electron scenarios](../../desktop/e2e/room.test.mjs) |
 
+## December 10 coverage follow-up
+
+The [short-blind boundary cases](../../src/test/java/domain/model/BettingStateBoundaryTest.java) exercise the existing game-state contract. The [desktop bridge cases](../../src/test/java/desktop/DesktopBridgeIntegrationTest.java) cover empty input, authentication and retrying a quiz after incorrect answers. The [table lifecycle scenarios](../../src/test/java/desktop/DesktopTableLifecycleIntegrationTest.java) exercise JSON commands with a real session and temporary SQLite database. A controlled scheduler and settlement executor deliver a late response, reject a submission or report invalid state. These cases were added during coverage review after the behavior existed.
+
 ## Scope of the evidence
 
 The [BVA index](../bva/README.md) traces current boundary expectations to code. A present-day assertion, an integration tag, a green build or a mutation kill establishes neither its original authoring date nor an earlier failure. The later extracted classes, test isolation changes, SQLite resource checks and focused DecisionBudget bounds only have the earlier feature evidence where explicitly linked above. Separate class-by-class RED commits and prior stakeholder sign-off on these behavior scenarios are unverified.

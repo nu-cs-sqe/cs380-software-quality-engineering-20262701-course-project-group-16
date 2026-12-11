@@ -20,7 +20,7 @@ final class BettingDecision {
         long chipsAdded = chipsAdded(request);
         ResolvedActionType type = request.getType().resolvedType();
         long contributionAfter = actor.getRoundContribution() + chipsAdded;
-        boolean becameAllIn = chipsAdded > 0 && chipsAdded == actor.getPlayer().getChipStack();
+        boolean becameAllIn = chipsAdded == actor.getPlayer().getChipStack();
         BettingStreet street = state.getPhase().bettingStreet().orElseThrow();
         ResolvedAction action = new ResolvedAction(street, type, chipsAdded);
         StatsAction observation = new StatsAction(StatsAction.Outcome.ACCEPTED, action,
@@ -121,7 +121,7 @@ final class BettingDecision {
             return canOpen ? StatsContext.flopCBetOpportunity() : StatsContext.none();
         }
         long cBet = history.getFlopCBetAmount().orElse(0);
-        boolean facing = cBet > 0 && state.getCurrentBet() == cBet
+        boolean facing = state.getCurrentBet() == cBet
                 && actor.getRoundContribution() < state.getCurrentBet();
         return facing ? StatsContext.facingFlopCBet() : StatsContext.none();
     }

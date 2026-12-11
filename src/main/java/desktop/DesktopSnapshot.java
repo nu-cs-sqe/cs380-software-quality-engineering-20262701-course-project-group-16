@@ -77,7 +77,7 @@ final class DesktopSnapshot {
         fields.put("phase", view.getPhase());
         fields.put("pot", Long.toString(view.getPot()));
         fields.put("board", cards(view.getCommunityCards()));
-        fields.put("actor", session.getResult().isPresent() ? -1 : view.getCurrentActorSeat());
+        fields.put("actor", view.getCurrentActorSeat());
         fields.put("paid", session.getSettlement().isPresent());
         return fields;
     }
@@ -182,7 +182,6 @@ final class DesktopSnapshot {
         BigInteger potAfterCall = BigInteger.valueOf(Math.addExact(view.getPot(), call));
         BigInteger allIn = BigInteger.valueOf(limits.getMaximumTarget());
         List<Map<String, Object>> choices = new ArrayList<>();
-        long previous = 0;
         for (int index = 0; index < POT_PRESETS.size(); index++) {
             int quarters = index + HALF_POT_QUARTERS;
             BigInteger raise = potAfterCall.multiply(BigInteger.valueOf(quarters))
@@ -190,9 +189,8 @@ final class DesktopSnapshot {
             BigInteger suggested = BigInteger.valueOf(calledTarget).add(raise);
             if (suggested.compareTo(allIn) < 0) {
                 long target = suggested.longValueExact();
-                if (target != previous && limits.allows(target)) {
+                if (limits.allows(target)) {
                     choices.add(preset(POT_PRESETS.get(index), target));
-                    previous = target;
                 }
             }
         }

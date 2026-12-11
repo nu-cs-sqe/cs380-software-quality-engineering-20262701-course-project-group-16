@@ -10,6 +10,10 @@ import application.BotScheduler;
 import application.BotTurn;
 import application.HandCompletion;
 import application.ProfileService;
+import application.PasswordHasher;
+import application.RecoveryClaim;
+import application.RecoveryOutcome;
+import domain.model.PasswordHash;
 import application.TableAccountStore;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -32,6 +36,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -54,6 +59,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -79,7 +85,7 @@ class DesktopBridgeIntegrationTest {
                 payments::add, Runnable::run);
     }
 
-    private static ProfileService controllerProfiles(SqliteProfileRepository store) {
+    static ProfileService controllerProfiles(SqliteProfileRepository store) {
         Pbkdf2PasswordHasher hasher = new Pbkdf2PasswordHasher(new SecureRandom()::nextBytes,
                 DesktopBridgeIntegrationTest::deriveWithOneIteration);
         return new ProfileService(store, hasher, () -> UUID.randomUUID().toString());
@@ -115,14 +121,45 @@ class DesktopBridgeIntegrationTest {
         JsonObject identity = call("profiles").getAsJsonArray("data").get(0).getAsJsonObject();
         assertEquals(2, identity.size());
         assertEquals(name, identity.get("name").getAsString());
+        JsonObject oldChallenge = ok("recovery", "accountId", id);
         ok("logout", "accountId", id);
         reject("overview", "accountId", id);
-        reject("login", "accountId", id, "password", "wrong-password");
+        assertEquals("AUTH_REQUIRED", call("logout", "accountId", id).get("code").getAsString());
+        assertError("The account or password is incorrect.",
+                call("login", "accountId", id, "password", "wrong-password"));
         ok("login", "accountId", id, "password", "poker123");
+        assertError("Choose the current challenge.", call("claim", "accountId", id,
+                "challengeId", oldChallenge.get("challengeId"),
+                "answers", correctAnswers(oldChallenge)));
         connectWithProductionCredentials();
         reject("overview", "accountId", id);
         JsonObject signedIn = ok("login", "accountId", id, "password", "poker123");
         assertEquals(name, signedIn.get("name").getAsString());
+    }
+
+    @Test
+    void credentialBuffersAreClearedAfterRegistrationAndRejectedLogin() {
+        AtomicReference<char[]> observed = new AtomicReference<>();
+        ObservedPasswordHasher observer = new ObservedPasswordHasher(observed::set);
+        SqliteProfileRepository store = new SqliteProfileRepository(directory);
+        ProfileService profiles = new ProfileService(store, observer, () -> "buffer-test");
+        bridge = new DesktopBridge(store, profiles, Instant::now, botJobs, payments::add,
+                Runnable::run);
+        String id = register("Buffer test").get("accountId").getAsString();
+        assertArrayEquals(new char["poker123".length()], observed.get());
+        assertError("The account or password is incorrect.",
+                call("login", "accountId", id, "password", "other-secret"));
+        assertArrayEquals(new char["other-secret".length()], observed.get());
+    }
+
+    @Test
+    void unexpectedSessionClockFailureReturnsOnlyThePublicError() {
+        bridge = controllerBridge(() -> {
+            throw new java.time.DateTimeException("internal clock detail");
+        });
+        assertError("Could not complete the desktop operation.",
+                call("register", "name", "Clock test", "password", "poker123"));
+        assertEquals(1, call("profiles").getAsJsonArray("data").size());
     }
 
     @Test
@@ -159,6 +196,8 @@ class DesktopBridgeIntegrationTest {
         String second = register("Second").get("accountId").getAsString();
         Map<String, Object> seatFive = Map.of("accountId", first, "buyIn", "400", "seat", 5);
         for (int invalid : List.of(-1, 5, 6)) {
+            assertError("Choose a different available seat.", call("lobby", "seats", List.of(
+                    seatFive, Map.of("accountId", second, "buyIn", "600", "seat", invalid))));
             reject("start", "seats", List.of(seatFive,
                     Map.of("accountId", second, "buyIn", "600", "seat", invalid)));
         }
@@ -218,6 +257,7 @@ class DesktopBridgeIntegrationTest {
 
     @Test
     void malformedInputReturnsOneSanitizedResponseAndKeepsProcessing() {
+        assertError("A request is required.", parse(bridge.respond("   ")));
         for (String invalid : List.of("[]", "{", "{} garbage", "{\"op\":null}")) {
             JsonObject reply = parse(bridge.respond(invalid));
             assertFalse(reply.get("ok").getAsBoolean());
@@ -820,8 +860,10 @@ class DesktopBridgeIntegrationTest {
         assertNotEquals(game.get("showActor"), advanced.get("showActor"));
     }
 
-    @Test
-    void seatedRecoveryWaitsForPaymentThenRefreshesTheUncommittedBalance() throws SQLException {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void seatedRecoveryWaitsForPaymentThenRefreshesTheUncommittedBalance(boolean storedReceipt)
+            throws SQLException, IOException {
         List<Map<String, String>> seats = new ArrayList<>();
         for (int seat = 0; seat < 6; seat++) {
             String id = register("Minimum " + seat).get("accountId").getAsString();
@@ -833,6 +875,7 @@ class DesktopBridgeIntegrationTest {
                 .map(JsonElement::getAsJsonObject)
                 .filter(seat -> seat.get("role").getAsString().equals("SB"))
                 .findFirst().orElseThrow().get("accountId").getAsString();
+        assertEquals("400", ok("overview", "accountId", id).get("openingBuyIn").getAsString());
         JsonObject quiz = ok("recovery", "accountId", id);
         Object[] claim = {"accountId", id, "challengeId", quiz.get("challengeId"),
                 "answers", correctAnswers(quiz)};
@@ -847,8 +890,19 @@ class DesktopBridgeIntegrationTest {
         assertEquals("390", before.get("balance").getAsString());
         assertEquals("0", before.get("available").getAsString());
 
+        JsonObject wrong = ok("claim", "accountId", id, "challengeId", quiz.get("challengeId"),
+                "answers", wrongAnswers(correctAnswers(quiz)));
+        assertEquals("WRONG_ANSWERS", wrong.get("outcome").getAsString());
+        assertEquals(paid, ok("state"));
+        if (storedReceipt) {
+            SqliteProfileRepository ledger = new SqliteProfileRepository(directory);
+            RecoveryClaim saved = new RecoveryClaim(id, quiz.get("challengeId").getAsString(),
+                    ZonedDateTime.now());
+            assertEquals(RecoveryOutcome.AWARDED, ledger.grantRecovery(saved));
+        }
         JsonObject award = ok("claim", claim);
-        assertEquals("AWARDED", award.get("outcome").getAsString());
+        String expected = storedReceipt ? "ALREADY_AWARDED" : "AWARDED";
+        assertEquals(expected, award.get("outcome").getAsString());
         assertEquals("590", award.getAsJsonObject("account").get("balance").getAsString());
         JsonObject refreshed = ok("state");
         JsonObject after = refreshed.getAsJsonObject("funds").getAsJsonObject(id);
@@ -880,6 +934,13 @@ class DesktopBridgeIntegrationTest {
         reject("claim", "accountId", otherId, "challengeId", challenge, "answers", answers);
         reject("claim", "accountId", id, "challengeId", "wrong", "answers", answers);
         reject("claim", "accountId", id, "challengeId", challenge, "answers", List.of(0));
+        assertError("The amount is outside the supported range.", call("claim", "accountId", id,
+                "challengeId", challenge, "answers", List.of(2147483648L)));
+        List<Integer> wrong = wrongAnswers(answers);
+        JsonObject retry = ok("claim", "accountId", id, "challengeId", challenge, "answers", wrong);
+        assertEquals("WRONG_ANSWERS", retry.get("outcome").getAsString());
+        assertEquals("0", retry.getAsJsonObject("account").get("balance").getAsString());
+        assertEquals(quiz, ok("recovery", "accountId", id));
         JsonObject claim = ok("claim", "accountId", id,
                 "challengeId", challenge, "answers", answers);
         assertEquals("AWARDED", claim.get("outcome").getAsString());
@@ -889,6 +950,12 @@ class DesktopBridgeIntegrationTest {
                 .getAsJsonObject().get("type").getAsString());
         reject("claim", "accountId", id, "challengeId", challenge, "answers", answers);
         verifyClaimAfterReadFailure(id);
+    }
+
+    private static List<Integer> wrongAnswers(List<Integer> correct) {
+        List<Integer> wrong = new ArrayList<>();
+        correct.forEach(answer -> wrong.add((answer + 1) % 3));
+        return wrong;
     }
 
     private static List<Integer> correctAnswers(JsonObject quiz) {
@@ -991,7 +1058,16 @@ class DesktopBridgeIntegrationTest {
             String id = seat.getAsJsonObject().get("accountId").getAsString();
             JsonObject overview = ok("overview", "accountId", id);
             assertEquals(1, overview.getAsJsonArray("history").size());
-            assertEquals(1, overview.getAsJsonObject("metrics").get("handsPlayed").getAsInt());
+            JsonObject receipt = overview.getAsJsonArray("history").get(0).getAsJsonObject();
+            assertEquals(paid.get("handId"), receipt.get("handId"));
+            assertFalse(receipt.get("sessionId").getAsString().isBlank());
+            assertEquals(paid.getAsJsonObject("funds").getAsJsonObject(id).get("net"),
+                    receipt.get("sessionNet"));
+            JsonObject metrics = overview.getAsJsonObject("metrics");
+            assertEquals(1, metrics.get("handsPlayed").getAsInt());
+            JsonObject rates = metrics.getAsJsonObject("rates");
+            assertEquals(0.0, rates.get("vpip").getAsDouble());
+            assertEquals(0.0, rates.get("pfr").getAsDouble());
         }
     }
 
@@ -1255,8 +1331,12 @@ class DesktopBridgeIntegrationTest {
         assertEquals(first, game.get("showActor").getAsString());
         assertFalse(game.get("result").isJsonObject());
         rejectTurn(game, "retrySettlement");
+        JsonObject firstSeat = game.getAsJsonArray("players").get(0).getAsJsonObject();
+        assertTurnError(game, "Only the current human may take this turn.", "reveal",
+                "accountId", firstSeat.get("accountId"));
         int mucked = 0;
-        while (game.has("showActor")) {
+        int seatsAtShowdown = game.getAsJsonArray("players").size();
+        while (game.has("showActor") && mucked < seatsAtShowdown) {
             String player = game.get("showActor").getAsString();
             JsonArray seats = game.getAsJsonArray("players");
             String account = seats.asList().stream().map(value -> value.getAsJsonObject())
@@ -1266,6 +1346,7 @@ class DesktopBridgeIntegrationTest {
             game = turn(game, "disclose", "accountId", account, "choice", "MUCK");
             mucked++;
         }
+        assertFalse(game.has("showActor"), "A full round must resolve every claim");
         assertEquals(5, mucked);
         assertTrue(game.getAsJsonObject("shown").isEmpty());
         assertTrue(game.getAsJsonObject("result").get("uncontested").getAsBoolean());
@@ -1370,6 +1451,28 @@ class DesktopBridgeIntegrationTest {
             new DesktopMain(desktop, owner).serve(reader, writer);
         } finally {
             owner.shutdownNow();
+        }
+    }
+
+    private static final class ObservedPasswordHasher implements PasswordHasher {
+        private final Pbkdf2PasswordHasher delegate = new Pbkdf2PasswordHasher(
+                new SecureRandom()::nextBytes, DesktopBridgeIntegrationTest::deriveWithOneIteration);
+        private final Consumer<char[]> onVerification;
+
+        ObservedPasswordHasher(Consumer<char[]> onVerification) {
+            this.onVerification = onVerification;
+        }
+
+        @Override
+        public PasswordHash hash(char[] password) throws GeneralSecurityException {
+            return delegate.hash(password);
+        }
+
+        @Override
+        public boolean matches(char[] password, PasswordHash stored)
+                throws GeneralSecurityException {
+            onVerification.accept(password);
+            return delegate.matches(password, stored);
         }
     }
 

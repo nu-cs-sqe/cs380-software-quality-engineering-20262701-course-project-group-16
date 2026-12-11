@@ -52,7 +52,10 @@ final class ShowdownClaims {
     }
 
     void muckNext() {
-        String id = pending.removeFirst();
+        forfeit(pending.removeFirst());
+    }
+
+    private void forfeit(String id) {
         forfeited.add(id);
         cards.muck(id);
     }
@@ -68,15 +71,15 @@ final class ShowdownClaims {
             if (!cards.isBot(id)) {
                 return;
             }
-            resolveBotClaim(id);
+            resolveBotClaim(pending.removeFirst());
         }
     }
 
     private void resolveBotClaim(String id) {
         if (rules.contains(Rule.SHOW_BOTS) || cards.canBeatTabled(id)) {
-            tableNext();
+            cards.table(id);
         } else {
-            muckNext();
+            forfeit(id);
         }
     }
 

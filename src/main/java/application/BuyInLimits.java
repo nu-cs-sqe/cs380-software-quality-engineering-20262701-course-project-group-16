@@ -47,10 +47,12 @@ public final class BuyInLimits {
     private static long openingTotal(Map<String, Long> choices) {
         long total = DEFAULT * (GameConfig.SEAT_COUNT - choices.size());
         for (long amount : choices.values()) {
-            if (amount > Long.MAX_VALUE - total) {
-                throw new IllegalArgumentException("Funded table total exceeds the chip range.");
+            try {
+                total = Math.addExact(total, amount);
+            } catch (ArithmeticException overflow) {
+                throw new IllegalArgumentException("Funded table total exceeds the chip range.",
+                        overflow);
             }
-            total += amount;
         }
         return total;
     }

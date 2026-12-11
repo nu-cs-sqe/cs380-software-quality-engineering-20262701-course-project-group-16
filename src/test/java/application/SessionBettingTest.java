@@ -342,6 +342,32 @@ class SessionBettingTest {
         return data;
     }
 
+    @Test
+    void aFreshTableStartsWithTheFirstHumanViewerDuringABotTurn() {
+        SetupSession session = started(new GameConfig(), 2);
+        SetupView first = session.getView().orElseThrow();
+        session.selectViewer(first.getPlayers().get(1).getId());
+        session.revealCards();
+        assertEquals(2, session.getView().orElseThrow().getHoleCards().size());
+
+        FundedTableFixture.open(session, 2);
+        SetupView reopened = session.getView().orElseThrow();
+        assertEquals(3, reopened.getCurrentActorSeat());
+        assertEquals(0, reopened.getViewerSeat());
+        assertTrue(reopened.getHoleCards().isEmpty());
+    }
+
+    @Test
+    void startingAPrivateHandoffConcealsPreviouslyRevealedCards() {
+        GameState hand = FundedTableFixture.sixSeatOpening(GamePhase.PREFLOP);
+        PrivateCardHandoff handoff = new PrivateCardHandoff(id -> false);
+        handoff.reveal(hand);
+        assertEquals(2, handoff.view(hand).getHoleCards().size());
+
+        handoff.beginHand();
+        assertTrue(handoff.view(hand).getHoleCards().isEmpty());
+    }
+
     private static SetupSession started(GameConfig config, int humans) {
         if (config.getStartingChips() < BuyInLimits.MINIMUM) {
             GameState hand = dealtHand(initializer(config), FundedTableFixture.firstSeats(humans));

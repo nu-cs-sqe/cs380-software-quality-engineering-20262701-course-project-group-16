@@ -38,6 +38,20 @@ against the prepared engine and renderer to exercise real desktop windows.
 | Shared-seat privacy, replay and both display languages | [Hand review](../src/test/java/application/ReviewedHandTest.java), [replay](../desktop/test/hand-history.test.mjs), [desktop walkthroughs](../desktop/e2e/room.test.mjs) |
 | Match and lifetime statistics | [Metric definitions](requirements/player-statistics.md), [completed-hand statistics](../src/test/java/application/CompletedStatisticsIntegrationTest.java), [storage and rollups](../src/test/java/persistence/LifetimeStorageTest.java) |
 
+## Mutation contract limits
+
+Two mutations have no required difference in application behavior. They remain in
+the raw PIT denominator.
+
+- Returning zero from `Card.hashCode()` changes hash distribution. Equal cards
+  still have equal hashes, and hash-based collections still distinguish unequal
+  cards using `equals`. The card API has no collision-rate requirement.
+  [Card equality and set tests](../src/test/java/domain/model/CardTest.java)
+- Replacing the `Boolean.TRUE` sentinel in the SQLite write-transaction adapter
+  with `Boolean.FALSE` leaves commit, rollback and exception propagation intact.
+  The void adapter discards the result of the generic transaction method.
+  [SQLite transaction adapter](../src/main/java/persistence/SqliteProfileRepository.java)
+
 ## Test scope
 
 Run `bash ./gradlew unitTest` for single-class or single-behavior Java tests and

@@ -6,6 +6,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BettingStateBoundaryTest {
@@ -72,6 +73,26 @@ class BettingStateBoundaryTest {
                 PostflopFixtures.build(preflop, new BettingHistory("p0", 0)));
         FoundationFixtures.Fixture activeBlind = shortBlind(GamePhase.PREFLOP, PlayerStatus.ACTIVE);
         assertThrows(IllegalArgumentException.class, activeBlind::build);
+    }
+
+    @Tag("unit")
+    @ParameterizedTest
+    @ValueSource(ints = {19, 21})
+    void shortAllInBigBlindRequiresTheExactNominalTarget(int target) {
+        FoundationFixtures.Fixture preflop = shortBlind(GamePhase.PREFLOP, PlayerStatus.ALL_IN);
+        Set<String> active = preflop.betting.getPlayersToAct();
+        preflop.betting = new BettingProgress(target, 20, active, active);
+
+        assertThrows(IllegalArgumentException.class, preflop::build);
+    }
+
+    @Tag("unit")
+    @Test
+    void nominalBlindCannotReplaceAHigherCommittedWager() {
+        FoundationFixtures.Fixture preflop = shortBlind(GamePhase.PREFLOP, PlayerStatus.ALL_IN);
+        preflop.player(1, 979, PlayerStatus.ACTIVE, 21, 21);
+
+        assertThrows(IllegalArgumentException.class, preflop::build);
     }
 
     private static FoundationFixtures.Fixture shortBlind(GamePhase phase, PlayerStatus status) {

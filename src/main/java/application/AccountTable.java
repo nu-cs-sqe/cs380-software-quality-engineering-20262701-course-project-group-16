@@ -103,8 +103,9 @@ final class AccountTable {
     }
 
     private Player playerForAccount(GameState hand, String account) {
-        return hand.getPlayers().stream().filter(player -> profileIds().containsKey(player.getId()))
-                .filter(player -> account.equals(accountOf(player))).findFirst()
+        Set<Map.Entry<String, String>> seated = profileIds().entrySet();
+        return hand.getPlayers().stream()
+                .filter(player -> seated.contains(Map.entry(player.getId(), account))).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unknown account."));
     }
 

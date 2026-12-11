@@ -1,5 +1,6 @@
 package domain.model;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,13 +40,10 @@ final class BettingRound {
 
     private Optional<String> nextPendingActor(List<PlayerState> players, Set<String> pending,
             int seat) {
-        for (int distance = 1; distance <= players.size(); distance++) {
-            PlayerState candidate = players.get((seat + distance) % players.size());
-            if (pending.contains(candidate.getPlayerId())) {
-                return Optional.of(candidate.getPlayerId());
-            }
-        }
-        return Optional.empty();
+        return players.stream().filter(player -> pending.contains(player.getPlayerId()))
+                .min(Comparator.comparingInt(player ->
+                        SeatOrder.clockwiseOffsetAfter(seat, player.getPlayer().getSeat())))
+                .map(PlayerState::getPlayerId);
     }
 
     private BettingProgress nextProgress(List<PlayerState> players) {

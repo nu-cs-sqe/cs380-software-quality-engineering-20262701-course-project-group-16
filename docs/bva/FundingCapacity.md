@@ -16,3 +16,8 @@ claimed by these unit/real-game integration cases.
 Refresh validates the new balances with the same capacity budget before publishing
 its snapshot. The maximum for a second human is checked against their own
 stack and balance rather than the first seat's values.
+
+
+With two funded accounts, the other account's winnings limit can leave one
+chip of room, exactly zero or a shortfall of one. The maximum deposit is one,
+zero and zero respectively. [FundingCapacityTest](../../src/test/java/application/FundingCapacityTest.java)

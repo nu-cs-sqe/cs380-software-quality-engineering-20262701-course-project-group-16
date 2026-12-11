@@ -209,8 +209,9 @@ public final class GameState {
         long blindAmount = getConfig().getBigBlind();
         boolean beforeFlop = getPhase() == GamePhase.SETUP || getPhase() == GamePhase.PREFLOP;
         boolean unraised = history.getFinalPreflopAggressorId().isEmpty();
-        boolean shortBlind = bigBlind.getStatus() == PlayerStatus.ALL_IN && maximum < blindAmount;
-        return beforeFlop && unraised && shortBlind && getCurrentBet() == blindAmount;
+        long nominalTarget = Math.max(maximum, blindAmount);
+        return beforeFlop && unraised && bigBlind.getStatus() == PlayerStatus.ALL_IN
+                && getCurrentBet() == nominalTarget;
     }
 
     private void validateChipTotal() {

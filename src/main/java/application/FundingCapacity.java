@@ -36,10 +36,7 @@ final class FundingCapacity {
 
     private long additionWithinTableLimit(Player selected, long fundedTotal) {
         long tableCeiling = ceilingExcluding(Optional.of(selected.getId()));
-        if (fundedTotal > tableCeiling) {
-            return 0;
-        }
-        long remainingCapacity = tableCeiling - fundedTotal;
+        long remainingCapacity = Math.max(tableCeiling, fundedTotal) - fundedTotal;
         return Math.min(chipsOutsideTable(selected), remainingCapacity);
     }
 

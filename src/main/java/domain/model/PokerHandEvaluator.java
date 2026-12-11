@@ -46,7 +46,8 @@ public final class PokerHandEvaluator implements HandEvaluator {
         validateShown(cards);
         int highest = bestFive(cards);
         List<Card> best = new ArrayList<>(cards);
-        for (int index = best.size() - 1; index >= 0 && best.size() > HAND_SIZE; index--) {
+        // A highest-scoring five always remains after each successful removal.
+        for (int index = best.size() - 1; best.size() > HAND_SIZE; index--) {
             Card removed = best.remove(index);
             if (bestFive(best) != highest) {
                 best.add(index, removed);
