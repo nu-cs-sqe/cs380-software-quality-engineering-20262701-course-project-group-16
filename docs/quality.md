@@ -17,11 +17,11 @@ against the prepared engine and renderer to exercise real desktop windows.
 | Criterion | Evidence and remaining limits |
 | --- | --- |
 | Boundary value analysis | The [BVA index](bva/README.md) maps each top-level Java class and interface to exercised boundaries or to its implementation. [Component cases](bva/component-boundaries.md) also cover desktop behavior. Index coverage counts types, while each row identifies what its assertions actually exercise. |
-| All tests pass | The [latest weekly results](weekly-report/report.md) record the full Java suite, both tag selections, Node tests, Electron window scenarios and the installed-engine restart check. |
+| All tests pass | The [latest weekly results](weekly-reports.md#week-11) record the full Java suite, both tag selections, Node tests, Electron window scenarios and the installed-engine restart check. |
 | TDD and BDD | The [chronology](tdd/README.md) links historical RED and GREEN commits, observed local failures, and executable Given/When/Then scenarios. Earlier test-first ordering and stakeholder approval are only established where a dated record exists. |
 | Test quality | Unit cases isolate the decision being asserted. Database, engine, process and window collaborations have named integration boundaries. See [test scope](#test-scope) and the coverage and mutation counts in the weekly results. |
 | Required features | [Game rules](requirements/game-rules.md) and [player statistics](requirements/player-statistics.md) define acceptance. [Funded lifecycle](../src/test/java/application/FundedLifecycleIntegrationTest.java) checks settlement and continuation. [Desktop bridge tests](../src/test/java/desktop/DesktopBridgeIntegrationTest.java) and [window scenarios](../desktop/e2e/room.test.mjs) cover accounts, recovery, privacy, play and replay. |
-| Project board and progress | [Weeks 5–8](weekly-reports.md) and [Weeks 9–11](weekly-report/report.md) retain dates, work and evidence. The signed-in [team board](https://github.com/orgs/nu-cs-sqe/projects/128) showed seven Done items and two Todo items on December 10. [Week 8](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/28) and [Week 9](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/35) issues were still open on December 10. |
+| Project board and progress | The [weekly reports for Weeks 5–11](weekly-reports.md) retain dates, work and evidence. The signed-in [team board](https://github.com/orgs/nu-cs-sqe/projects/128) showed seven Done items and two Todo items on December 10. [Week 8](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/28) and [Week 9](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/35) issues closed later on December 10. |
 | CI and main protection | The [workflow](../.github/workflows/ci.yml) runs Java analysis, React and real Electron tests. On December 10 the GitHub branch API marked main protected. Its visible rules prevented deletion and non-fast-forward updates. The [setup issue](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/issues/5) records the team’s request for required PR approval and CI. Neither requirement appeared in the effective rules, and the account could not open branch administration. |
 | Team coding standard | [Project conventions](../AGENTS.md), [Checkstyle](../config/checkstyle) and [SpotBugs exceptions](../config/spotbugs/exclude.xml) document the checks that run in the build. |
 | Internationalization | [Locale design](design/localization.md), the [locale tests](../desktop/test/locales.test.mjs) and the bilingual window scenarios cover text, formatting and player-facing actions. The match statistics tests exercise thousands grouping and percentage-point labels in both languages. |
@@ -57,7 +57,7 @@ Use [the boundary tables](bva/README.md) to locate the input partition, expected
 result and test method. For example, wager validation covers both inclusive limits
 and their immediate neighbors above JavaScript's safe integer range. Recovery and
 privacy tests use state transitions such as a claim before/after its deadline or a
-reveal before/after losing focus. [The Week 6 TDD record](tdd/week6-session.md)
+reveal before/after losing focus. [The Week 6 TDD record](tdd/README.md#played-session-run-of-november-5)
 records contemporaneous failing and passing runs. Later regression or mutation
 tests retain their original provenance.
 
@@ -66,6 +66,6 @@ uploads Java reports. [SpotBugs filters](../config/spotbugs/exclude.xml) identif
 reviewed exceptions. The [instructor feedback](instructor-code-review.md) and
 [BVA index](bva/README.md) document code conventions and test boundaries.
 
-See the [weekly report](weekly-report/report.md) for the latest verified results.
+See the [weekly report](weekly-reports.md#week-11) for the latest verified results.
 The [archived verification record](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md) retains earlier TDD checkpoints,
 mutation survivors, coverage scopes and reviewed exceptions at their original revision.
