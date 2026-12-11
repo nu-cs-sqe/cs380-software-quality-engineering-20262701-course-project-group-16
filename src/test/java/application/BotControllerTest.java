@@ -12,6 +12,19 @@ import static org.junit.jupiter.api.Assertions.*;
 @Tag("unit")
 class BotControllerTest {
     @Test
+    void anAnswerDeliveredDuringSchedulerShutdownCannotCommitAnAction() {
+        Harness harness = new Harness();
+        harness.controller.continuePlay();
+        harness.scheduler.onClose = () -> harness.scheduler.succeed(0);
+
+        harness.controller.close();
+
+        assertEquals(0, harness.session.applied);
+        assertTrue(harness.jobsAtAcceptance.isEmpty());
+        assertEquals(1, harness.scheduler.jobs.size());
+    }
+
+    @Test
     void aPausedIdleTableIgnoresContinueUntilResumed() {
         Harness harness = new Harness();
         harness.controller.pause();
@@ -263,6 +276,7 @@ class BotControllerTest {
         final List<BotTurn> turns = new ArrayList<>();
         final List<Consumer<ActionRequest>> jobs = new ArrayList<>();
         final List<Consumer<BotFailure>> failures = new ArrayList<>();
+        Runnable onClose = () -> { };
         int closes;
         int cancels;
         boolean reject;
@@ -290,6 +304,7 @@ class BotControllerTest {
         }
         @Override public void close() {
             closes++;
+            onClose.run();
         }
     }
 }

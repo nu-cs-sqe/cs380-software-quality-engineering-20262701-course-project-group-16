@@ -69,6 +69,22 @@ class BotPolicyTest {
     }
 
     @Tag("unit")
+    @Test
+    void aFoldLeavesTheMixAtTheUpperEdgeOfThePaidCallBand() {
+        PolicyFixtures.Fixture table = PolicyFixtures.table();
+        table.closeRaiseRights(20);
+        double upperEdge = 0.4504;
+
+        Set<ActionType> justBelow = probabilities(table, Math.nextDown(upperEdge)).keySet();
+        Map<ActionType, Double> atEdge = probabilities(table, upperEdge);
+        Map<ActionType, Double> justAbove = probabilities(table, Math.nextUp(upperEdge));
+
+        assertEquals(Set.of(ActionType.CALL, ActionType.FOLD), justBelow);
+        assertEquals(Map.of(ActionType.CALL, 1.0), atEdge);
+        assertEquals(Map.of(ActionType.CALL, 1.0), justAbove);
+    }
+
+    @Tag("unit")
     @ParameterizedTest
     @EnumSource(BotPersonality.class)
     void bp04EveryPersonalityProducesLegalActionsAndRoundTargets(BotPersonality personality) {

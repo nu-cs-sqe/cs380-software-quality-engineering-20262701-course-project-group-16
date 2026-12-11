@@ -1,6 +1,7 @@
 package domain.model;
 
 import org.junit.jupiter.api.Tag;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -90,6 +91,34 @@ class BettingHistoryTest {
         assertEquals(count + 1, raised.getState().getBettingHistory().getPreflopRaiseCount());
         assertEquals("p3", raised.getState().getBettingHistory()
                 .getFinalPreflopAggressorId().orElseThrow());
+    }
+
+    @Tag("unit")
+    @Test
+    @DisplayName("BH-13: checking a matched wager is not a three-bet opportunity")
+    void matchedActorMayCheckASuppliedPreflopSnapshotWithOneRaise() {
+        FoundationFixtures.Fixture fixture = FoundationFixtures.opening();
+        fixture.player(3, 960, PlayerStatus.ACTIVE, 40, 40);
+        fixture.player(4, 960, PlayerStatus.ACTIVE, 40, 40);
+        fixture.actor = Optional.of("p4");
+        Set<String> pending = Set.of("p4", "p5", "p0", "p1", "p2");
+        fixture.betting = new BettingProgress(40, 20, pending, pending);
+        BettingHistory history = new BettingHistory("p3", 0, 1);
+        GameState snapshot = PostflopFixtures.build(fixture, history);
+        PlayerState actor = snapshot.currentActor().orElseThrow();
+        BettingDecision decision = new BettingDecision(snapshot, actor);
+
+        LegalActions options = decision.legalActions();
+        AcceptedAction checked = decision.accept(new ActionRequest("p4", ActionType.CHECK));
+
+        assertEquals(Set.of(ActionType.FOLD, ActionType.CHECK, ActionType.RAISE),
+                options.getActions());
+        assertEquals(ResolvedActionType.CHECK, checked.getType());
+        assertEquals(0, checked.getChipsAdded());
+        assertEquals(40, checked.getRoundContributionAfter());
+        StatsContext context = checked.getStatsContext();
+        assertEquals(PreflopRaiseType.NONE, context.getPreflopRaiseType());
+        assertFalse(context.hasThreeBetOpportunity());
     }
 
     private static BettingResult raiseToSixty(long seat4Target, long seat5Target) {
