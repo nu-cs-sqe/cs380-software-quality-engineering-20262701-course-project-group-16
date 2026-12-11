@@ -31,8 +31,8 @@ public final class ReviewedHand {
     private final HandHistory history;
     private final ShowdownChoices choices;
 
-    ReviewedHand(GameState opening, Set<Rule> rules) {
-        history = new HandHistory(opening);
+    ReviewedHand(GameState opening, Map<String, Long> openingStacks, Set<Rule> rules) {
+        history = new HandHistory(opening, openingStacks);
         cards = new ReviewCards(opening.getPlayerStates(), history);
         choices = new ShowdownChoices(cards, rules);
         advance(opening, opening.getPhase() == GamePhase.SHOWDOWN);
@@ -46,7 +46,7 @@ public final class ReviewedHand {
 
     void advance(GameState next, boolean terminal) {
         List<PlayerState> live = next.getPlayerStates().stream()
-                .filter(PlayerState::isParticipating).collect(Collectors.toList());
+                .filter(PlayerState::isParticipating).collect(Collectors.toUnmodifiableList());
         boolean revealAllIn = terminal && isContestedAllIn(live);
         if (revealAllIn) {
             cards.exposeForRunout(live, next.getCommunityCards().size());

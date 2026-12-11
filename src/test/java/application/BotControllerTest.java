@@ -76,9 +76,11 @@ class BotControllerTest {
         harness.scheduler.succeed(0);
         assertTrue(harness.controller.isThinking());
         assertEquals(2, harness.scheduler.jobs.size());
+        assertEquals(List.of(1), harness.jobsAtAcceptance);
         harness.scheduler.succeed(1);
         assertFalse(harness.controller.isThinking());
         assertEquals(2, harness.session.applied);
+        assertEquals(List.of(1, 2), harness.jobsAtAcceptance);
         assertTrue(harness.controller.getFailure().isEmpty());
         assertTrue(harness.changed > 0);
     }
@@ -90,6 +92,7 @@ class BotControllerTest {
         success.session.current = Optional.empty();
         success.scheduler.succeed(0);
         assertEquals(0, success.session.applied);
+        assertTrue(success.jobsAtAcceptance.isEmpty());
         assertFalse(success.controller.isThinking());
         assertEquals("idle", success.states.get(success.states.size() - 1));
         Harness failure = new Harness();
@@ -98,6 +101,7 @@ class BotControllerTest {
         failure.scheduler.fail(0, BotFailure.TIMED_OUT);
         assertTrue(failure.controller.getFailure().isEmpty());
         assertEquals(0, failure.session.applied);
+        assertTrue(failure.jobsAtAcceptance.isEmpty());
         assertFalse(failure.controller.isThinking());
         assertEquals("idle", failure.states.get(failure.states.size() - 1));
     }
@@ -131,6 +135,7 @@ class BotControllerTest {
         apply.scheduler.succeed(0);
         assertEquals(Optional.of(BotFailure.FAILED), apply.controller.getFailure());
         assertEquals(0, apply.session.applied);
+        assertTrue(apply.jobsAtAcceptance.isEmpty());
         assertFalse(apply.controller.isThinking());
         assertEquals("FAILED", apply.states.get(apply.states.size() - 1));
         assertEquals(1, apply.scheduler.jobs.size());
@@ -172,6 +177,7 @@ class BotControllerTest {
         assertFalse(harness.controller.isThinking());
         assertEquals(3, harness.scheduler.jobs.size());
         assertEquals(0, harness.session.applied);
+        assertTrue(harness.jobsAtAcceptance.isEmpty());
     }
 
     private static BotTurn turn() {
@@ -183,7 +189,13 @@ class BotControllerTest {
         final FakeScheduler scheduler = new FakeScheduler();
         int changed;
         final List<String> states = new ArrayList<>();
-        final BotController controller = new BotController(session, scheduler, this::observe);
+        final List<Integer> jobsAtAcceptance = new ArrayList<>();
+        final BotController controller = new BotController(session, scheduler, this::observe,
+                this::recordAcceptance);
+
+        private void recordAcceptance() {
+            jobsAtAcceptance.add(scheduler.jobs.size());
+        }
 
         private void observe() {
             changed++;

@@ -96,9 +96,15 @@ final class ReviewCards {
 
     boolean canBeatTabled(String id) {
         List<Card> candidate = holding(id);
-        return holdings.entrySet().stream()
-                .filter(entry -> entry.getValue().isTabled())
-                .allMatch(entry -> evaluator.compare(candidate, holding(entry.getKey())) >= 0);
+        for (Map.Entry<String, Holding> opponent : holdings.entrySet()) {
+            if (opponent.getValue().isTabled()) {
+                List<Card> tabled = holding(opponent.getKey());
+                if (evaluator.compare(candidate, tabled) < 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private List<Card> holding(String id) {
@@ -146,7 +152,12 @@ final class ReviewCards {
 
     Map<String, List<Card>> winningCards() {
         Map<String, List<Card>> best = new LinkedHashMap<>();
-        categories().keySet().forEach(id -> best.put(id, evaluator.winningCards(holding(id))));
+        Set<String> publicWinners = categories().keySet();
+        for (String id : publicWinners) {
+            List<Card> revealedHolding = holding(id);
+            List<Card> winningFive = evaluator.winningCards(revealedHolding);
+            best.put(id, winningFive);
+        }
         return Map.copyOf(best);
     }
 

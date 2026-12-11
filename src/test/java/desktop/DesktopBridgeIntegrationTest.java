@@ -45,6 +45,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import security.Pbkdf2PasswordHasher;
@@ -419,7 +420,7 @@ class DesktopBridgeIntegrationTest {
     private static Map<String, Object> continuation(SetupSession session,
             DesktopAccounts accounts) {
         DesktopSnapshot snapshot = new DesktopSnapshot(session, accounts);
-        return snapshot.render(1, 1, Map.of(), true);
+        return snapshot.render(1, 1, true);
     }
 
     @Test
@@ -518,6 +519,11 @@ class DesktopBridgeIntegrationTest {
     void settledLedgerPersistsTopUpsDoNotChangeHandAndNextHandGetsANewId() {
         JsonObject game = fullTable();
         String original = game.get("handId").getAsString();
+        JsonObject openingStacks = openingStacks(game);
+        assertEquals(6, openingStacks.size());
+        for (JsonElement stack : openingStacks.asMap().values()) {
+            assertEquals("400", stack.getAsString());
+        }
         rejectTurn(game, "end");
         rejectTurn(game, "next");
         for (int fold = 0; fold < 5; fold++) {
@@ -533,6 +539,7 @@ class DesktopBridgeIntegrationTest {
         assertEquals("20", winner.getAsJsonObject("payouts").get(winnerId).getAsString());
         assertEquals("10", winner.getAsJsonObject("refunds").get(winnerId).getAsString());
         assertEquals("400", winner.getAsJsonObject("before").get(winnerId).getAsString());
+        assertEquals(openingStacks, winner.getAsJsonObject("before"));
         long total = 0;
         for (JsonElement item : paid.getAsJsonArray("players")) {
             JsonObject seat = item.getAsJsonObject();
@@ -543,19 +550,42 @@ class DesktopBridgeIntegrationTest {
             assertEquals(1, details.getAsJsonObject("metrics").get("handsPlayed").getAsInt());
         }
         assertEquals(12000, total);
-        String id = paid.getAsJsonArray("players").get(0).getAsJsonObject()
-                .get("accountId").getAsString();
-        JsonObject funded = turn(paid, "topup", "accountId", id, "amount", "100");
+
+        List<JsonObject> seats = paid.getAsJsonArray("players").asList().stream()
+                .map(JsonElement::getAsJsonObject).collect(Collectors.toList());
+        JsonObject winnerSeat = seats.stream()
+                .filter(seat -> winnerId.equals(seat.get("playerId").getAsString()))
+                .findFirst().orElseThrow();
+        JsonObject fundedSeat = seats.stream()
+                .filter(seat -> !winnerId.equals(seat.get("playerId").getAsString()))
+                .findFirst().orElseThrow();
+        String fundedAccount = fundedSeat.get("accountId").getAsString();
+        String departedAccount = winnerSeat.get("accountId").getAsString();
+        int replacedSeat = winnerSeat.get("seat").getAsInt();
+        JsonObject funded = turn(paid, "topup", "accountId", fundedAccount, "amount", "100");
         assertEquals(winner, funded.getAsJsonObject("result"));
-        String departing = paid.getAsJsonArray("players").get(1).getAsJsonObject()
-                .get("accountId").getAsString();
-        JsonObject afterDeparture = turn(funded, "quit", "accountId", departing);
+        JsonObject afterDeparture = turn(funded, "quit", "accountId", departedAccount);
+        assertEquals(winner, afterDeparture.getAsJsonObject("result"));
+
         JsonObject next = turn(afterDeparture, "next");
         assertNotEquals(original, next.get("handId").getAsString());
-        assertEquals("BOT", next.getAsJsonArray("players").get(1).getAsJsonObject()
-                .get("type").getAsString());
+        JsonObject replacement = next.getAsJsonArray("players").get(replacedSeat).getAsJsonObject();
+        assertEquals("BOT", replacement.get("type").getAsString());
+        JsonObject history = turn(next, "history");
+        JsonObject archived = history.getAsJsonArray("hands").get(0).getAsJsonObject();
+        assertEquals(original, archived.get("handId").getAsString());
+        assertEquals(openingStacks, openingStacks(archived));
+        String fundedPlayer = fundedSeat.get("playerId").getAsString();
+        long paidStack = winner.getAsJsonObject("after").get(fundedPlayer).getAsLong();
+        long nextStack = openingStacks(next).get(fundedPlayer).getAsLong();
+        assertEquals(paidStack + 100L, nextStack);
         assertFalse(next.has("hole"));
         assertFalse(next.has("cards"));
+    }
+
+    private JsonObject openingStacks(JsonObject hand) {
+        JsonObject opening = hand.getAsJsonArray("events").get(0).getAsJsonObject();
+        return opening.getAsJsonObject("stacks");
     }
 
     @Test

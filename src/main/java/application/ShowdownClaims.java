@@ -25,12 +25,13 @@ final class ShowdownClaims {
 
     void startRiverDisclosure(GameState state, List<PlayerState> live) {
         int first = firstDisclosureSeat(state, live);
-        live.sort(Comparator.comparingInt(seat ->
+        List<PlayerState> ordered = new ArrayList<>(live);
+        ordered.sort(Comparator.comparingInt(seat ->
                 Math.floorMod(seat.getPlayer().getSeat() - first, GameConfig.SEAT_COUNT)));
         if (rules.contains(Rule.TABLE_LIVE_HANDS)) {
-            live.forEach(seat -> cards.table(seat.getPlayer().getId()));
+            ordered.forEach(seat -> cards.table(seat.getPlayer().getId()));
         } else {
-            live.forEach(seat -> pending.addLast(seat.getPlayer().getId()));
+            ordered.forEach(seat -> pending.addLast(seat.getPlayer().getId()));
         }
     }
 

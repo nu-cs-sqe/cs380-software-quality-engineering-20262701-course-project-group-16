@@ -2,21 +2,22 @@ package application;
 
 import domain.model.*;
 import java.util.*;
-import java.util.function.Consumer;
 
-/** State, accepted actions and disclosure for one deal in a table session. */
+/** State, opening stacks, accepted actions and disclosure for one deal in a table session. */
 final class SessionHand {
     private GameState state;
     private Optional<ShowdownResult> result;
-    private final Consumer<AcceptedAction> statistics;
+    private final HandStatistics statistics;
+    private final Map<String, Long> openingStacks;
     private final List<AcceptedAction> actions = new ArrayList<>();
     private Optional<ReviewedHand> review = Optional.empty();
 
-    SessionHand(GameState opening, Consumer<AcceptedAction> statistics,
+    SessionHand(GameState opening, HandStatistics statistics,
             Optional<ShowdownResult> result) {
         state = opening;
         this.statistics = statistics;
         this.result = result;
+        openingStacks = TableRoster.startingStacks(opening);
     }
 
     void accept(AcceptedAction action, GameState next, Optional<ShowdownResult> comparison) {
@@ -30,7 +31,7 @@ final class SessionHand {
         if (review.isPresent() || !actions.isEmpty()) {
             throw new IllegalStateException("Start the review with the deal.");
         }
-        ReviewedHand opened = new ReviewedHand(state, rules);
+        ReviewedHand opened = new ReviewedHand(state, openingStacks, rules);
         review = Optional.of(opened);
         return opened;
     }
@@ -46,12 +47,16 @@ final class SessionHand {
     HandPayment payment() {
         Set<String> withdrawn = review.map(ReviewedHand::withdrawnClaims).orElseGet(Set::of);
         Settlement paid = new PotSettlement().settle(state, withdrawn);
-        return new HandPayment(state, paid, actions());
+        return new HandPayment(this, paid);
     }
 
     void paid(Settlement paid) {
         state = paid.getState();
         review.ifPresent(hand -> hand.paid(paid));
+    }
+
+    MatchStatistics completedStatistics(Settlement paid) {
+        return statistics.complete(state, paid, actions);
     }
 
     GameState openState() {
@@ -62,6 +67,7 @@ final class SessionHand {
     }
 
     GameState state() { return state; }
+    Map<String, Long> openingStacks() { return openingStacks; }
     Optional<ShowdownResult> result() { return result; }
     List<AcceptedAction> actions() { return List.copyOf(actions); }
     Optional<ReviewedHand> review() { return review; }

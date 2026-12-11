@@ -286,7 +286,7 @@ class SessionStatisticsIntegrationTest {
         private boolean failRecord;
         private boolean failStart;
 
-        private Consumer<AcceptedAction> start(GameState state) {
+        private HandStatistics start(GameState state) {
             if (failStart) {
                 failStart = false;
                 throw new IllegalStateException("Collector initialization failure");
@@ -297,16 +297,16 @@ class SessionStatisticsIntegrationTest {
                 stats.beginHand(state.getHandId(), true);
                 hand.collectors.put(player.getId(), stats);
             }
-            HandStatistics adapter = new HandStatistics(state.getHandId(), hand.collectors);
-            hands.add(hand);
-            return action -> {
+            Consumer<AcceptedAction> observe = action -> {
                 if (failRecord) {
                     failRecord = false;
                     throw new IllegalStateException("Collector failure before recording");
                 }
-                adapter.accept(action);
                 hand.events.add(action);
             };
+            HandStatistics adapter = new HandStatistics(state.getHandId(), hand.collectors, observe);
+            hands.add(hand);
+            return adapter;
         }
 
         private RecordedHand current() {

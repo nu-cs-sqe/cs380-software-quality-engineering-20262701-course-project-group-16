@@ -80,8 +80,16 @@ final class PolicyFixtures {
         }
 
         private int boardSize() {
-            return phase == GamePhase.FLOP ? 3 : phase == GamePhase.TURN ? 4
-                    : phase == GamePhase.RIVER ? 5 : 0;
+            switch (phase) {
+                case FLOP:
+                    return 3;
+                case TURN:
+                    return 4;
+                case RIVER:
+                    return 5;
+                default:
+                    return 0;
+            }
         }
 
         void closeRaiseRights(long callCost) {
@@ -95,8 +103,10 @@ final class PolicyFixtures {
 
         PolicyRequest request(double equity, Map<String, OpponentBeliefs> beliefs) {
             GameState state = state();
-            return new PolicyRequest(state.viewFor("p" + hero), options,
-                    new CallValue(equity, state.getPot() + options.getCallCost(), 0), beliefs);
+            GameView actingView = state.viewFor("p" + hero);
+            long eligiblePot = state.getPot() + options.getCallCost();
+            CallValue call = new CallValue(equity, eligiblePot, 0);
+            return new PolicyRequest(actingView, options, call, beliefs);
         }
     }
 

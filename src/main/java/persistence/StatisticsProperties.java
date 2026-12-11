@@ -13,8 +13,9 @@ import java.util.Set;
 /** Encodes raw completed counters/history without serializing pending game state. */
 final class StatisticsProperties {
     CompletedStatistics read(Properties properties, String prefix) {
-        return new CompletedStatistics(readCounters(properties, prefix),
-                readCompletedIds(properties, prefix));
+        Map<Statistic, Long> counts = readCounters(properties, prefix);
+        Set<String> completedHandIds = readCompletedIds(properties, prefix);
+        return new CompletedStatistics(counts, completedHandIds);
     }
 
     private Map<Statistic, Long> readCounters(Properties properties, String prefix) {
@@ -22,7 +23,8 @@ final class StatisticsProperties {
         for (Statistic counter : Statistic.values()) {
             String encoded = FileProfileRepository.requiredProperty(properties,
                     prefix + ".stats." + counter);
-            counts.put(counter, Long.parseLong(encoded));
+            long count = Long.parseLong(encoded);
+            counts.put(counter, count);
         }
         return counts;
     }

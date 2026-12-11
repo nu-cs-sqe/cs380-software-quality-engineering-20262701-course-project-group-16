@@ -165,19 +165,17 @@ class StreetAdvancementIntegrationTest {
     private static GameState copyWith(GameState before, List<PlayerState> players,
             java.util.Optional<String> actor,
             BettingProgress progress) {
-        return new GameState(
-                new HandContext(before.getConfig(), before.getHandId(), before.getPositions()),
-                players,
-                new BoardState(before.getCommunityCards(), before.getRemainingDeck()),
-                new RoundState(before.getPhase(), actor, progress),
-                new BettingHistory());
+        HandContext hand = new HandContext(before.getConfig(), before.getHandId(),
+                before.getPositions());
+        BoardState board = new BoardState(before.getCommunityCards(), before.getRemainingDeck());
+        RoundState round = new RoundState(before.getPhase(), actor, progress);
+        return new GameState(hand, players, board, round, new BettingHistory());
     }
 
     private static PlayerState playerWith(PlayerState before, long stack, PlayerStatus status,
             long contribution) {
         Player player = before.getPlayer();
-        return new PlayerState(new Player(player.getId(), player.getSeat(), player.getType(),
-                stack),
-                status, before.getHoleCards(), contribution, contribution);
+        Player funded = new Player(player.getId(), player.getSeat(), player.getType(), stack);
+        return new PlayerState(funded, status, before.getHoleCards(), contribution, contribution);
     }
 }

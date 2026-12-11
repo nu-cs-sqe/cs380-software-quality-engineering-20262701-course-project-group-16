@@ -305,15 +305,20 @@ public final class SqliteProfileRepository
     }
 
     private StoredProfile readProfile(ResultSet row) throws SQLException, IOException {
-        PlayerProfile profile = new PlayerProfile(requiredText(row, "id"),
-                requiredText(row, "display_name"));
-        PasswordHash credential = new PasswordHash(requiredText(row, "salt"),
-                requiredText(row, "password_hash"));
+        String accountId = requiredText(row, "id");
+        String displayName = requiredText(row, "display_name");
+        PlayerProfile profile = new PlayerProfile(accountId, displayName);
+        String salt = requiredText(row, "salt");
+        String passwordHash = requiredText(row, "password_hash");
+        PasswordHash credential = new PasswordHash(salt, passwordHash);
+
         Properties completed = new Properties();
-        completed.load(new StringReader(requiredText(row, "completed_statistics")));
-        long balance = Long.parseLong(requiredText(row, "chip_balance"));
-        return new StoredProfile(profile, credential, statistics.read(completed, STATS_PREFIX),
-                balance);
+        String encodedStatistics = requiredText(row, "completed_statistics");
+        completed.load(new StringReader(encodedStatistics));
+        String encodedBalance = requiredText(row, "chip_balance");
+        long balance = Long.parseLong(encodedBalance);
+        CompletedStatistics completedStatistics = statistics.read(completed, STATS_PREFIX);
+        return new StoredProfile(profile, credential, completedStatistics, balance);
     }
 
     static String requiredText(ResultSet row, String column) throws SQLException {

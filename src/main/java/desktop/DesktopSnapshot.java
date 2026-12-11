@@ -26,17 +26,16 @@ final class DesktopSnapshot {
         bindings = session.getProfileIds();
     }
 
-    Map<String, Object> render(long revision, long handNumber, Map<String, String> before,
-            boolean hasSignedInSeat) {
+    Map<String, Object> render(long revision, long handNumber, boolean hasSignedInSeat) {
         Map<String, Object> game = handFields(revision, handNumber);
         game.put("players", view.getPlayers().stream().map(this::player)
                 .collect(Collectors.toList()));
+        game.put("capacity", view.getPlayers().size());
         game.put("legal", legal(session.getLegalActions()));
         List<AcceptedAction> actions = session.getAcceptedActions();
         game.put("lastAction", lastAction(actions));
         game.put("streetActions", latestActionsOnStreet(actions));
-        game.put("result", session.getResult().<Object>map(result -> result(result, before))
-                .orElse(""));
+        game.put("result", session.getResult().<Object>map(this::result).orElse(""));
         game.put("metrics", project(session.getStatistics(), DesktopAccounts::metrics));
         Map<String, TableFunds> funds = session.getTableFunds();
         game.put("funds", project(funds, this::funds));
@@ -217,17 +216,29 @@ final class DesktopSnapshot {
         return Map.of("cost", Long.toString(cost), "remaining", Long.toString(remaining));
     }
 
-    private Map<String, Object> result(ShowdownResult result, Map<String, String> before) {
+    private Map<String, Object> result(ShowdownResult result) {
         Optional<Settlement> paid = session.getSettlement();
-        List<String> winners = paid.map(value -> value.getPayouts().entrySet().stream()
-                .filter(entry -> entry.getValue() > 0).map(Map.Entry::getKey)
-                .collect(Collectors.toList())).orElse(result.getWinnerIds());
-        return Map.of("winners", winners, "uncontested", result.isUncontested(),
-                "payouts", paid.map(value -> amounts(value.getPayouts())).orElse(Map.of()),
-                "pots", paid.map(value -> value.getPots().stream().map(this::amounts)
-                        .collect(Collectors.toList())).orElse(List.of()),
-                "refunds", paid.map(value -> amounts(value.getRefunds())).orElse(Map.of()),
-                "before", before, "after", paid.map(value -> finalStacks(value)).orElse(Map.of()));
+        List<String> winners = paid.map(this::paidWinners).orElse(result.getWinnerIds());
+        Map<String, String> openingStacks = amounts(session.getOpeningStacks());
+        Map<String, String> endingStacks = paid.map(this::finalStacks).orElse(Map.of());
+        boolean uncontested = result.isUncontested();
+        Map<String, String> payouts = paid.map(Settlement::getPayouts)
+                .map(this::amounts).orElse(Map.of());
+        List<Map<String, String>> pots = paid.map(this::potShares).orElse(List.of());
+        Map<String, String> refunds = paid.map(Settlement::getRefunds)
+                .map(this::amounts).orElse(Map.of());
+        return Map.of("winners", winners, "uncontested", uncontested,
+                "payouts", payouts, "pots", pots, "refunds", refunds,
+                "before", openingStacks, "after", endingStacks);
+    }
+
+    private List<String> paidWinners(Settlement paid) {
+        return paid.getPayouts().entrySet().stream().filter(entry -> entry.getValue() > 0)
+                .map(Map.Entry::getKey).collect(Collectors.toList());
+    }
+
+    private List<Map<String, String>> potShares(Settlement paid) {
+        return paid.getPots().stream().map(this::amounts).collect(Collectors.toList());
     }
 
     private Map<String, String> finalStacks(Settlement paid) {

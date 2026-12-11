@@ -68,8 +68,10 @@ public final class PolicyRequest {
     }
 
     private void requireCallScenario() {
-        call.riskedChips(legal.getCallCost());
-        long available = view.getPot() + legal.getCallCost() - call.getCallRefund();
+        long callCost = legal.getCallCost();
+        call.riskedChips(callCost);
+        long potAfterCall = view.getPot() + callCost;
+        long available = potAfterCall - call.getCallRefund();
         if (call.getEligiblePotAfterCall() > available) {
             throw new IllegalArgumentException("Eligible pots cannot exceed the public scenario.");
         }
@@ -93,15 +95,20 @@ public final class PolicyRequest {
     public BettingStreet getStreet() { return street; }
 
     public int getParticipantCount() {
-        return (int) view.getPlayers().stream().filter(player ->
-                player.getStatus() == PlayerStatus.ACTIVE
-                || player.getStatus() == PlayerStatus.ALL_IN).count();
+        long participants = view.getPlayers().stream().filter(this::isParticipating).count();
+        return (int) participants;
+    }
+
+    private boolean isParticipating(PlayerView player) {
+        PlayerStatus status = player.getStatus();
+        return status == PlayerStatus.ACTIVE || status == PlayerStatus.ALL_IN;
     }
 
     public List<PlayerView> getActiveOpponents() {
+        String heroId = hero.getId();
         return view.getPlayers().stream()
                 .filter(player -> player.getStatus() == PlayerStatus.ACTIVE)
-                .filter(player -> !player.getId().equals(hero.getId()))
+                .filter(player -> !player.getId().equals(heroId))
                 .collect(Collectors.toUnmodifiableList());
     }
 

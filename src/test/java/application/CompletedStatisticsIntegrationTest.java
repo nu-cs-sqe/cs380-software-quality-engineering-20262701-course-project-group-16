@@ -17,6 +17,7 @@ import domain.model.GameConfig;
 import domain.model.GamePhase;
 import domain.model.GameState;
 import domain.model.Player;
+import domain.model.PlayStats;
 import domain.model.PlayerState;
 import domain.model.PlayerStatus;
 import domain.model.BettingProgress;
@@ -25,9 +26,11 @@ import domain.model.PreflopRaiseType;
 import domain.model.ResolvedActionType;
 import domain.model.RoundState;
 import domain.model.Settlement;
+import domain.model.Statistic;
 import domain.model.StatsContext;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.Optional;
@@ -51,27 +54,32 @@ class CompletedStatisticsIntegrationTest {
         }
         GameState showdown = runout;
         Settlement paid = new PotSettlement().settle(showdown);
-        MatchStatistics before = new MatchStatistics(showdown);
+        Map<String, PlayStats> collectors = collectorsFor(showdown);
+        HandStatistics before = new HandStatistics(showdown.getHandId(), collectors);
         StatsContext context = new StatsContext(PreflopRaiseType.NONE, false, false, false);
         StatsAction fold = new StatsAction(Outcome.ACCEPTED,
                 new ResolvedAction(BettingStreet.RIVER, ResolvedActionType.FOLD, 0), context);
         AcceptedAction contradictoryFold = new AcceptedAction(showdown.getHandId(), "p1",
                 fold, 0, false);
-        List<AcceptedAction> invalid = List.of(check.getAcceptedAction(), contradictoryFold);
+        AcceptedAction openingCheck = check.getAcceptedAction();
+        before.accept(openingCheck);
+        before.accept(contradictoryFold);
+        List<AcceptedAction> invalid = List.of(openingCheck, contradictoryFold);
 
         assertThrows(IllegalArgumentException.class, () -> {
             MatchStatistics unexpected = before.complete(showdown, paid, invalid);
             long completedHands = unexpected.snapshot().get("p1").getHandsPlayed();
             fail("Accepted the contradictory fold and completed " + completedHands + " hands.");
         });
-        assertEquals(0, before.snapshot().get("p0").getHandsPlayed());
-        assertEquals(0, before.snapshot().get("p1").getHandsPlayed());
+        assertEquals(0, collectors.get("p0").getHandsPlayed());
+        assertEquals(0, collectors.get("p1").getHandsPlayed());
 
-        List<AcceptedAction> corrected = List.of(check.getAcceptedAction());
-        MatchStatistics completed = before.complete(showdown, paid, corrected);
+        collectors.put("p1", pendingStatistics(showdown.getHandId(), true));
+        HandStatistics corrected = new HandStatistics(showdown.getHandId(), collectors);
+        MatchStatistics completed = corrected.complete(showdown, paid, List.of(openingCheck));
         assertEquals(1, completed.snapshot().get("p0").getHandsPlayed());
         assertEquals(1, completed.snapshot().get("p1").getHandsPlayed());
-        assertEquals(0, before.snapshot().get("p0").getHandsPlayed());
+        assertEquals(0, collectors.get("p0").getHandsPlayed());
     }
 
     @Test
@@ -89,6 +97,16 @@ class CompletedStatisticsIntegrationTest {
         assertTrue(view(session).getHoleCards().isEmpty());
         for (int i = 0; i < 5; i++) act(session, ActionType.FOLD);
         Map<String, StatisticsView> pending = session.getStatistics();
+        HandCompletion preview = session.prepareHandCompletion();
+        HandCompletion.AccountChange bigBlind = preview.getAccounts().get("fixture-account-2");
+        Map<Statistic, Long> counts = bigBlind.getStatistics().getCounts();
+        assertEquals(100_010L, bigBlind.getBalanceAfter());
+        assertEquals(1L, counts.get(Statistic.HANDS));
+        assertEquals(0L, counts.get(Statistic.VPIP));
+        assertEquals(0L, counts.get(Statistic.SHOWDOWN_PAYOUT));
+        assertEquals(0, session.getStatistics().get(ids.get(2)).getHandsPlayed());
+        assertEquals(30L, view(session).getPot());
+
         session.revealCards();
         assertEquals(2, view(session).getHoleCards().size());
         Settlement paid = session.settleHand();
@@ -137,12 +155,28 @@ class CompletedStatisticsIntegrationTest {
         act(session, ActionType.CHECK);
         Settlement paid = session.settleHand();
 
-        MatchStatistics totals = new MatchStatistics(beforeFlop);
+        Map<String, PlayStats> collectors = collectorsFor(beforeFlop);
+        HandStatistics pending = new HandStatistics(beforeFlop.getHandId(), collectors);
         Supplier<MatchStatistics> completeBeforeFlop =
-                () -> totals.complete(beforeFlop, paid, List.of());
+                () -> pending.complete(beforeFlop, paid, List.of());
         assertThrows(IllegalArgumentException.class, completeBeforeFlop::get);
-        assertTrue(totals.snapshot().values().stream()
-                .allMatch(stats -> stats.getHandsPlayed() == 0));
+        assertTrue(collectors.values().stream().allMatch(stats -> stats.getHandsPlayed() == 0));
+    }
+
+    private static Map<String, PlayStats> collectorsFor(GameState hand) {
+        Map<String, PlayStats> collectors = new LinkedHashMap<>();
+        for (PlayerState player : hand.getPlayerStates()) {
+            String id = player.getPlayer().getId();
+            boolean dealtIn = !player.getHoleCards().isEmpty();
+            collectors.put(id, pendingStatistics(hand.getHandId(), dealtIn));
+        }
+        return collectors;
+    }
+
+    private static PlayStats pendingStatistics(String handId, boolean dealtIn) {
+        PlayStats stats = new PlayStats();
+        stats.beginHand(handId, dealtIn);
+        return stats;
     }
 
     @Test

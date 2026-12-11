@@ -12,7 +12,7 @@ public final class SetupSession implements BotSession {
     private final GameInitializer initializer;
     private final BettingEngine engine;
     private final ShowdownResolver resolver;
-    private final Function<GameState, Consumer<AcceptedAction>> statisticsFactory;
+    private final Function<GameState, HandStatistics> statisticsFactory;
     private Optional<SessionHand> currentHand = Optional.empty();
     private SettlementCycle payment = new SettlementCycle();
     private final NextHand continuation;
@@ -51,6 +51,11 @@ public final class SetupSession implements BotSession {
 
     private ReviewedHand requireDisclosureReview() {
         requireNoPendingSettlement();
+        return currentReview();
+    }
+
+    /** Returns the current deal's review after review has started. */
+    public ReviewedHand currentReview() {
         return currentHand.flatMap(SessionHand::review).orElseThrow();
     }
 
@@ -79,7 +84,7 @@ public final class SetupSession implements BotSession {
 
     // Recorders must reject invalid observations before modifying their pending collection.
     SetupSession(GameInitializer initializer, BettingEngine engine, ShowdownResolver resolver,
-            Function<GameState, Consumer<AcceptedAction>> statisticsFactory) {
+            Function<GameState, HandStatistics> statisticsFactory) {
         this.continuation = new NextHand(initializer::deal);
         this.initializer = initializer;
         this.engine = engine;
@@ -197,6 +202,11 @@ public final class SetupSession implements BotSession {
         return currentHand.map(SessionHand::actions).orElseGet(List::of);
     }
 
+    /** Original pre-blind chip stacks for the current deal, keyed by player ID. */
+    public Map<String, Long> getOpeningStacks() {
+        return requireHand().openingStacks();
+    }
+
     /** Opens a funded table with one authenticated account per selected physical seat. */
     public void startSeatedTable(ProfileService profiles, Map<Integer, AuthenticatedProfile> seats,
             TableAccountStore store, Map<String, Long> buyIns) {
@@ -223,7 +233,8 @@ public final class SetupSession implements BotSession {
 
     private void publishOpening(GameState started, AccountTable table,
             Optional<ShowdownResult> comparison) {
-        SessionHand hand = new SessionHand(started, statisticsFactory.apply(started), comparison);
+        HandStatistics statistics = statisticsFactory.apply(started);
+        SessionHand hand = new SessionHand(started, statistics, comparison);
         FundedTable fresh = new FundedTable(table, started);
         BotTable freshBots = BotTable.start(started);
 
@@ -347,7 +358,8 @@ public final class SetupSession implements BotSession {
 
     private void publishNextHand(GameState started, FundedTable table, long nextRevision) {
         Optional<ShowdownResult> comparison = compareIfFinished(started);
-        SessionHand hand = new SessionHand(started, statisticsFactory.apply(started), comparison);
+        HandStatistics statistics = statisticsFactory.apply(started);
+        SessionHand hand = new SessionHand(started, statistics, comparison);
         AccountTable nextAccounts = table.accounts().begin(started);
         BotTable nextBots = bots.orElseThrow().reseat(started);
         publishStart(hand);

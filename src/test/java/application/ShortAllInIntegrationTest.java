@@ -6,6 +6,7 @@ import java.util.Set;
 import domain.model.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Random;
 import org.junit.jupiter.api.Tag;
@@ -37,7 +38,17 @@ class ShortAllInIntegrationTest {
         }
         assertTrue(session.getResult().isPresent());
         assertEquals(4, session.getResult().orElseThrow().getWinnerIds().size());
-        session.settleHand();
+        HandCompletion preview = session.prepareHandCompletion();
+        assertShortAllInAccounting(preview);
+        Settlement paid = session.settleHand();
+        List<Player> players = view(session).getPlayers();
+        String dealer = players.get(0).getId();
+        String opener = players.get(3).getId();
+        String shortRaiser = players.get(4).getId();
+        String caller = players.get(5).getId();
+        assertEquals(List.of(Map.of(dealer, 57L, opener, 58L, shortRaiser, 58L, caller, 57L),
+                Map.of(dealer, 10L, opener, 10L, caller, 10L),
+                Map.of(opener, 20L, caller, 20L)), paid.getPots());
         assertEquals(100, statistics(session, 4, "threeBet").orElseThrow());
         assertTrue(statistics(session, 3, "threeBet").isEmpty());
         assertTrue(statistics(session, 5, "threeBet").isEmpty());
@@ -56,6 +67,23 @@ class ShortAllInIntegrationTest {
         assertEquals(GamePhase.PREFLOP, view(session).getPhase());
         assertTrue(session.getAcceptedActions().isEmpty());
         assertEquals(6000, total(session));
+    }
+
+    private static void assertShortAllInAccounting(HandCompletion preview) {
+        HandCompletion.AccountChange shortRaiser = preview.getAccounts().get("fixture-account-4");
+        Map<Statistic, Long> raised = shortRaiser.getStatistics().getCounts();
+        assertEquals(1L, raised.get(Statistic.VPIP));
+        assertEquals(1L, raised.get(Statistic.PFR));
+        assertEquals(1L, raised.get(Statistic.THREE_BET));
+        assertEquals(1L, raised.get(Statistic.SHOWDOWN_PAYOUT));
+        assertEquals(100_008L, shortRaiser.getBalanceAfter());
+
+        HandCompletion.AccountChange foldedBlind = preview.getAccounts().get("fixture-account-1");
+        Map<Statistic, Long> folded = foldedBlind.getStatistics().getCounts();
+        assertEquals(0L, folded.get(Statistic.VPIP));
+        assertEquals(0L, folded.get(Statistic.SAW_FLOP));
+        assertEquals(0L, folded.get(Statistic.SHOWDOWN_PAYOUT));
+        assertEquals(99_990L, foldedBlind.getBalanceAfter());
     }
 
     @Test
@@ -145,10 +173,11 @@ class ShortAllInIntegrationTest {
         for (PlayerState before : state.getPlayerStates()) {
             Player old = before.getPlayer();
             long remaining = stacks[old.getSeat()] - before.getHandContribution();
-            players.add(new PlayerState(new Player(old.getId(), old.getSeat(), old.getType(),
-                    remaining),
-                    remaining == 0 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE, List.of(),
-                    before.getRoundContribution(), before.getHandContribution()));
+            Player funded = new Player(old.getId(), old.getSeat(), old.getType(), remaining);
+            PlayerStatus status = remaining == 0 ? PlayerStatus.ALL_IN : PlayerStatus.ACTIVE;
+            PlayerState restacked = new PlayerState(funded, status, List.of(),
+                    before.getRoundContribution(), before.getHandContribution());
+            players.add(restacked);
         }
         java.util.Set<String> pending = new java.util.HashSet<>();
         players.stream().filter(PlayerState::canAct).forEach(p -> pending.add(p.getPlayer()
@@ -165,17 +194,20 @@ class ShortAllInIntegrationTest {
     private static AcceptedAction act(SetupSession session, ActionType type, long target) {
         SetupView before = view(session);
         String actor = before.getPlayers().get(before.getCurrentActorSeat()).getId();
-        AcceptedAction result =
-                session.submitAction(type == ActionType.BET || type == ActionType.RAISE
-                ? new ActionRequest(actor, type, target) : new ActionRequest(actor, type));
+        boolean wager = type == ActionType.BET || type == ActionType.RAISE;
+        ActionRequest request = wager
+                ? new ActionRequest(actor, type, target) : new ActionRequest(actor, type);
+        AcceptedAction result = session.submitAction(request);
         assertEquals(6000, total(session));
         assertTrue(view(session).getHoleCards().isEmpty());
         return result;
     }
 
     private static long total(SetupSession session) {
-        return view(session).getPot()
-                + view(session).getPlayers().stream().mapToLong(p -> p.getChipStack()).sum();
+        SetupView table = view(session);
+        long pot = table.getPot();
+        long stacks = table.getPlayers().stream().mapToLong(Player::getChipStack).sum();
+        return pot + stacks;
     }
 
     private static SetupView view(SetupSession session) {

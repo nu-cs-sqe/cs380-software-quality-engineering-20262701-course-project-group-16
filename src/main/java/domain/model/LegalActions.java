@@ -57,8 +57,11 @@ public final class LegalActions {
         public long getMaximumTarget() { return maximumTarget; }
         public OptionalLong getShortAllInTarget() { return shortAllInTarget; }
         public boolean allows(long target) {
-            return shortAllInTarget.isPresent() ? target == shortAllInTarget.getAsLong()
-                    : target >= minimumFullTarget.orElseThrow() && target <= maximumTarget;
+            if (shortAllInTarget.isPresent()) {
+                return target == shortAllInTarget.getAsLong();
+            }
+            long minimum = minimumFullTarget.orElseThrow();
+            return target >= minimum && target <= maximumTarget;
         }
     }
 }

@@ -18,14 +18,14 @@ final class HandHistory {
     private GamePhase street = GamePhase.PREFLOP;
     private int boardSize;
 
-    HandHistory(GameState opening) {
-        recordOpening(opening);
+    HandHistory(GameState opening, Map<String, Long> openingStacks) {
+        recordOpening(opening, openingStacks);
         blind(opening.getPlayerStates().get(opening.getSmallBlindSeat()), "SMALL_BLIND");
         blind(opening.getPlayerStates().get(opening.getBigBlindSeat()), "BIG_BLIND");
     }
 
-    private void recordOpening(GameState opening) {
-        Map<String, String> stacks = amounts(TableRoster.startingStacks(opening));
+    private void recordOpening(GameState opening, Map<String, Long> openingStacks) {
+        Map<String, String> stacks = amounts(openingStacks);
         List<String> dealt = opening.getPlayerStates().stream()
                 .filter(PlayerState::isDealtSeat)
                 .map(seat -> seat.getPlayer().getId())

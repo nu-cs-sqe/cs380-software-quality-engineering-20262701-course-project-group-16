@@ -31,6 +31,17 @@ class ShortBlindIntegrationTest {
         GameState paid = completed(5, 5885, 100, 15, 0, 0, 0);
         GameState state = dealer().dealNextRoster(paid, paid.getPlayers());
         assertEquals(20, state.getCurrentBet());
+
+        SetupSession session = FundedTableFixture.at(state);
+        ReviewedHand review = session.beginReview(false, false);
+        Map<String, Long> stacksAtDeal = session.getOpeningStacks();
+        Map<String, String> openingStacks = Map.of(
+                "p0", "5885", "p1", "100", "p2", "15", "p3", "0", "p4", "0", "p5", "0");
+        assertEquals(15L, stacksAtDeal.get("p2"));
+        assertThrows(UnsupportedOperationException.class, () -> stacksAtDeal.put("p2", 0L));
+        assertEquals(openingStacks, review.events().get(0).get("stacks"));
+        assertEquals("15", review.events().get(2).get("amount"));
+
         BettingResult accepted = new BettingEngine().apply(state,
                 new ActionRequest("p0", ActionType.CALL));
         assertEquals(20, accepted.getAcceptedAction().getChipsAdded());

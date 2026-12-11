@@ -85,8 +85,10 @@ final class TableBalances {
         Map<String, Long> updatedNet = new LinkedHashMap<>(sessionNet);
         hand.getAccounts().forEach((accountId, change) -> {
             updatedBalances.put(accountId, change.getBalanceAfter());
-            long previous = updatedNet.getOrDefault(accountId, 0L);
-            updatedNet.put(accountId, Math.addExact(previous, change.getNetChange()));
+            long previousNet = updatedNet.getOrDefault(accountId, 0L);
+            long handNet = change.getNetChange();
+            long nextNet = Math.addExact(previousNet, handNet);
+            updatedNet.put(accountId, nextNet);
         });
         return new TableBalances(accounts, updatedBalances, updatedNet);
     }

@@ -138,7 +138,7 @@ class BotBackgroundIntegrationTest {
             sessions.add(session);
             BotWorker worker = BotWorker.background(seededComputer()::decide,
                     ownerExecutor::execute);
-            BotController controller = new BotController(session, worker, () -> {
+            Runnable observeStatus = () -> {
                 owner.compareAndSet(true, isOwner());
                 BotController current = controllers.get(0);
                 if (current.getFailure().isPresent()) {
@@ -146,7 +146,10 @@ class BotBackgroundIntegrationTest {
                 } else if (!current.isThinking() && session.getBotTurn(1).isEmpty()) {
                     done.get().countDown();
                 }
-            });
+            };
+            Runnable observeAcceptance = () -> owner.compareAndSet(true, isOwner());
+            BotController controller = new BotController(session, worker, observeStatus,
+                    observeAcceptance);
             controllers.add(controller);
             controller.advance();
         });

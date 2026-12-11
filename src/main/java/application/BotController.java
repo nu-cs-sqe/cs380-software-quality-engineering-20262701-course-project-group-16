@@ -8,15 +8,18 @@ public final class BotController implements AutoCloseable {
     private final BotSession session;
     private final BotScheduler scheduler;
     private final Runnable onBotStateChanged;
+    private final Runnable onBotActionAccepted;
     private Optional<BotFailure> failure = Optional.empty();
     private Optional<Object> activeTurnToken = Optional.empty();
     private boolean closed;
     private boolean paused;
 
-    public BotController(BotSession session, BotScheduler scheduler, Runnable onBotStateChanged) {
+    public BotController(BotSession session, BotScheduler scheduler, Runnable onBotStateChanged,
+            Runnable onBotActionAccepted) {
         this.session = session;
         this.scheduler = scheduler;
         this.onBotStateChanged = onBotStateChanged;
+        this.onBotActionAccepted = onBotActionAccepted;
     }
 
     public void advance() {
@@ -81,15 +84,18 @@ public final class BotController implements AutoCloseable {
         if (!current(expected)) {
             return;
         }
+        boolean accepted;
         try {
-            session.applyBotDecision(turn, action);
+            accepted = session.applyBotDecision(turn, action);
         } catch (IllegalArgumentException | IllegalStateException
                 | UnsupportedOperationException invalid) {
             showFailure(BotFailure.FAILED);
             return;
         }
-        // Both acceptance and stale rejection recapture the owner's current turn.
         clearStatus();
+        if (accepted) {
+            onBotActionAccepted.run();
+        }
         captureNext();
     }
 
