@@ -4,12 +4,15 @@ River Room is six-seat, no-limit Texas Hold’em for one shared computer. One to
 people play with local accounts and virtual chips. Bots fill the empty chairs.
 The desktop app supports English and Simplified Chinese.
 
-## Run the desktop app
+**Contributors** · Kevin Wang (Member A) and Estella Xie (Member B)
 
-Install Node.js 24, a JDK 11 toolchain and JDK 17 or 25 for Gradle. On macOS,
-the desktop scripts locate JDKs 11 and 17 automatically. To select a different
-Gradle JDK, set `GRADLE_JAVA_HOME`. On Linux or Windows, set `JAVA_HOME_11`
-and `JAVA_HOME` to the toolchain and Gradle JDK directories, respectively.
+## Install and run
+
+Install Node.js 24, a JDK 11 toolchain, and JDK 17 or 25 to run Gradle. On
+macOS the desktop scripts look for JDKs 11 and 17. If using JDK 25 to run
+Gradle, set `GRADLE_JAVA_HOME` to its installation directory. On Linux or
+Windows set `JAVA_HOME_11` and `JAVA_HOME` to the toolchain and Gradle JDK
+directories, respectively.
 
 From the repository root, run
 
@@ -39,11 +42,22 @@ The instructor accepted this as the course win condition. [Game rules](docs/requ
 
 ## Architecture
 
-Java owns game rules, bot decisions, account authorization and SQLite persistence.
-React renders public snapshots, authorized private views and localized text.
-Electron starts the local Java process and handles IPC and native window focus.
-The funded account table is the only game mode. Account data defaults to
-`~/.cs380-holdem`. [System design](docs/design/README.md)
+The **Java Model** owns the poker rules, hand evaluation, and statistics. The
+**Java Controller** owns account authorization, funded-table progression, bot
+scheduling, and settlement. SQLite stores balances, statistics and hand
+receipts in local data, which defaults to `~/.cs380-holdem`.
+
+The **React View** renders public snapshots and authorized private cards, collects
+player input, and handles localization and animation. **Electron** hosts the
+window, starts the local Java engine, relays IPC, and enforces native focus for
+private-card access. At shared tables, the named seat must take over before its
+cards are revealed. [System design](docs/design/README.md) ·
+[Privacy and IPC contract](docs/design/shared-contract.md)
+
+Bots use legal actions, simulated equity, and beliefs derived from opponents'
+public decisions. Java can resolve supported river decisions exactly and uses
+512 trials for live sampled decisions. [Decision policy](docs/bva/BotPolicy.md) ·
+[Opponent learning](docs/bva/OpponentModel.md)
 
 ## Build and verify
 
@@ -56,7 +70,10 @@ bash ./gradlew --no-daemon build pitest
 On Windows use `.\gradlew.bat --no-daemon build pitest`. If Gradle needs help
 locating JDK 11, set `JAVA_HOME_11` and add
 `-Porg.gradle.java.installations.fromEnv=JAVA_HOME_11`. Reports are under
-`build/reports/`. To run the JSON engine directly, use `bash ./gradlew run`.
+`build/reports/`. Run the two Java test scopes separately with
+`bash ./gradlew unitTest integrationTest`. Run `bash ./gradlew jacocoTestReport`
+for coverage or `bash ./gradlew pitest` for full mutation analysis. The
+standalone JSON engine runs with `bash ./gradlew run`.
 
 From `desktop`, after `npm ci`, run
 
@@ -67,21 +84,22 @@ npm run prepare:engine
 npm run test:desktop
 ```
 
-CI runs the Java build, installed-engine smoke test, PIT, Node tests, React build
-and Electron walkthroughs. The walkthroughs use disposable accounts on a macOS runner. [CI workflow](.github/workflows/ci.yml)
+To verify a fresh signed macOS package, run `npm run package` and set
+`RIVER_ROOM_EXECUTABLE` to the app's `Contents/MacOS/River Room` executable for
+`npm run test:desktop`. The walkthroughs use disposable data and require a
+foreground window. CI runs the Java build, Java 11 installed-engine smoke test,
+PIT, desktop tests, React build and ordinary Electron walkthroughs.
+[CI workflow](.github/workflows/ci.yml)
 
-## Course evidence and exceptions
+## Final local quality
 
-- **Coverage.** The rubric targets 100% cyclomatic coverage with View, Main and
-  enum exemptions. JaCoCo now includes the Java desktop controllers and SQL
-  reader. Its complexity counters alone cannot establish independent basis paths. [Quality report](docs/quality.md)
-- **Mutation testing.** PIT uses its DEFAULTS operators. The report gives raw
-  results by outcome. Earlier survivor reviews, including the constant-hash
-  case, remain linked at their original revision. [Quality report](docs/quality.md)
-- **Static analysis.** Checkstyle and SpotBugs run on production and test code.
-  Reviewed SpotBugs exceptions identify the class, member and finding.
-  [Exclusions](config/spotbugs/exclude.xml)
-- [Grading rubric and evidence](docs/quality.md#grading-rubric-evidence) · [TDD and BDD records](docs/tdd/README.md)
-- [Boundary value analysis](docs/bva/README.md) · [Weekly reports](docs/weekly-reports.md) · [Project board](https://github.com/orgs/nu-cs-sqe/projects/128)
+The verified implementation passed 1,750 Java tests, 40 desktop tests, and
+13 walkthroughs each on ordinary and signed packaged Electron. Checkstyle
+and SpotBugs reported zero findings. JaCoCo recorded 2,707/2,710 raw complexity
+and 2,707/2,707 for handwritten Java. PIT killed 3,255/3,274 mutants, or
+3,255/3,255 after accounting for 19 individually justified equivalents.
+[Quality results and rubric evidence](docs/quality.md#grading-rubric-evidence)
 
-**Contributors** · Kevin Wang (Member A) and Estella Xie (Member B)
+- [Game rules](docs/requirements/game-rules.md) · [Statistics](docs/requirements/player-statistics.md) · [Localization](docs/design/localization.md)
+- [Boundary value analysis](docs/bva/README.md) · [TDD and BDD records](docs/tdd/README.md)
+- [Weekly reports](docs/weekly-reports.md) · [Project board](https://github.com/orgs/nu-cs-sqe/projects/128)

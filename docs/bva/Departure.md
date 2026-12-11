@@ -2,13 +2,13 @@
 
 | ID | Input / system state | Expected result | Test |
 | --- | --- | --- | --- |
-| DEP-01 | An active human leaves out of turn | Immediately record one automatic FOLD, preserve another pending actor, hide cards and reject reselection | QuitIntegrationTest.departingPlayersFoldImmediatelyAndKeepTheirStacksWithoutBeingDealtAgain |
+| DEP-01 | An active human leaves out of turn | Immediately record one automatic FOLD, preserve another pending actor, hide cards and reject reselection | [QuitIntegrationTest.departingPlayersFoldImmediatelyAndReleaseTheirAccountFunds](../../src/test/java/application/QuitIntegrationTest.java) |
 | DEP-02 | The human actor leaves | One automatic FOLD, then next actor; no stack transfer | Same |
-| DEP-03 | Two funded departed seats after payment | Same IDs/stacks, no cards or blinds, 44 cards remaining after four seats receive cards; departed seats gain no later hand count | Same |
+| DEP-03 | Funded departed seats after payment | Release their account reservations, replace the player identities with bots on the next deal, and retain the original players' completed statistics. A full next deal leaves 40 cards. | Same |
 | DEP-04 | Already-all-in big blind leaves | Retains eligibility and receives payout; no extra FOLD; next hand skips the seat | QuitIntegrationTest.anAllInDepartureKeepsTheCurrentHandAndItsPayout |
-| DEP-05 | Paid hand with one or zero funded nondeparted seats | Continuation stops, paid stacks stay owned and a new session clears departures | QuitIntegrationTest.paidMatchEndsWithoutAWinnerWhenDepartedSeatsRetainChips |
+| DEP-05 | Paid hand with one funded human, then that human leaves | One funded human can continue against replacement bots. After the last human leaves, another deal is rejected. A new table clears old departures. | [QuitIntegrationTest.theTableStopsDealingWhenAllHumansHaveLeft](../../src/test/java/application/QuitIntegrationTest.java) |
 | DEP-06 | Unknown human ID, bot ID, or repeated leave | Reject without advancing the turn or appending an action | QuitIntegrationTest.invalidDeparturePreservesTheTurnAndAcceptedActions |
-| DEP-07 | Swing leave in both languages | Fold current human, conceal cards, remove from viewer list; later seat shows departed and no card backs | PlayedGamePanelTest.leaveFoldsTheCurrentHumanAndRemovesTheirPrivateViewer |
+| DEP-07 (historical) | Swing leave in both languages | Fold current human, conceal cards, remove from viewer list; later seat shows departed and no card backs | PlayedGamePanelTest.leaveFoldsTheCurrentHumanAndRemovesTheirPrivateViewer |
 
 The original K04 checkpoint queued a non-current fold until that seat's next
 decision. That historical policy allowed a quitter to win if betting ended
@@ -25,7 +25,7 @@ are retained. Already-all-in players remain eligible for the current payout.
 | DEP-10 | Out-of-turn quit while a bot turn is captured; recorder fails then succeeds | Failure preserves eligibility, log, learning and captured revision; retry folds once, invalidates old work and excludes quitter from the new scenario | dep10FailedDepartureRecordingPreservesEligibilityAndSupportsRetry |
 | DEP-11 | Human already folded before leaving | Retire seat without another FOLD; preserve current actor and chips | dep11AnAlreadyFoldedQuitterCreatesNoDuplicateFold |
 | DEP-12 | Human leaves after winning a resolved, unpaid hand | Preserve winner/result and accepted log; original payout and completion still occur once | dep12LeavingAfterAResolvedHandPreservesItsWinnerAndPendingPayment |
-| DEP-13-en/zh | Non-current caller leaves through Swing after only the big blind remains | Winner/result and Settle hand become available immediately; controls/cards remain private and payout conserves chips | PlayedGamePanelTest.leavingOutOfTurnAwardsTheUncontestedHandToTheRemainingPlayer |
+| DEP-13-en/zh (historical) | Non-current caller leaves through Swing after only the big blind remains | Winner/result and Settle hand become available immediately; controls/cards remain private and payout conserves chips | PlayedGamePanelTest.leavingOutOfTurnAwardsTheUncontestedHandToTheRemainingPlayer |
 
 DEP-08/09/10 were observed as three assertion failures against the prior source.
 The engine's fourteen DB invocations then failed compilation because the dedicated

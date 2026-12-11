@@ -1,7 +1,11 @@
 # Pending hand statistics BVA
 
-**Current API (December 10).** `HandStatistics(GameState)` initializes the seat collectors.
-`accept(AcceptedAction)` routes an observation to its player. The original test IDs,
+**Current API.** `HandStatistics(GameState)` initializes the seat collectors.
+`accept(AcceptedAction)` routes an observation to its player. Settlement completes
+copies of those collectors and leaves pending observations in place until the
+owner publishes the paid hand. [Current session tests](../../src/test/java/application/SessionStatisticsIntegrationTest.java)
+and [funded settlement tests](../../src/test/java/application/FundedLifecycleIntegrationTest.java)
+exercise these boundaries. The original test IDs,
 method names, RED/GREEN results, and Swing-era integration notes are retained below.
 
 ## Original implementation and evidence
@@ -18,7 +22,7 @@ The GREEN run passed all 28. Completing a collector in an adapter test supplies
 model-only facts to observe recorded actions; production never completes a hand
 before settlement.
 
-## Adapter cases — HandStatisticsTest (12 invocations)
+## Original adapter cases — HandStatisticsTest
 
 | ID | Method(s) | State / input boundary | Expected output | Implemented / test |
 | --- | --- | --- | --- | --- |
@@ -32,7 +36,7 @@ before settlement.
 | HS08 | start; record | All six dealt seats, including bots | Begin each collector; each rejects a later action after folding | Yes; startsCollectorsForEveryDealtPlayer |
 | HS09 | start; record | SETUP state, no cards dealt | No participant accepts a voluntary action | Yes; undealtSeatsCannotRecordVoluntaryActions |
 
-## Session integration — SessionStatisticsIntegrationTest (16 invocations)
+## Original session integration cases
 
 Real initialization, betting, advancement, adapter and PlayStats run together.
 Controlled Random subclasses choose legal dealer/shuffle values. A capturing
@@ -55,6 +59,7 @@ recovery before mutation. These are integration tests, not isolated unit tests.
 
 The factory receives initialized state before session publication. Recorders
 must reject before changing their pending collection. Delivery follows successful
-advancement/comparison and precedes publication of state/result/log. Calls run
-on the Swing event thread; this is not a concurrent/distributed exactly-once
-protocol. Payout-dependent aggregation and persistent profiles remain future work.
+advancement/comparison and precedes publication of state/result/log. At that
+checkpoint Swing ran the calls on its event thread. The current desktop uses
+the Java owner executor and persists outcomes through the funded settlement
+transaction.

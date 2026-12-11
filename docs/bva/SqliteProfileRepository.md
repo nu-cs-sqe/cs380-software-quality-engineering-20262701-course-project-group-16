@@ -1,5 +1,12 @@
 # SqliteProfileRepository BVA
 
+The final funded regression
+[`anIgnoredProfileUpdateRollsBackTheFundedPayment`](../../src/test/java/persistence/SqliteHandSettlementTest.java)
+uses real SQLite. If a trigger ignores a profile update, balances and lifetime
+statistics remain unchanged and the hand leaves no chip-history rows or receipt.
+After the trigger is removed, retries of the identical hand keep one receipt and
+one balance, statistics and history update per account.
+
 The historical profile-match suite named below became [FundedLifecycleIntegrationTest](../../src/test/java/application/FundedLifecycleIntegrationTest.java). Its PM cases now use the funded-table lifecycle. The [migration table](README.md#funded-table-only-migration) identifies corresponding lifetime and receipt checks.
 
 Tests use the real JDBC driver and isolated JUnit data directories. Registration
@@ -36,10 +43,17 @@ It passed after the change. The full build passed 1,762 tests, and PIT killed
 all 13 mutants in registration and the shared SQL binding methods.
 
 `ProfiledMatchIntegrationTest.legacyStatisticsPreserveAHandPaidAfterTheInitialRead`
-covers SQL-C12. The original save reproduced the stale 2,000-chip balance.
+was the historical SQL-C12 test of the retired statistics-only write API. The
+original save reproduced the stale 2,000-chip balance.
 `SqliteHandSettlementTest` covers SQL-C13 and SQL-C14 with the real database.
 
-## W8-E03 storage, handoff and profile history
+<a id="w8-e03-storage-handoff-and-profile-history"></a>
+
+## W8-E03 storage, handoff and profile history checkpoint
+
+These rows preserve the Week 8 API and scenarios. The funded opening now uses
+`startSeatedTable`. Swing rows UI-H01–04 are historical. Current user-facing
+coverage is in the [Electron walkthroughs](../../desktop/e2e/room.test.mjs).
 
 | ID | Methods / types | State or boundary | Expected outcome |
 | --- | --- | --- | --- |

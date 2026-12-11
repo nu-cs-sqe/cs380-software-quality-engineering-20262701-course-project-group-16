@@ -1,5 +1,9 @@
 # Profile screen BVA
 
+> Historical record. Swing profile, storage and recovery widgets belonged to the retired implementation.
+> [Archived executable examples](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/371ec66d47e58d6f5dfbea4f5b6ba60430e418e4/src/test/java/ui/ProfileGamePanelTest.java).
+> Current coverage is in [Desktop account and recovery integration](../../src/test/java/desktop/DesktopBridgeIntegrationTest.java).
+
 > Historical test evidence for the retired implementation. See the [current test index](README.md).
 
 Swing profile/account views use the rubric's view exemption; their behavioral

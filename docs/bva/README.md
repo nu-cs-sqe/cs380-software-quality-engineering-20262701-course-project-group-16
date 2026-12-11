@@ -21,6 +21,18 @@ rosters, invalid physical seats, and failed starts before dealing.
 Retired Swing and fixed-stack test cases remain available in the
 [historical BVA index](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/bva/README.md).
 
+## Current regression entry points
+
+| Boundary | Cases and executable examples |
+| --- | --- |
+| Betting and short all-ins | [BH-13, checking a matched public snapshot](BettingHistory.md) · [Short all-ins and reopening](ShortAllInBetting.md) · [Short-blind continuation](CompletedStatistics.md#short-blind-and-last-active-regressions) |
+| Funding and recovery | [Buy-ins](BuyInLimits.md) · [Funding capacity](FundingCapacity.md) · [Quiz eligibility, ownership and retry](RecoveryChallenge.md) |
+| Settlement, rollback and lifetime statistics | [Prepared payment](PreparedSettlement.md) · [SQLite and exactly-once retry](SqliteProfileRepository.md) · [Funded lifecycle](../../src/test/java/application/FundedLifecycleIntegrationTest.java) |
+| Showdown and private-card handoff | [Claims, disclosure and public history](component-boundaries.md#application-and-domain) · [DESK-14, immediate Java concealment](component-boundaries.md#persistence-and-java-desktop-boundary) |
+| Desktop sequence, lifecycle and launcher | [DESK-15–18](component-boundaries.md#persistence-and-java-desktop-boundary) · [Launcher cases](../../src/test/java/desktop/DesktopMainLifecycleTest.java) |
+| Bot and equity | [Decision policy](BotPolicy.md) · [Equity request](EquityRequest.md) · [Trial outcomes](MonteCarloEquityEstimator.md) · [Opponent learning](OpponentModel.md) |
+| Bilingual renderer | [Locale tests](../../desktop/test/locales.test.mjs) · [English and Chinese window scenarios](../../desktop/e2e/room.test.mjs) |
+
 ## Reference contract update — November 15
 
 Required application-owned references and collection elements are non-null caller

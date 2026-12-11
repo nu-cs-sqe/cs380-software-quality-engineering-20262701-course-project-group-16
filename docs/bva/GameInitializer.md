@@ -51,7 +51,8 @@ forwarded human-count rejection cases already passed. The GREEN implementation
 passes all 16 cases. A clean full build passes 570 tests with zero failures,
 errors or skips, using Gradle 9.7.1 on JDK 17 with JDK 11 compilation/tests.
 
-The coordinator is ready for a future Swing caller. No UI, betting execution
-or bot actions are implemented in this checkpoint.
+At that checkpoint, the initializer supplied the state for the planned Swing
+caller. Betting and bot actions were added in later increments. The current
+controller opens a funded table and publishes the single dealt hand.
 
 The former count-based cases INIT-I01 and INIT-I04 selected the same empty and seven-seat fixtures as INIT-I02 and INIT-I03. The funded API receives a seat set. The two current rows exercise the actual inputs at that boundary.

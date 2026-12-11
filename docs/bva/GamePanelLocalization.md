@@ -1,5 +1,9 @@
 # GamePanel localization and privacy cases
 
+> Historical record. Swing localization and showdown widget tests belonged to the retired implementation.
+> [Archived executable examples](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/371ec66d47e58d6f5dfbea4f5b6ba60430e418e4/src/test/java/ui/PlayedGamePanelTest.java).
+> Current coverage is in [Renderer locale tests](../../desktop/test/locales.test.mjs) and [native walkthroughs](../../desktop/e2e/room.test.mjs).
+
 > Historical test evidence for the retired implementation. See the [current test index](README.md).
 
 GamePanel is a Swing view under the course view exemption. These component tests

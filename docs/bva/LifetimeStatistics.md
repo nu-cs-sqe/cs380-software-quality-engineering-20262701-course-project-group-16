@@ -2,6 +2,8 @@
 
 The historical profile-match suite named below became [FundedLifecycleIntegrationTest](../../src/test/java/application/FundedLifecycleIntegrationTest.java). Its PM cases now use the funded-table lifecycle. The [migration table](README.md#funded-table-only-migration) identifies corresponding lifetime and receipt checks.
 
+The table retains the original lifetime-write and profile-start API names. Current settlement persists lifetime deltas through the funded table and its SQLite receipt.
+
 | ID | Methods | System/input state | Expected output | Implemented? |
 | --- | --- | --- | --- | --- |
 | LS-C01 | login; getLifetimeStatistics | Valid/wrong password, foreign handle, missing record | Authoritative authenticated access only | Yes - locally passing |
@@ -20,7 +22,7 @@ The historical profile-match suite named below became [FundedLifecycleIntegratio
 | ST-C04 | StoredProfile constructors/getters | Valid immutable snapshot | Retain immutable values under the non-null caller contract | Yes - locally passing |
 
 Isolated orchestration: LifetimeStatisticsTest injects storage and hashing.
-Real integration: ProfiledMatchIntegrationTest and LifetimeStorageTest use JUnit
+Historical ProfiledMatchIntegrationTest and current LifetimeStorageTest use JUnit
 TempDir directories; no user profile directory is created. SetupSession exposes
 UncheckedIOException from failed profile saves so its existing non-checked
 settleHand API can preserve the pre-payment state for retry.
@@ -28,8 +30,8 @@ settleHand API can preserve the pre-payment state for retry.
 Observed TDD: 11 new service/application/storage tests failed against compiling
 stubs with UnsupportedOperationException, then the same 11 passed after
 implementation. Later LS-C05, PM-C04 and ST-C05 are regression hardening. The
-snapshot increment has its own 28 RED → GREEN observation. No commits or pushes
-are performed by the agent; these local observations are not separate Git history.
+snapshot increment has its own 28 RED → GREEN observation. The recorded local
+runs do not imply a separate RED commit.
 
 LS-C06 uses seven distinct authenticated accounts: six are accepted and correctly
 mapped, seven rejected. PM-C03 also reveals cards before a rejected restart and
@@ -43,7 +45,7 @@ has no paid state. Retry publishes settlement without another write or increment
 even while the failing adapter remains armed. This is an additional failure-window
 regression, not a claimed feature RED cycle.
 
-Latest verification: full build 1,196 passing tests; Checkstyle/SpotBugs clean;
+Historical verification: full build 1,196 passing tests; Checkstyle/SpotBugs clean;
 new/modified E02 component mutants all killed. See the existing
 [quality record](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/8284ebeb6428b3f84c577bb6afa1ef72ba28323e/docs/quality.md#completed-lifetime-statistics--november-9-2026).
 These are local results; commit/CI/review/merge gates are not marked complete.

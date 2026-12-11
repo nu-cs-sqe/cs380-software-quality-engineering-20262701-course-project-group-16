@@ -20,8 +20,9 @@ Samples are shared across pots. Comparisons are cached per trial and reused for 
 
 MC cases are isolated unit tests using controlled collaborators. EI/EV cases use
 real components. The fixed-seed error threshold is regression coverage, not a
-general accuracy guarantee. Cancellation is checked between bounded trials;
-async workers and stale-state rejection remain E06.
+general accuracy guarantee. Cancellation is checked between bounded trials.
+The [bot worker cases](BotWorker.md) cover asynchronous dispatch and cancellation,
+and the [controller cases](BotController.md) cover stale decisions.
 
 The sampler/estimator unit phase observed 17 expected failures (6 sampler and
 11 estimator invocations) before implementation, then GREEN. MC-C10 is a later

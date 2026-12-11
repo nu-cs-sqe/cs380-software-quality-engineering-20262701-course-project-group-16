@@ -1,5 +1,9 @@
 # ProfileMatch BVA
 
+> Historical record. The retired profile-bound fixed-stack mode belonged to the retired implementation.
+> [Archived executable examples](https://github.com/nu-cs-sqe/cs380-software-quality-engineering-20262701-course-project-group-16/blob/371ec66d47e58d6f5dfbea4f5b6ba60430e418e4/src/test/java/application/ProfiledMatchIntegrationTest.java).
+> Current coverage is in [Funded lifecycle tests](../../src/test/java/application/FundedLifecycleIntegrationTest.java).
+
 > Historical test evidence for the retired implementation. See the [current test index](README.md).
 
 Application binding from stable match-player IDs to password-verified profiles.
